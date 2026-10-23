@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report 1 — KG Representations for LLMs</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Report 1 · How Knowledge Graphs Can Be Presented to LLMs</h1>
+  <p>A taxonomy of KG representations, what the literature says about their effect on performance, and why this matters for comparing KG-LLM methods.</p>
+</header>
+<nav class="reports">
+  <a href="index.html">Overview</a>
+  <a href="01-kg-representations.html" class="active">1 · Representations</a>
+  <a href="02-benchmarking-options.html">2 · Benchmarks, Models &amp; Protocol</a>
+  <a href="summary.html">Summary</a>
+  <a href="pl/01-kg-representations.html" style="float:right">PL</a>
+</nav>
+
+<div class="layout">
+<aside class="toc">
+  <h3>Contents</h3>
+  <ol>
+    <li><a href="#tldr">Key takeaways</a></li>
+    <li><a href="#axes">A two-axis view of representations</a></li>
+    <li><a href="#triples">Raw triple linearization</a></li>
+    <li><a href="#nl">Natural-language verbalization</a></li>
+    <li><a href="#structured">Structured / markup formats</a></li>
+    <li><a href="#paths">Path &amp; subgraph representations</a></li>
+    <li><a href="#graphenc">Graph-encoding studies (GraphQA etc.)</a></li>
+    <li><a href="#embeddings">KG embeddings &amp; soft prompts</a></li>
+    <li><a href="#summaries">Community / hierarchical summaries</a></li>
+    <li><a href="#factors">Factors inside a representation</a></li>
+    <li><a href="#compare">Papers that directly compare representations</a></li>
+    <li><a href="#seed">Seed paper deep-dives</a></li>
+    <li><a href="#implications">Implications for evaluation</a></li>
+    <li><a href="#gaps">Open gaps</a></li>
+    <li><a href="#refs">Reference list</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<section id="tldr">
+<h2>1. Key takeaways</h2>
+<div class="grid">
+  <div class="card"><div class="kpi">up to 17.5 pts</div>Overall accuracy swing just from changing the textual serialization (edge list / YAML / JSON / Turtle / JSON-LD) in <b>KG-LLM-Bench</b>. Swings on single tasks are larger.</div>
+  <div class="card"><div class="kpi">4.8 – 61.8 pts</div>Accuracy swing from the choice of graph encoding in <b>Talk like a Graph</b> (GraphQA). No single encoding wins everywhere.</div>
+  <div class="card"><div class="kpi">≈15–26 pts</div>Gain from <b>linearized triples over human-written text</b> containing the same facts (1-hop, DocRED-QA) in <i>LLMs Can Better Understand KGs Than We Thought</i>.</div>
+  <div class="card"><div class="kpi">5× tokens</div>JSON-LD uses ~13.5k tokens vs ~2.6k for an edge list holding the same 200-edge subgraph (KG-LLM-Bench). Verbose formats cost more and often score lower.</div>
+</div>
+<div class="callout key">
+<b>Main point.</b> The representation is a first-order variable. Its effect is often as large as the gap between the methods being compared. The best format also depends on the <b>model</b>, the <b>task</b> and the <b>graph structure</b>. Two published KG-LLM methods that serialize their retrieved subgraphs differently therefore cannot be compared cleanly. Part of any reported gain may come from the format rather than the method.
+</div>
+<div class="callout warn">
+<b>The literature disagrees on "triples or text":</b> Dai et al. (2402.11541) find raw triples &gt; fluent text. Retrieve-Rewrite-Answer (2309.11206) finds <i>question-aware</i> verbalization &gt; triples. GNP (2309.15427) finds that naively flattened KG text can <i>hurt</i> compared with no KG at all. One explanation fits all three: the quality and relevance of the verbalization matter more than whether the facts are written as text or as triples. Our study can test this directly.
+</div>
+</section>
+
+<section id="axes">
+<h2>2. A two-axis view of representations</h2>
+<p>We sort KG representations along two axes. The first is the <b>channel</b> that carries the KG into the model: text tokens, or vectors injected into the embedding space. The second is the <b>unit</b> that gets serialized: a single fact, a path, a subgraph, or a summary. The channel decides what model access is needed. That in turn decides which free models and APIs can be used (see Report 2).</p>
+<table>
+<tr><th>Family</th><th>Unit</th><th>Channel</th><th>Needs training?</th><th>Model access</th><th>Representative work</th></tr>
+<tr><td>Raw triple linearization</td><td>fact list</td><td>text</td><td><span class="tag tf">no</span></td><td><span class="tag bb">black-box OK</span></td><td>KAPING, StructGPT, KG-GPT</td></tr>
+<tr><td>Natural-language verbalization</td><td>facts → sentences</td><td>text</td><td><span class="tag tf">no</span> (templates/LLM) / <span class="tag tr">yes</span> (KG-to-text model)</td><td><span class="tag bb">black-box OK</span></td><td>Retrieve-Rewrite-Answer, KGPT, JointGT</td></tr>
+<tr><td>Structured formats (JSON, YAML, Turtle, JSON-LD, tables, code)</td><td>subgraph</td><td>text</td><td><span class="tag tf">no</span></td><td><span class="tag bb">black-box OK</span></td><td>KG-LLM-Bench, Talk like a Graph, GPT4Graph</td></tr>
+<tr><td>Reasoning paths</td><td>path(s)</td><td>text</td><td>retriever/planner often trained</td><td><span class="tag bb">black-box reader OK</span></td><td>RoG, ToG, GNN-RAG</td></tr>
+<tr><td>Graph as image / motif</td><td>subgraph</td><td>image / text</td><td><span class="tag tf">no</span></td><td>multimodal model</td><td>GraphTMI</td></tr>
+<tr><td>KG embeddings / soft prompts / GNN tokens</td><td>entity/relation/subgraph</td><td>vectors</td><td><span class="tag tr">yes</span> (adapter/encoder)</td><td><span class="tag wb">white-box only</span></td><td>KoPA, GNP, GraphToken, G-Retriever, LLaGA, GraphGPT</td></tr>
+<tr><td>Community / hierarchical summaries</td><td>cluster summaries</td><td>text</td><td><span class="tag tf">no</span> (expensive indexing)</td><td><span class="tag bb">black-box OK</span></td><td>Microsoft GraphRAG, LightRAG</td></tr>
+</table>
+<div class="callout"><b>The sharpest practical divide</b> is text versus vectors. Embedding or soft-prompt injection needs access to the model's input embedding layer. Every free hosted API is black-box, so these methods only work with locally run open-weight models.</div>
+</section>
+
+<section id="triples">
+<h2>3. Raw triple linearization</h2>
+<p>The KG is written as a flat list of <code>(subject, predicate, object)</code> tuples. This is the most common baseline. Design choices include the delimiter, IDs versus labels, ordering, and grouping.</p>
+<pre>(Barack Obama, nationality, United States)
+(Barack Obama, spouse, Michelle Obama)
+Question: What is Barack Obama's nationality?</pre>
+<ul>
+<li><b>KAPING</b> (Baek, Aji, Saffari, ACL Findings 2023, <a href="https://arxiv.org/abs/2306.04136">2306.04136</a>) retrieves facts by embedding similarity and prepends them as triples. It is fully zero-shot and reports up to 48% average improvement over zero-shot baselines.</li>
+<li><b>StructGPT</b> (Jiang et al., 2023, <a href="https://arxiv.org/abs/2305.09645">2305.09645</a>) uses an "invoke → linearize → generate" loop over KGs, tables and databases. Evaluated on WebQSP and MetaQA.</li>
+<li><b>KG-GPT</b> (Kim et al., EMNLP Findings 2023, <a href="https://arxiv.org/abs/2310.11220">2310.11220</a>) runs segmentation → retrieval → inference over linearized triples. Evaluated on FactKG and MetaQA.</li>
+<li><b>MindMap</b> (<a href="https://arxiv.org/abs/2308.09729">2308.09729</a>) restructures triples into a "mind map" graph-of-thought instead of a flat list.</li>
+</ul>
+<p><b>Pros:</b> cheap, compact (fewest tokens in KG-LLM-Bench), works with any API. <b>Cons:</b> no explicit topology, sensitive to ordering and entity naming, and token count grows linearly with the number of facts.</p>
+</section>
+
+<section id="nl">
+<h2>4. Natural-language verbalization</h2>
+<p>Triples are turned into sentences. This can be done with templates, by asking an LLM to rewrite them, or with a trained KG-to-text model (usually trained on WebNLG).</p>
+<pre>(Barack Obama, nationality, United States)  →  "Barack Obama is a citizen of the United States."</pre>
+<ul>
+<li><b>Retrieve-Rewrite-Answer</b> (Wu et al., 2023, <a href="https://arxiv.org/abs/2309.11206">2309.11206</a>) uses <i>answer-sensitive</i> KG-to-text and reports that this beats raw-triple prompting on KGQA.</li>
+<li>KG-to-text models: <b>KGPT</b> (<a href="https://arxiv.org/abs/2010.02307">2010.02307</a>), <b>JointGT</b> (<a href="https://arxiv.org/abs/2106.10502">2106.10502</a>), <b>GAP</b> (<a href="https://arxiv.org/abs/2204.06674">2204.06674</a>). All are trained on or evaluated with WebNLG (<a href="https://aclanthology.org/P17-1017/">Gardent et al. 2017</a>).</li>
+<li><b>Dai et al.</b> (<a href="https://arxiv.org/abs/2402.11541">2402.11541</a>) show the opposite for <i>generic</i> verbalization. The ranking is unordered triples &gt; meta-path &gt; rule-based NL &gt; model-generated NL &gt; no KG. See <a href="#seed">§12</a>.</li>
+</ul>
+<p><b>Pros:</b> closest to the pretraining distribution, and readable. <b>Cons:</b> the verbalizer can introduce errors or hallucinations, it costs extra tokens and compute, and the outcome depends heavily on how good the verbalizer is. That makes the verbalizer itself an extra variable to control.</p>
+</section>
+
+<section id="structured">
+<h2>5. Structured / markup formats</h2>
+<p>The subgraph is written in a general-purpose structured syntax. KG-LLM-Bench (<a href="https://arxiv.org/abs/2504.07087">2504.07087</a>) is the most direct prior study of this family.</p>
+<div class="grid">
+<div class="card"><b>List of edges</b><pre>[Canada, borders, USA],
+[France, borders, Germany],
+[France, member of, G7]</pre></div>
+<div class="card"><b>Structured JSON / YAML</b> (grouped by subject)<pre>{"France": {"borders": ["Germany","Italy"],
+            "member of": ["G7"]}}</pre></div>
+<div class="card"><b>RDF Turtle</b><pre>@prefix ex: &lt;http://ex.org/&gt; .
+ex:France ex:borders ex:Germany, ex:Italy ;
+          ex:memberOf ex:G7 .</pre></div>
+<div class="card"><b>Other candidates</b>: N-Triples, JSON-LD, CSV/Markdown table (G-Retriever uses CSV node/edge tables), adjacency or incident lists, GraphML/GML, Cypher <code>(a)-[:R]-&gt;(b)</code>, Python dicts/classes, Mermaid/DOT.</div>
+</div>
+<h3>KG-LLM-Bench results (Markowitz et al., 2025)</h3>
+<p>Setup: 5 tasks × 100 instances on 200-edge subgraphs of the WikiDataSets <i>Countries</i> KG. 7 LLMs, exact-match scoring. Pseudonymized copies of every instance are also included.</p>
+<table>
+<tr><th>Format</th><th>Avg. accuracy</th><th>Mean input tokens</th><th>Notes</th></tr>
+<tr><td>Structured JSON</td><td><b>0.42</b> (best)</td><td>4,505</td><td>Best on aggregation tasks (grouping by subject helps)</td></tr>
+<tr><td>Structured YAML</td><td>≈2nd</td><td>2,903</td><td>Close to JSON at ~35% fewer tokens</td></tr>
+<tr><td>List of Edges</td><td>≈ JSON</td><td><b>2,645</b> (cheapest)</td><td>Best on the global "highest-degree node" task</td></tr>
+<tr><td>RDF Turtle</td><td>0.35</td><td>8,171</td><td>URIs and prefixes add parsing difficulty</td></tr>
+<tr><td>JSON-LD</td><td>0.34 (worst)</td><td>13,503</td><td>Most verbose</td></tr>
+</table>
+<p>The <b>best format per model differs</b>: Claude-3.5-Sonnet → Turtle, Gemini-1.5-Flash / GPT-4o-mini / Llama-3.2-1B → edge list, Llama-3.3-70B / Nova-Lite → JSON, Nova-Pro → JSON-LD. Pseudonymizing entities changed overall scores by only 0.2%. Aggregating over <i>outgoing</i> edges is much easier than over <i>incoming</i> edges, because most formats group edges by subject. So the layout of a format interacts with the reasoning a task requires.</p>
+<h3>Related evidence</h3>
+<ul>
+<li><b>Table serialization</b>: "Table Meets LLM" (<a href="https://arxiv.org/abs/2305.13062">2305.13062</a>) finds markdown/CSV/JSON choices measurably change results.</li>
+<li><b>Generic prompt-format sensitivity</b>: He et al. 2024 (<a href="https://arxiv.org/abs/2411.10541">2411.10541</a>, plain text vs Markdown vs JSON vs YAML prompts) and Sclar et al. 2023 (<a href="https://arxiv.org/abs/2310.11324">2310.11324</a>, spurious formatting changes swing accuracy by tens of points).</li>
+<li><b>LLM-KG-Bench</b> (<a href="https://arxiv.org/abs/2505.13098">2505.13098</a>) compares Turtle and JSON-LD on the <i>generation</i> side (LLMs writing RDF/SPARQL).</li>
+</ul>
+</section>
+
+<section id="paths">
+<h2>6. Path &amp; subgraph representations</h2>
+<p>Instead of giving the model a bag of facts, these methods give it reasoning chains that connect the question entity to candidate answers.</p>
+<pre>Jamaica → language_spoken → English
+Jamaica → official_language → Jamaican English</pre>
+<table>
+<tr><th>Method</th><th>What the LLM sees</th><th>Training</th><th>Benchmarks</th></tr>
+<tr><td><b>RoG</b> (<a href="https://arxiv.org/abs/2310.01061">2310.01061</a>)</td><td>Relation-path plans grounded to KG → arrow-linearized paths</td><td><span class="tag tr">planner fine-tuned</span>; reader can be any LLM</td><td>WebQSP, CWQ</td></tr>
+<tr><td><b>Think-on-Graph</b> (<a href="https://arxiv.org/abs/2307.07697">2307.07697</a>), ToG-2 (<a href="https://arxiv.org/abs/2407.10805">2407.10805</a>)</td><td>Iterative beam search; explored triples/paths shown each step</td><td><span class="tag tf">training-free</span></td><td>CWQ, WebQSP, GrailQA, QALD-10, WebQuestions, …</td></tr>
+<tr><td><b>GNN-RAG</b> (<a href="https://arxiv.org/abs/2405.20139">2405.20139</a>)</td><td>GNN finds candidate answers → shortest paths verbalized</td><td><span class="tag tr">GNN trained</span></td><td>WebQSP, CWQ</td></tr>
+<tr><td><b>SubgraphRAG</b> (<a href="https://arxiv.org/abs/2410.20724">2410.20724</a>)</td><td>Ranked list of scored triples</td><td>Small MLP retriever trained; LLM frozen</td><td>WebQSP, CWQ</td></tr>
+</table>
+<p>Path formats suit multi-hop questions and are easy to interpret. Their cost grows with path length × beam width. In most papers the <b>retriever and the representation are bundled together</b>, so a gain cannot be attributed to the path format alone.</p>
+</section>
+
+<section id="graphenc">
+<h2>7. Dedicated graph-encoding studies</h2>
+<p>These studies mostly use <i>structural</i> (non-semantic) graphs. Their methodology still carries over directly to KGs.</p>
+<table>
+<tr><th>Paper</th><th>What is varied</th><th>Access</th><th>Headline</th></tr>
+<tr><td><b>Talk like a Graph</b> (Fatemi, Halcrow, Perozzi, ICLR 2024, <a href="https://arxiv.org/abs/2310.04560">2310.04560</a>)</td><td>Node naming (integers, first names, TV characters, politicians, letters) × edge phrasing (tuples, "are friends", "co-authored", arrows, incident lists) → 9 encoders. Also varies graph generator and task.</td><td><span class="tag bb">black-box</span></td><td>4.8–61.8 pt swing; best encoder depends on task and graph structure</td></tr>
+<tr><td><b>GraphToken</b> (Perozzi et al., <a href="https://arxiv.org/abs/2402.05862">2402.05862</a>)</td><td>Learned graph encoder → soft tokens; LLM frozen</td><td><span class="tag wb">white-box</span> <span class="tag tr">trained</span></td><td>Up to 73 pts over text encodings on GraphQA</td></tr>
+<tr><td><b>NLGraph</b> (NeurIPS 2023, <a href="https://arxiv.org/abs/2305.10037">2305.10037</a>)</td><td>NL edge lists + Build-a-Graph / Algorithmic prompting</td><td><span class="tag bb">black-box</span></td><td>+3.1–16.9 pts from prompting; gains shrink on hard tasks</td></tr>
+<tr><td><b>GPT4Graph</b> (<a href="https://arxiv.org/abs/2305.15066">2305.15066</a>)</td><td>GraphML/GML/edge lists on 10 structural and semantic tasks</td><td><span class="tag bb">black-box</span></td><td>Clear limitations whatever the format</td></tr>
+<tr><td><b>GraphText</b> (<a href="https://arxiv.org/abs/2310.01089">2310.01089</a>)</td><td>Graph-syntax-tree → text</td><td><span class="tag bb">black-box</span></td><td>Training-free ICL rivals supervised GNNs on some datasets</td></tr>
+<tr><td><b>GraphTMI</b> "Which modality…" (<a href="https://arxiv.org/abs/2311.09862">2311.09862</a>)</td><td>Text vs image vs motif</td><td>multimodal</td><td>Graph-as-image beats text encodings for GPT-4V</td></tr>
+<tr><td><b>LLaGA</b> (<a href="https://arxiv.org/abs/2402.08170">2402.08170</a>), <b>GraphGPT</b> (<a href="https://arxiv.org/abs/2310.13023">2310.13023</a>)</td><td>Structure-aware node sequences / graph-text alignment projector</td><td><span class="tag wb">white-box</span> <span class="tag tr">trained</span></td><td>Strong supervised and zero-shot transfer on text-attributed graphs</td></tr>
+</table>
+</section>
+
+<section id="embeddings">
+<h2>8. KG embeddings, soft prompts &amp; embedding injection</h2>
+<p>These methods bypass text. Pretrained KG embeddings (TransE, RotatE, ComplEx) or GNN outputs are projected into the LLM's token-embedding space and fed in as "virtual tokens".</p>
+<pre>KoPA:  [P(e_h) ; P(e_r) ; P(e_t)]  ⊕  instruction  ⊕  "Is (h, r, t) true?"
+       └─ RotatE vectors (d=512) → linear adapter → 3 prefix tokens in LLaMA space</pre>
+<ul>
+<li><b>KoPA</b> (Zhang et al., <a href="https://arxiv.org/abs/2310.06671">2310.06671</a>) does triple classification on UMLS, CoDEx-S and FB15k-237N with Alpaca-7B + LoRA. It beats a text baseline that verbalizes the <i>same</i> neighbor information, and the margin is largest for unseen entities. It gains +1.81 accuracy over the best baseline on CoDEx-S.</li>
+<li><b>GNP</b>, Graph Neural Prompting (Tian et al., AAAI 2024, <a href="https://arxiv.org/abs/2309.15427">2309.15427</a>), encodes a 2-hop ConceptNet/UMLS subgraph with a GAT, uses cross-modal pooling, and produces one soft-prompt vector. On a frozen FLAN-T5-11B it gains +13.5 points on average across six commonsense and biomedical QA sets. Importantly, its text baselines ("KG flattening", KAPING) <b>can perform worse than no KG at all</b>.</li>
+<li><b>G-Retriever</b> (<a href="https://arxiv.org/abs/2402.07630">2402.07630</a>) is a hybrid. It feeds a CSV text description of the subgraph <i>and</i> GNN soft tokens, which makes it a natural testbed for text-only vs vector-only vs both.</li>
+<li><b>KG-Adapter</b> (ACL Findings 2024, <a href="https://aclanthology.org/2024.findings-acl.229/">2024.findings-acl.229</a>) injects KG structure through PEFT adapters.</li>
+<li>Earlier PLM-era work: ERNIE (TransE fusion, <a href="https://arxiv.org/abs/1905.07129">1905.07129</a>), K-BERT (triples spliced into a sentence tree, <a href="https://arxiv.org/abs/1909.07606">1909.07606</a>), KEPLER (joint text+KE encoder, <a href="https://arxiv.org/abs/1911.06136">1911.06136</a>).</li>
+</ul>
+<div class="callout warn">Comparisons between embedding methods and text methods are almost always <b>confounded by training</b>. The embedding methods train extra parameters (adapter, GNN, LoRA), while the text baselines are usually zero-shot. A fair comparison needs a text baseline with the <i>same</i> fine-tuning budget, for example LoRA on text-serialized subgraphs. KoPA's "structure-aware IT" baseline is a good template for this.</div>
+</section>
+
+<section id="summaries">
+<h2>9. Community / hierarchical summaries</h2>
+<ul>
+<li><b>Microsoft GraphRAG</b> (<a href="https://arxiv.org/abs/2404.16130">2404.16130</a>): an LLM extracts an entity graph, Leiden clustering builds communities, and the LLM pre-writes a summary for each community. Queries are answered map-reduce style over those summaries. It is aimed at global "sensemaking" questions rather than single-fact lookup.</li>
+<li><b>LightRAG</b> (<a href="https://arxiv.org/abs/2410.05779">2410.05779</a>): dual-level (entity and theme) retrieval with incremental index updates. Cheaper than GraphRAG.</li>
+<li>Surveys: <a href="https://arxiv.org/abs/2408.08921">2408.08921</a>, <a href="https://arxiv.org/abs/2501.00309">2501.00309</a>.</li>
+</ul>
+<p>From a representation point of view, these methods turn the KG into <b>LLM-written prose</b>. That adds a lossy compression step whose quality depends on the indexing LLM. They are mostly evaluated with LLM-as-judge win rates rather than KGQA benchmarks, so they are hard to place on the same scale as the other families.</p>
+</section>
+
+<section id="factors">
+<h2>10. Factors <i>inside</i> a representation</h2>
+<p>These variables can move scores as much as the choice of representation family does. They must be fixed or deliberately varied, never left uncontrolled.</p>
+<table>
+<tr><th>Factor</th><th>Evidence</th></tr>
+<tr><td><b>Entity naming</b> (IDs / MIDs / URIs vs labels vs pseudonyms)</td><td>Talk like a Graph: node naming is part of the 60-pt swing. KG-LLM-Bench: pseudonyms changed scores by only 0.2% on subsampled graphs. Opaque Freebase MIDs (<code>/m/0d05w3</code>) carry no meaning for an LLM, so label mapping is itself a representation choice.</td></tr>
+<tr><td><b>Ordering / grouping</b></td><td>Dai et al.: grouping, ranking and scoring triples by relevance helps, but the best strategy differs by model (ChatGPT prefers "scoring", Vicuna prefers "ranking"). KG-LLM-Bench: subject-grouped formats make outgoing-edge aggregation easier than incoming. "Lost in the middle" position effects also apply.</td></tr>
+<tr><td><b>Noise / irrelevant facts</b></td><td>Dai et al.: larger models were <i>more</i> hurt by noisy or incomplete subgraphs (ChatGPT vs Vicuna). GNP: noisy flattened KG text can fall below the no-KG baseline.</td></tr>
+<tr><td><b>Size / context length</b></td><td>KG-LLM-Bench: aggregation accuracy is above 80% at degree 1 and drops to about 10% beyond degree 4. We found no clean dose-response study of "number of triples vs accuracy" for KGQA. <b>This is a gap our study could fill.</b></td></tr>
+<tr><td><b>Token budget</b></td><td>The same facts can cost 2.6k or 13.5k tokens depending on the format. Comparing at equal facts and comparing at equal tokens can give different winners.</td></tr>
+<tr><td><b>Compression</b></td><td>Soft prompts are fixed-length (KoPA uses 3 tokens whatever the neighborhood size). GraphRAG compresses into summaries. Both trade fidelity for budget in different ways.</td></tr>
+</table>
+</section>
+
+<section id="compare">
+<h2>11. Papers that directly compare representations</h2>
+<table>
+<tr><th>Paper</th><th>Compared</th><th>Data / models</th><th>Finding</th></tr>
+<tr><td><b>KG-LLM-Bench</b> (Markowitz et al. 2025, <a href="https://arxiv.org/abs/2504.07087">2504.07087</a>)</td><td>Edge list, YAML, JSON, Turtle, JSON-LD; ± pseudonyms</td><td>WikiDataSets-Countries, 5 tasks; 7 LLMs incl. Llama-3.2-1B / 3.3-70B</td><td>JSON best on average (0.42); up to 17.5 pts overall; best format differs by model</td></tr>
+<tr><td><b>LLMs Can Better Understand KGs Than We Thought</b> (Dai et al., <a href="https://arxiv.org/abs/2402.11541">2402.11541</a>)</td><td>Unordered triples, meta-paths, rule NL, model NL, raw text; ordering strategies; noise</td><td>QALD-7, LC-QuAD 2.0, KQA Pro, DocRED-QA, ChemDisGene; ChatGPT, GPT-4, Vicuna-7B/13B</td><td>Triples beat text; ordering preference depends on model; bigger models less robust to noise</td></tr>
+<tr><td><b>Talk like a Graph</b> (<a href="https://arxiv.org/abs/2310.04560">2310.04560</a>)</td><td>9 text graph encoders</td><td>GraphQA; PaLM-family</td><td>4.8–61.8 pt swing; no universal winner</td></tr>
+<tr><td><b>Retrieve-Rewrite-Answer</b> (<a href="https://arxiv.org/abs/2309.11206">2309.11206</a>)</td><td>Triples vs answer-sensitive KG-to-text</td><td>KGQA sets</td><td>Engineered verbalization beats triples</td></tr>
+<tr><td><b>GNP</b> (<a href="https://arxiv.org/abs/2309.15427">2309.15427</a>)</td><td>Flattened text, KAPING, soft prompt</td><td>6 commonsense and biomedical QA sets; FLAN-T5</td><td>Text can hurt; soft prompt +13.5</td></tr>
+<tr><td><b>KoPA</b> (<a href="https://arxiv.org/abs/2310.06671">2310.06671</a>)</td><td>Embedding prefix vs verbalized neighbors</td><td>UMLS, CoDEx-S, FB15k-237N; Alpaca-7B</td><td>Embedding prefix wins, especially inductively</td></tr>
+<tr><td><b>GraphToken</b> (<a href="https://arxiv.org/abs/2402.05862">2402.05862</a>)</td><td>Learned soft tokens vs text encoders</td><td>GraphQA</td><td>Up to +73 pts</td></tr>
+<tr><td><b>GraphTMI</b> (<a href="https://arxiv.org/abs/2311.09862">2311.09862</a>)</td><td>Text vs image vs motif</td><td>GPT-4 / GPT-4V</td><td>Image modality wins</td></tr>
+<tr><td><b>Exploring LLMs for KGC</b> (Yao et al., <a href="https://arxiv.org/abs/2308.13916">2308.13916</a>)</td><td>Plain triple prompt vs + 5 neighbors; zero-shot vs LoRA</td><td>WN11, FB13, WN18RR, YAGO3-10</td><td>Adding neighbors raises Hits@1 (0.27 → 0.32 on WN18RR); fine-tuning dominates zero-shot</td></tr>
+</table>
+</section>
+
+<section id="seed">
+<h2>12. Seed paper deep-dives</h2>
+
+<div class="card">
+<h3 style="margin-top:0">A. LLMs Can Better Understand Knowledge Graphs Than We Thought — <a href="https://arxiv.org/abs/2402.11541">arXiv 2402.11541</a></h3>
+<p class="small">Dai, Hua, Wu, Sheng, Ji, Qi · 2024 (v4 Jan 2025) · <b>Relevance: central</b></p>
+<ul>
+<li><b>Question:</b> which KG input format works best for fact-intensive QA, and why? They also analyze attention.</li>
+<li><b>Formats:</b> none (g₀), unordered triples (g<sub>u</sub>), meta-path (g<sub>m</sub>), rule-based NL (g<sub>r</sub>), model-generated NL with MVP (g<sub>f</sub>). Separately, human-written documents vs triples from the same annotations (DocRED / ChemDisGene). Ordering strategies: grouping, ranking, scoring (<code>(DZ Bank building, architect, Frank Gehry) | 0.9981</code>).</li>
+<li><b>Data:</b> QALD-7 (64 Qs after filtering), LC-QuAD 2.0 (2k), KQA Pro (2k), DocRED (800 docs → 1/2/3-hop QA), ChemDisGene (biomedical). Metric: EM with Wikidata alias normalization.</li>
+<li><b>Results:</b> g<sub>u</sub> &gt; g<sub>m</sub> &gt; g<sub>r</sub> &gt; g<sub>f</sub> &gt; g<sub>0</sub> across all KGQA sets. DocRED 1-hop EM, text vs triples: ChatGPT 55.3 vs 73.4, GPT-4 59.2 vs 75.5, Vicuna-13B 47.6 vs 73.3. The gap is smaller at 2–3 hops but remains. Attention to answer tokens is higher with triples. The best ordering strategy depends on the model. Larger models were less robust to 10–90% node replacement or deletion.</li>
+<li><b>Limitations:</b> few model families (ChatGPT/GPT-4/Vicuna), mostly older models, small QALD subset.</li>
+<li><b>For us:</b> a template for the protocol (format ladder, ordering, noise), and a result to replicate on current open models.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">B. Exploring Large Language Models for Knowledge Graph Completion — <a href="https://arxiv.org/abs/2308.13916">arXiv 2308.13916</a></h3>
+<p class="small">Yao, Peng, Mao, Luo · 2023 (v5 Feb 2025) · code: <a href="https://github.com/yao8839836/kg-llm">yao8839836/kg-llm</a> · <b>Relevance: high (KGC side)</b></p>
+<ul>
+<li><b>Representation:</b> triples as instruction prompts built from entity and relation <i>text descriptions</i>. Triple classification: "Is this true: Steve Jobs founded Apple Inc.?" Relation prediction is multiple choice. Entity prediction completes "Steve Jobs founded …". A structural variant adds K=5 neighbor entities to the prompt.</li>
+<li><b>Models:</b> LLaMA-7B/13B, LLaMA-2-13B (LoRA), ChatGLM-6B (P-tuning v2) → "KG-LLaMA". ChatGPT/GPT-4 used zero-shot on 100-example subsets.</li>
+<li><b>Data:</b> WN11, FB13 (triple classification), WN18RR, YAGO3-10 (link and relation prediction). Metrics: accuracy, Hits@1.</li>
+<li><b>Results:</b> KG-LLaMA2-13B reaches 96.6 / 90.7 accuracy on WN11 / FB13, while untuned LLaMA averages 15–23%. Adding neighbors raises WN18RR Hits@1 from 0.268 to 0.315 and YAGO3-10 from 0.095 to 0.133. KG-LLaMA-7B relation prediction scores 0.70 vs GPT-4 at 0.56.</li>
+<li><b>For us:</b> the same textual representation gives very different scores depending on adaptation (zero-shot vs LoRA). Training regime is therefore a confounder to stratify on. Adding neighbor context is a cheap representation knob to test.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">C. LLM-empowered Knowledge Graph Construction: A Survey — <a href="https://arxiv.org/abs/2510.20345">arXiv 2510.20345</a></h3>
+<p class="small">Haonan Bian · Oct 2025 · survey, no experiments · <b>Relevance: background</b></p>
+<ul>
+<li>Covers how LLMs reshape ontology engineering, knowledge extraction and knowledge fusion, and contrasts schema-based with schema-free (open IE) construction.</li>
+<li>Useful as a map of <i>where KGs come from</i>: EDC, AutoSchemaKG (<a href="https://arxiv.org/abs/2505.23628">2505.23628</a>), KGGen, GraphRAG-style extraction. Also covers newer representation targets: temporal KG memory for agents (Zep, A-MEM) and multimodal KGs.</li>
+<li>§6.1 and §6.4 discuss KGs as structured input and memory for LLM reasoning, which motivates our consumption-side study, but give no numbers.</li>
+<li><b>For us:</b> mostly out of scope. It could matter later if we test LLM-built KGs (noisy and schema-free) against curated KGs as an extra "noise" axis.</li>
+</ul>
+</div>
+</section>
+
+<section id="implications">
+<h2>13. Implications for evaluating and comparing KG-LLM methods</h2>
+<ol>
+<li><b>Method gains and format gains are mixed together.</b> Published pipelines bundle retriever + serializer + prompt + backbone. A 3–8 point SOTA claim is smaller than the format effects documented above (up to 17.5 pts on KG-LLM-Bench, up to 60 on GraphQA).</li>
+<li><b>Rankings can flip between models.</b> The best format is model-specific, so one fixed format favors some backbones over others.</li>
+<li><b>Training budgets differ.</b> Embedding and soft-prompt methods train adapters while text baselines are zero-shot. The comparison needs equal tuning budgets.</li>
+<li><b>Token budgets are not normalized.</b> Verbose formats both cost more and dilute attention. Results should be reported at equal facts <i>and</i> at equal tokens.</li>
+<li><b>Memorization can stand in for reasoning.</b> On popular entities a model may ignore the KG. Use no-context, pseudonymized and corrupted-KG controls.</li>
+<li><b>Prompt-format sensitivity in general</b> (Sclar et al.; He et al.) means a single prompt template is not enough evidence. Paraphrases and variance should be reported.</li>
+</ol>
+<p>Report 2 turns these points into a concrete protocol.</p>
+</section>
+
+<section id="gaps">
+<h2>14. Open gaps (research opportunities)</h2>
+<ul>
+<li>No controlled <b>"same retrieved subgraph, different serialization"</b> study on <i>standard</i> KGQA benchmarks (WebQSP/CWQ) using current open models. KG-LLM-Bench uses synthetic tasks on one KG, and Dai et al. used older models.</li>
+<li>No dose-response study of <b>number of triples / noise ratio × format</b> for KGQA.</li>
+<li>Text vs soft-prompt comparisons with <b>equal training budgets</b> are rare (KoPA is a partial exception).</li>
+<li>No study of how <b>format interacts with entity popularity</b> (head vs tail, cf. Head-to-Tail <a href="https://arxiv.org/abs/2308.10168">2308.10168</a>).</li>
+<li>Not verified in this pass: full ablation tables for RoG/ToG (beam width, hops), KG-Adapter numbers, and per-task GraphToken tables.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>15. Reference list (verified URLs)</h2>
+<table>
+<tr><th>Topic</th><th>Paper</th></tr>
+<tr><td>Comparison</td><td>KG-LLM-Bench <a href="https://arxiv.org/abs/2504.07087">2504.07087</a> · Dai et al. <a href="https://arxiv.org/abs/2402.11541">2402.11541</a> · Talk like a Graph <a href="https://arxiv.org/abs/2310.04560">2310.04560</a> · GraphTMI <a href="https://arxiv.org/abs/2311.09862">2311.09862</a></td></tr>
+<tr><td>Triples / text</td><td>KAPING <a href="https://arxiv.org/abs/2306.04136">2306.04136</a> · StructGPT <a href="https://arxiv.org/abs/2305.09645">2305.09645</a> · KG-GPT <a href="https://arxiv.org/abs/2310.11220">2310.11220</a> · MindMap <a href="https://arxiv.org/abs/2308.09729">2308.09729</a> · Retrieve-Rewrite-Answer <a href="https://arxiv.org/abs/2309.11206">2309.11206</a> · KGPT <a href="https://arxiv.org/abs/2010.02307">2010.02307</a> · JointGT <a href="https://arxiv.org/abs/2106.10502">2106.10502</a> · GAP <a href="https://arxiv.org/abs/2204.06674">2204.06674</a> · WebNLG <a href="https://aclanthology.org/P17-1017/">P17-1017</a></td></tr>
+<tr><td>Graph encodings</td><td>GPT4Graph <a href="https://arxiv.org/abs/2305.15066">2305.15066</a> · NLGraph <a href="https://arxiv.org/abs/2305.10037">2305.10037</a> · GraphText <a href="https://arxiv.org/abs/2310.01089">2310.01089</a> · GraphToken <a href="https://arxiv.org/abs/2402.05862">2402.05862</a> · LLaGA <a href="https://arxiv.org/abs/2402.08170">2402.08170</a> · GraphGPT <a href="https://arxiv.org/abs/2310.13023">2310.13023</a> · Language is All a Graph Needs <a href="https://arxiv.org/abs/2308.07134">2308.07134</a> · Table Meets LLM <a href="https://arxiv.org/abs/2305.13062">2305.13062</a></td></tr>
+<tr><td>Paths / retrieval</td><td>RoG <a href="https://arxiv.org/abs/2310.01061">2310.01061</a> · ToG <a href="https://arxiv.org/abs/2307.07697">2307.07697</a> · ToG-2 <a href="https://arxiv.org/abs/2407.10805">2407.10805</a> · GNN-RAG <a href="https://arxiv.org/abs/2405.20139">2405.20139</a> · SubgraphRAG <a href="https://arxiv.org/abs/2410.20724">2410.20724</a> · G-Retriever <a href="https://arxiv.org/abs/2402.07630">2402.07630</a></td></tr>
+<tr><td>Embeddings</td><td>KoPA <a href="https://arxiv.org/abs/2310.06671">2310.06671</a> · GNP <a href="https://arxiv.org/abs/2309.15427">2309.15427</a> · KG-Adapter <a href="https://aclanthology.org/2024.findings-acl.229/">ACL Findings 2024</a> · ERNIE <a href="https://arxiv.org/abs/1905.07129">1905.07129</a> · K-BERT <a href="https://arxiv.org/abs/1909.07606">1909.07606</a> · KEPLER <a href="https://arxiv.org/abs/1911.06136">1911.06136</a> · KG-BERT <a href="https://arxiv.org/abs/1909.03193">1909.03193</a></td></tr>
+<tr><td>Summaries</td><td>GraphRAG <a href="https://arxiv.org/abs/2404.16130">2404.16130</a> · LightRAG <a href="https://arxiv.org/abs/2410.05779">2410.05779</a> · GraphRAG surveys <a href="https://arxiv.org/abs/2408.08921">2408.08921</a>, <a href="https://arxiv.org/abs/2501.00309">2501.00309</a></td></tr>
+<tr><td>Prompt sensitivity</td><td>Sclar et al. <a href="https://arxiv.org/abs/2310.11324">2310.11324</a> · He et al. <a href="https://arxiv.org/abs/2411.10541">2411.10541</a></td></tr>
+<tr><td>Surveys / seed</td><td>Pan et al. roadmap <a href="https://arxiv.org/abs/2306.08302">2306.08302</a> · LLMs on Graphs survey <a href="https://arxiv.org/abs/2312.02783">2312.02783</a> · KGC with LLMs <a href="https://arxiv.org/abs/2308.13916">2308.13916</a> · KG construction survey <a href="https://arxiv.org/abs/2510.20345">2510.20345</a></td></tr>
+</table>
+</section>
+
+</main>
+</div>
+<footer>Generated by a multi-agent research loop · October 2026 · Figures taken from the cited papers. Re-check the original before quoting.</footer>
+</body>
+</html>

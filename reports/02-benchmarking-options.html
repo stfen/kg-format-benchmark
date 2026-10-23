@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report 2 — Benchmarking Options for KG Representations</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Report 2 · Benchmarking Options, Free Models &amp; Experimental Protocol</h1>
+  <p>Which benchmarks, free models and open-source methods we can use to compare KG representations fairly on a modest budget.</p>
+</header>
+<nav class="reports">
+  <a href="index.html">Overview</a>
+  <a href="01-kg-representations.html">1 · Representations</a>
+  <a href="02-benchmarking-options.html" class="active">2 · Benchmarks, Models &amp; Protocol</a>
+  <a href="summary.html">Summary</a>
+  <a href="pl/02-benchmarking-options.html" style="float:right">PL</a>
+</nav>
+
+<div class="layout">
+<aside class="toc">
+  <h3>Contents</h3>
+  <ol>
+    <li><a href="#tldr">Recommendation in one screen</a></li>
+    <li><a href="#kgqa">KGQA benchmarks</a></li>
+    <li><a href="#kgc">KG completion benchmarks</a></li>
+    <li><a href="#other">Fact verification, KG↔text, commonsense</a></li>
+    <li><a href="#graph">Graph-reasoning &amp; representation suites</a></li>
+    <li><a href="#shortlist">Benchmark shortlist</a></li>
+    <li><a href="#models">Free / open-weight models</a></li>
+    <li><a href="#apis">Free API tiers</a></li>
+    <li><a href="#methods">KG-LLM methods with open code</a></li>
+    <li><a href="#tooling">Tooling stack</a></li>
+    <li><a href="#protocol">Proposed experimental protocol</a></li>
+    <li><a href="#confounders">Confounders in published comparisons</a></li>
+    <li><a href="#pitfalls">Benchmark pitfalls</a></li>
+    <li><a href="#todo">Open items to verify</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<section id="tldr">
+<h2>1. Recommendation in one screen</h2>
+<div class="grid">
+<div class="card"><b>Benchmarks (core)</b><br>
+<b>RoG-WebQSP / RoG-CWQ</b>: real KGQA with ready-made subgraphs on HuggingFace.<br>
+<b>MetaQA 1/2/3-hop</b>: a tiny KG, good for cheap pilots.<br>
+<b>KG-LLM-Bench-style synthetic tasks</b>: controlled structural probes.<br>
+<b>CoDEx-S</b>: KG completion, for the embedding vs text arm.</div>
+<div class="card"><b>Models (free, local)</b><br>
+Qwen2.5 / Qwen3 (0.5B–14B), Llama-3.1-8B / 3.2-1B/3B, Mistral-7B / Nemo-12B, Gemma-3 (4B/12B), Phi-4.<br>
+<b>OLMo-2-7B</b> for contamination checks (open pretraining data), but its context is only 4k.<br>
+Size sweep: ~1B → 8B → 14B (→ 32B if a 24 GB GPU is available).</div>
+<div class="card"><b>Methods with swappable serializers</b><br>
+RoG (plug-and-play reasoning stage), SubgraphRAG, G-Retriever (text + GNN), KoPA (embedding prefix). These have the cleanest retrieval/serialization split, so the format can be ablated.</div>
+<div class="card"><b>Stack</b><br>
+vLLM or Ollama for inference · rdflib / NetworkX to generate formats · PyKEEN for KG embeddings · outlines for a constrained answer format · lm-eval-harness (custom YAML tasks) or a small custom runner · MLflow for tracking.</div>
+</div>
+<div class="callout key"><b>Design principle:</b> fix the retrieved subgraph, the backbone, the prompt template and the scorer, then change <b>only the serializer</b>. Repeat over several backbones, paraphrases and shuffles, and test significance with paired tests (McNemar / bootstrap). See <a href="#protocol">§11</a>.</div>
+</section>
+
+<section id="kgqa">
+<h2>2. KGQA benchmarks</h2>
+<p>The column that matters most is <b>pre-extracted subgraph</b>. If a benchmark ships the subgraph, we can re-serialize it in any format without running a SPARQL endpoint. That keeps retrieval fixed by construction.</p>
+<table>
+<tr><th>Benchmark</th><th>KG</th><th>Size</th><th>Subgraph shipped?</th><th>Metric</th><th>Where</th><th>Notes</th></tr>
+<tr><td><b>WebQSP</b></td><td>Freebase</td><td>RoG split 2,826 / 246 / 1,628</td><td><span class="tag ok">yes</span> (<code>graph</code> = triple list)</td><td>Hits@1, F1</td><td><a href="https://huggingface.co/datasets/rmanluo/RoG-webqsp">rmanluo/RoG-webqsp</a></td><td>The standard benchmark for RoG, GNN-RAG and SubgraphRAG. Freebase itself is deprecated, but this release doesn't need it.</td></tr>
+<tr><td><b>CWQ</b></td><td>Freebase</td><td>27,639 / 3,519 / 3,531</td><td><span class="tag ok">yes</span></td><td>Hits@1, F1</td><td><a href="https://huggingface.co/datasets/rmanluo/RoG-cwq">rmanluo/RoG-cwq</a></td><td>Multi-hop and compositional; ~11 GB with larger subgraphs</td></tr>
+<tr><td><b>MetaQA</b></td><td>Movie KB (WikiMovies)</td><td>1-hop test 9,947; 2-hop 14,872; 3-hop 14,274</td><td><span class="tag ok">whole KB is a small file</span></td><td>Hits@1</td><td><a href="https://github.com/yuyuz/MetaQA">yuyuz/MetaQA</a></td><td>Cheapest testbed. Hop depth gives a built-in difficulty ladder.</td></tr>
+<tr><td><b>KQA Pro</b></td><td>Wikidata subset</td><td>~117k</td><td><span class="tag ok">KB as kb.json</span></td><td>Accuracy</td><td>HF <code>drt/kqa_pro</code></td><td>Compositional reasoning types; used by Dai et al. Mirror licenses differ.</td></tr>
+<tr><td><b>SimpleQuestions</b></td><td>Freebase / Wikidata</td><td>75,910 / 10,845 / 21,687</td><td><span class="tag mid">gold triple only</span></td><td>Accuracy</td><td>HF <code>fbougares/simple_questions_v2</code></td><td>1-hop; useful as a single-fact baseline</td></tr>
+<tr><td><b>FreebaseQA</b></td><td>Freebase</td><td>28,348</td><td><span class="tag mid">2.2 GB Freebase subset</span></td><td>EM</td><td><a href="https://github.com/kelvin-jiang/FreebaseQA">kelvin-jiang/FreebaseQA</a></td><td>Trivia style</td></tr>
+<tr><td><b>Mintaka</b></td><td>Wikidata</td><td>20k EN (14k/2k/4k)</td><td><span class="tag no">no</span></td><td>EM</td><td><a href="https://huggingface.co/datasets/AmazonScience/mintaka">AmazonScience/mintaka</a></td><td>8 complexity types (count, comparative, …)</td></tr>
+<tr><td><b>GrailQA</b></td><td>Freebase</td><td>64,331</td><td><span class="tag no">no — needs Virtuoso</span></td><td>EM, F1</td><td><a href="https://github.com/dki-lab/GrailQA">dki-lab/GrailQA</a></td><td>Hidden test set; heavy setup</td></tr>
+<tr><td><b>QALD-9/10</b>, <b>LC-QuAD 2.0</b></td><td>DBpedia / Wikidata</td><td>~hundreds / 30k</td><td><span class="tag no">no — live SPARQL</span></td><td>P/R/F1</td><td>HF <code>casey-martin/qald_9_plus</code>, <code>mohnish/lc_quad</code></td><td>Retrieval effects get mixed with format effects</td></tr>
+<tr><td><b>CRONQUESTIONS</b></td><td>Temporal Wikidata</td><td>~410k</td><td><span class="tag mid">KG + TComplEx embeddings</span></td><td>Hits@1/10</td><td><a href="https://github.com/apoorvumang/CronKGQA">apoorvumang/CronKGQA</a></td><td>Use <code>data_v2.zip</code> (v1 had a template-leak bug)</td></tr>
+<tr><td><b>CRAG</b> (Meta)</td><td>Mock KG API + web pages</td><td>4,409</td><td><span class="tag ok">self-contained</span></td><td>Correct / missing / hallucinated</td><td><a href="https://github.com/facebookresearch/CRAG">facebookresearch/CRAG</a></td><td>CC BY-NC; realistic RAG setting</td></tr>
+<tr><td><b>STaRK</b></td><td>Amazon / MAG / PrimeKG</td><td>semi-structured retrieval</td><td><span class="tag ok">full KB</span></td><td>Hit@k, MRR</td><td><a href="https://huggingface.co/datasets/snap-stanford/stark">snap-stanford/stark</a></td><td>Retrieval-focused, text + relations</td></tr>
+<tr><td><b>KGQAGen-10k</b></td><td>Wikidata</td><td>10k</td><td><span class="tag ok">proof triples</span></td><td>EM / LLM judge</td><td><a href="https://huggingface.co/datasets/lianglz/KGQAGen-10k">lianglz/KGQAGen-10k</a></td><td>SPARQL-verified. Its audit found <b>only 57% factual correctness</b> on average across 16 KGQA datasets, WebQSP and CWQ included.</td></tr>
+</table>
+</section>
+
+<section id="kgc">
+<h2>3. KG completion / link prediction</h2>
+<p>This is the natural testbed for the <b>KG embedding vs text</b> question, because classic KGE baselines exist and KoPA-style injection is defined on these datasets.</p>
+<table>
+<tr><th>Dataset</th><th>Size</th><th>Text labels?</th><th>Tasks</th><th>Reference numbers</th></tr>
+<tr><td><b>CoDEx-S/M/L</b> (<a href="https://github.com/tsafavi/codex">tsafavi/codex</a>)</td><td>S: 2,034 ent / 42 rel / 36.5k triples</td><td><span class="tag ok">labels, descriptions, Wikipedia extracts</span></td><td>Link prediction + triple classification with <b>hard negatives</b></td><td>CoDEx-S triple classification (Acc/F1): RotatE 75.7/75.7, KG-LLaMA 79.4/79.7, KoPA 82.7/84.1</td></tr>
+<tr><td><b>UMLS</b> (<a href="https://github.com/yao8839836/kg-bert">kg-bert repo</a>)</td><td>135 ent / 46 rel</td><td><span class="tag ok">already readable</span></td><td>Triple classification</td><td>KoPA 92.6/92.7 (near ceiling)</td></tr>
+<tr><td><b>FB15k-237</b> / FB15k-237N</td><td>14,541 ent / 237 rel / 310k</td><td><span class="tag mid">needs MID→label map</span> (<a href="https://github.com/villmow/datasets_knowledge_embedding">villmow</a>)</td><td>Link prediction (MRR, Hits@k); KoPA uses the 237N variant for classification</td><td>RotatE MRR 0.337</td></tr>
+<tr><td><b>WN18RR</b></td><td>40,943 ent / 11 rel</td><td><span class="tag mid">synset IDs → map</span></td><td>Link prediction</td><td>RotatE MRR 0.477; KG-LLaMA2-13B + neighbors Hits@1 0.315</td></tr>
+<tr><td><b>YAGO3-10</b></td><td>123k ent / 37 rel</td><td><span class="tag ok">mostly readable</span></td><td>Link and relation prediction</td><td>ConvE MRR 0.52</td></tr>
+<tr><td><b>Wikidata5M</b></td><td>4.6M ent</td><td><span class="tag ok">descriptions</span></td><td>Transductive and inductive</td><td>Too large unless subsampled</td></tr>
+</table>
+<div class="callout warn">KG-BERT/KoPA-style papers report <b>classification Acc/F1</b>. Embedding papers report <b>ranking MRR/Hits@k</b>. These two cannot be compared unless both are run under one protocol, as KoPA does.</div>
+</section>
+
+<section id="other">
+<h2>4. Fact verification, KG↔text, commonsense &amp; multi-hop</h2>
+<table>
+<tr><th>Benchmark</th><th>Type</th><th>KG</th><th>Why it's useful</th><th>Caveats</th></tr>
+<tr><td><b>FactKG</b> (<a href="https://arxiv.org/abs/2305.06590">2305.06590</a>)</td><td>Claim verification, 108k claims</td><td>DBpedia 2015</td><td>Five reasoning types (1-hop, conjunction, existence, multi-hop, negation); triples are disjoint across splits</td><td>Evidence is given as relation paths, not instantiated triples; test evidence is withheld</td></tr>
+<tr><td><b>WebNLG 2020</b>, <b>DART</b></td><td>KG→text</td><td>DBpedia / tables</td><td>Source of verbalizers; can check that a verbalizer preserves the facts</td><td>NC license (WebNLG)</td></tr>
+<tr><td><b>Text2KGBench</b></td><td>Text→KG</td><td>Wikidata / DBpedia</td><td>Same facts available as ontology and JSON</td><td>Construction side</td></tr>
+<tr><td><b>CommonsenseQA / OpenBookQA + ConceptNet</b></td><td>MCQA</td><td>ConceptNet</td><td>QA-GNN/GreaseLM ship pre-grounded subgraphs; GNP was evaluated here</td><td>Old, likely contaminated</td></tr>
+<tr><td><b>MedQA + DDB/DrugBank</b></td><td>Biomedical MCQA</td><td>Biomedical KG</td><td>Domain-shift test (Dai et al. found biomedical KGs much harder)</td><td>Low absolute scores</td></tr>
+<tr><td><b>2WikiMultihopQA</b></td><td>Multi-hop QA</td><td>Wikidata evidence triples</td><td>The most KG-grounded of the Wikipedia multi-hop sets</td><td>HotpotQA and MuSiQue are not KG-native</td></tr>
+</table>
+</section>
+
+<section id="graph">
+<h2>5. Graph-reasoning &amp; representation-focused suites</h2>
+<table>
+<tr><th>Suite</th><th>What it tests</th><th>Availability</th><th>Relevance</th></tr>
+<tr><td><b>KG-LLM-Bench</b> (<a href="https://arxiv.org/abs/2504.07087">2504.07087</a>)</td><td>5 tasks on 200-edge Wikidata Countries subgraphs: triple retrieval, shortest path, aggregation by relation, neighbor-property aggregation, highest-degree node. 5 formats, with pseudonymization.</td><td>The paper says it will be released publicly; <b>we did not find a repo</b>. The tasks are easy to re-implement (subgraph sampling plus templated Q/A).</td><td>★★★ Closest prior work. We can replicate it with open models and extend it with NL, ID-vs-label, and embedding conditions.</td></tr>
+<tr><td><b>GraphQA</b>, Talk like a Graph (<a href="https://arxiv.org/abs/2310.04560">2310.04560</a>)</td><td>Edge existence, degree, node/edge count, connectivity, cycle check. 9 encoders.</td><td><a href="https://github.com/google-research/google-research/tree/master/graphqa">code</a>, HF <code>baharef/GraphQA</code></td><td>★★★ Methodology template</td></tr>
+<tr><td><b>NLGraph</b> (<a href="https://arxiv.org/abs/2305.10037">2305.10037</a>)</td><td>8 algorithmic tasks, 29k problems</td><td><a href="https://github.com/Arthur-Heng/NLGraph">Arthur-Heng/NLGraph</a></td><td>★★</td></tr>
+<tr><td><b>GraphInstruct / GraphWiz</b> (<a href="https://arxiv.org/abs/2402.16029">2402.16029</a>)</td><td>9 tasks, 72.5k instruction samples</td><td>HF <code>GraphWiz/GraphInstruct</code></td><td>★ (name collision with <a href="https://arxiv.org/abs/2403.04483">2403.04483</a>)</td></tr>
+<tr><td><b>GraphArena</b> (<a href="https://arxiv.org/abs/2407.00379">2407.00379</a>)</td><td>Polynomial and NP-hard tasks; correct / suboptimal / hallucinated scoring</td><td><a href="https://github.com/squareRoot3/GraphArena">squareRoot3/GraphArena</a></td><td>★ Its hallucination taxonomy is worth borrowing</td></tr>
+<tr><td><b>LLM-KG-Bench 3.0</b> (<a href="https://arxiv.org/abs/2505.13098">2505.13098</a>)</td><td>LLMs producing and fixing Turtle / JSON-LD / SPARQL</td><td><a href="https://github.com/AKSW/LLM-KG-Bench">AKSW/LLM-KG-Bench</a></td><td>★ Output side</td></tr>
+<tr><td><b>Head-to-Tail</b> (<a href="https://arxiv.org/abs/2308.10168">2308.10168</a>), <b>KoLA</b> (<a href="https://arxiv.org/abs/2306.09296">2306.09296</a>)</td><td>Parametric knowledge by entity popularity</td><td>Head-to-Tail repo (templates only)</td><td>★ Controls for memorization</td></tr>
+</table>
+</section>
+
+<section id="shortlist">
+<h2>6. Benchmark shortlist for a controlled representation study</h2>
+<table>
+<tr><th>#</th><th>Benchmark</th><th>Role in the study</th><th>Cost</th></tr>
+<tr><td>1</td><td><b>MetaQA 1/2/3-hop</b> (sample ~500/hop)</td><td>Pilot. Validates the pipeline and gives a format × hop-depth grid quickly.</td><td>Very low</td></tr>
+<tr><td>2</td><td><b>RoG-WebQSP</b> (1,628 test) + <b>RoG-CWQ</b> (sample ~1k)</td><td>Main real-world KGQA result. Same cached subgraph for every format, directly comparable to RoG / GNN-RAG / SubgraphRAG numbers.</td><td>Medium (subgraphs can be large; cap by triples or tokens)</td></tr>
+<tr><td>3</td><td><b>KG-LLM-Bench-style synthetic tasks</b> (re-implemented on Wikidata Countries or MetaQA KB)</td><td>Structural probes: retrieval, aggregation, degree, path. Pseudonymization controls for memorization.</td><td>Low</td></tr>
+<tr><td>4</td><td><b>CoDEx-S</b> (+ UMLS)</td><td>Embedding / soft-prompt vs text arm (KoPA), with readable labels shipped</td><td>Medium (LoRA training on 7–8B, feasible with 1×24 GB using QLoRA)</td></tr>
+<tr><td>5 (opt.)</td><td><b>KGQAGen-10k</b> subset</td><td>Clean-label check of the WebQSP/CWQ conclusions</td><td>Low–medium</td></tr>
+<tr><td>6 (opt.)</td><td><b>FactKG</b> or <b>CRAG</b></td><td>Generalization to a second task type or to a realistic RAG setting</td><td>Medium</td></tr>
+</table>
+<p class="small">Not recommended for a first pass: GrailQA, QALD and LC-QuAD. They need live SPARQL endpoints, which reintroduces retrieval variance.</p>
+</section>
+
+<section id="models">
+<h2>7. Free / open-weight models</h2>
+<p>All of the models below give white-box access when run locally, so they also support embedding injection. "Fits" means 4-bit weights plus a modest KV cache on a single 16–24 GB GPU.</p>
+<table>
+<tr><th>Family</th><th>Sizes to use</th><th>Context</th><th>License</th><th>Fits 16–24 GB?</th><th>HF / Ollama</th></tr>
+<tr><td><b>Qwen2.5</b></td><td>0.5B, 1.5B, 3B, 7B, 14B, (32B)</td><td>32k (128k YaRN)</td><td>Apache-2.0 (3B & 72B: Qwen license)</td><td><span class="tag ok">≤14B</span> <span class="tag mid">32B @ 24 GB</span></td><td><code>Qwen/Qwen2.5-7B-Instruct</code> · <code>qwen2.5:7b</code></td></tr>
+<tr><td><b>Qwen3</b></td><td>0.6B – 14B, 30B-A3B MoE, 32B</td><td>32k (128k YaRN)</td><td>Apache-2.0</td><td><span class="tag ok">≤14B</span> <span class="tag mid">30B-A3B / 32B @ 24 GB</span></td><td><code>Qwen/Qwen3-8B</code> · <code>qwen3:8b</code></td></tr>
+<tr><td><b>Llama 3.x</b></td><td>3.2-1B/3B, 3.1-8B</td><td>128k</td><td>Llama Community License</td><td><span class="tag ok">yes</span> (70B no)</td><td><code>meta-llama/Llama-3.1-8B-Instruct</code> · <code>llama3.1:8b</code></td></tr>
+<tr><td><b>Mistral</b></td><td>7B v0.3, Nemo 12B</td><td>32k / 128k</td><td>Apache-2.0</td><td><span class="tag ok">yes</span></td><td><code>mistral</code>, <code>mistral-nemo</code></td></tr>
+<tr><td><b>Gemma 3</b> (/ Gemma 2)</td><td>1B, 4B, 12B, 27B</td><td>32k–128k (Gemma 2: 8k)</td><td>Gemma ToU</td><td><span class="tag ok">≤12B</span> <span class="tag mid">27B tight</span></td><td><code>google/gemma-3-12b-it</code> · <code>gemma3:12b</code></td></tr>
+<tr><td><b>Phi-4</b> / Phi-3</td><td>14B / 3.8B–14B</td><td>16k / 4k–128k</td><td>MIT</td><td><span class="tag ok">yes</span></td><td><code>microsoft/phi-4</code> · <code>phi4</code></td></tr>
+<tr><td><b>DeepSeek-R1-Distill</b></td><td>Qwen 1.5B/7B/14B, Llama-8B</td><td>up to 128k</td><td>MIT (+ base license)</td><td><span class="tag ok">≤14B</span></td><td><code>deepseek-r1:7b</code> (check which base the tag uses)</td></tr>
+<tr><td><b>OLMo 2</b></td><td>7B, 13B, (32B)</td><td><b>4k</b></td><td>Apache-2.0, <b>open data (Dolma)</b></td><td><span class="tag ok">yes</span></td><td><code>allenai/OLMo-2-1124-7B-Instruct</code> · <code>olmo2</code></td></tr>
+<tr><td><b>SmolLM2</b></td><td>135M, 360M, 1.7B</td><td>8k</td><td>Apache-2.0</td><td><span class="tag ok">yes</span></td><td><code>smollm2</code></td></tr>
+</table>
+<div class="callout">Suggested backbone set: <b>Qwen2.5 (0.5B / 1.5B / 7B / 14B)</b> as a within-family scale sweep, plus <b>Llama-3.1-8B</b>, <b>Mistral-7B or Gemma-3-12B</b>, and <b>OLMo-2-7B</b> for contamination checks. Add one reasoning model (R1-Distill-Qwen-7B) to see whether test-time reasoning reduces format sensitivity. A free Colab T4 (16 GB) is enough for models up to ~8B at 4-bit. A Kaggle 2×T4 setup or a 24 GB card covers 14B.</div>
+</section>
+
+<section id="apis">
+<h2>8. Free API tiers (black-box only)</h2>
+<p>Use these for extra backbone diversity or larger models. None of them expose embeddings or hidden states as input, so soft-prompt methods are impossible through them. <b>Rate limits change often and several providers show them only in the account dashboard. Re-check before relying on any of these.</b></p>
+<table>
+<tr><th>Provider</th><th>Free tier</th><th>Documented limits (Oct 2026)</th><th>Notes</th></tr>
+<tr><td>Google Gemini API (AI Studio)</td><td><span class="tag ok">yes</span></td><td>Per-account dashboard</td><td>Free tier data may be used for training; fine for public benchmarks</td></tr>
+<tr><td>Groq</td><td><span class="tag ok">yes</span></td><td>Per-account dashboard</td><td>Fast Llama / Qwen / GPT-OSS inference</td></tr>
+<tr><td>Mistral La Plateforme</td><td><span class="tag ok">"free mode"</span></td><td>Per-account dashboard</td><td>Mistral models</td></tr>
+<tr><td>OpenRouter <code>:free</code> models</td><td><span class="tag ok">yes</span></td><td>20 RPM; 50 req/day (1,000/day after buying ≥$10 credits)</td><td>Many open models; providers vary, so <b>pin the provider</b> for reproducibility</td></tr>
+<tr><td>Cerebras</td><td><span class="tag ok">free trial</span></td><td>Low RPM, about 1M tokens/day</td><td>Very fast</td></tr>
+<tr><td>HuggingFace Inference Providers</td><td><span class="tag no">effectively no credit</span></td><td>—</td><td>Self-host instead</td></tr>
+<tr><td>GitHub Models</td><td><span class="tag no">reported retired (Jul 2026)</span></td><td>—</td><td>Verify</td></tr>
+</table>
+<div class="callout warn">Hosted APIs can change model versions silently and apply provider-side quantization. Record the model id, provider and date with every result. Local open-weight models are the reproducible primary setup.</div>
+</section>
+
+<section id="methods">
+<h2>9. KG-LLM methods with open code</h2>
+<table>
+<tr><th>Method</th><th>Repo</th><th>What the LLM gets</th><th>Training</th><th>Benchmarks</th><th>Serializer swappable?</th></tr>
+<tr><td><b>RoG</b></td><td><a href="https://github.com/RManLuo/reasoning-on-graphs">RManLuo/reasoning-on-graphs</a></td><td>Arrow-linearized relation paths</td><td>Planner fine-tuned (checkpoints released); reader can be any LLM</td><td>WebQSP, CWQ</td><td><span class="tag ok">yes</span> (separate retrieval and prompting stages)</td></tr>
+<tr><td><b>SubgraphRAG</b></td><td><a href="https://github.com/Graph-COM/SubgraphRAG">Graph-COM/SubgraphRAG</a></td><td>Ranked triple list</td><td>Small MLP retriever; LLM frozen</td><td>WebQSP, CWQ</td><td><span class="tag ok">yes</span> (<code>retrieve/</code> vs <code>reason/prompts.py</code>)</td></tr>
+<tr><td><b>G-Retriever</b></td><td><a href="https://github.com/XiaoxinHe/G-Retriever">XiaoxinHe/G-Retriever</a></td><td>CSV text + GNN soft tokens</td><td>GNN/projector trained (± LoRA)</td><td>WebQSP, ExplaGraphs, SceneGraphs</td><td><span class="tag ok">yes</span> (text and graph branches are separable)</td></tr>
+<tr><td><b>KoPA</b></td><td><a href="https://github.com/zjukg/KoPA">zjukg/KoPA</a></td><td>KGE prefix tokens + text</td><td>Adapter + LoRA</td><td>CoDEx-S, UMLS, FB15k-237N</td><td><span class="tag ok">yes</span></td></tr>
+<tr><td><b>GNN-RAG</b></td><td><a href="https://github.com/cmavro/GNN-RAG">cmavro/GNN-RAG</a></td><td>Verbalized shortest paths</td><td>GNN trained</td><td>WebQSP, CWQ</td><td><span class="tag mid">likely</span> (RoG lineage)</td></tr>
+<tr><td><b>Think-on-Graph / ToG-2</b></td><td><a href="https://github.com/DataArcTech/ToG">DataArcTech/ToG</a>, <a href="https://github.com/DataArcTech/ToG-2">ToG-2</a></td><td>Triples explored during beam search</td><td>Training-free</td><td>CWQ, WebQSP, GrailQA, QALD-10, …</td><td><span class="tag mid">partial</span> (needs a KG endpoint)</td></tr>
+<tr><td><b>StructGPT</b></td><td><a href="https://github.com/RUCAIBox/StructGPT">RUCAIBox/StructGPT</a></td><td>Iteratively linearized relations and triples</td><td>Training-free</td><td>WebQSP, MetaQA</td><td><span class="tag mid">partial</span></td></tr>
+<tr><td><b>KG-GPT</b></td><td><a href="https://github.com/jiho283/KG-GPT">jiho283/KG-GPT</a></td><td>Linearized triples</td><td>Training-free</td><td>FactKG, MetaQA</td><td><span class="tag mid">partial</span></td></tr>
+<tr><td><b>GraphRAG</b> / <b>LightRAG</b></td><td><a href="https://github.com/microsoft/graphrag">microsoft/graphrag</a> · <a href="https://github.com/HKUDS/LightRAG">HKUDS/LightRAG</a></td><td>Community summaries / dual-level context</td><td>Training-free (expensive indexing)</td><td>Document QA, LLM-judge</td><td><span class="tag mid">by prompt config</span></td></tr>
+<tr><td><b>ChatKBQA</b></td><td><a href="https://github.com/LHRLAB/ChatKBQA">LHRLAB/ChatKBQA</a></td><td>None (generates S-expressions)</td><td>Fine-tuned</td><td>WebQSP, CWQ</td><td><span class="tag no">n/a</span> (semantic parsing)</td></tr>
+<tr><td>KAPING · GraphToken · KG-Agent</td><td colspan="5">No official code found. Re-implement from the papers if needed. KAPING is simple: embed, top-k, prepend.</td></tr>
+</table>
+</section>
+
+<section id="tooling">
+<h2>10. Tooling stack (all free / open source)</h2>
+<table>
+<tr><th>Need</th><th>Recommended</th><th>Alternatives</th></tr>
+<tr><td>Local inference</td><td><b>vLLM</b> (batched, fast, OpenAI-compatible API; has a <code>prompt_embeds</code> input path to verify for soft prompts) · <b>Ollama</b> for quick work on Windows</td><td>llama.cpp, SGLang (prefix caching across formats), HF transformers (required for custom embedding injection)</td></tr>
+<tr><td>Fine-tuning (embedding arm)</td><td>HF <b>PEFT</b> (LoRA / QLoRA) + bitsandbytes</td><td>Unsloth</td></tr>
+<tr><td>Serialization</td><td><b>rdflib</b> (Turtle, N-Triples, JSON-LD, RDF/XML), <b>NetworkX</b> (adjacency, GraphML), PyYAML/json</td><td>Custom templates for NL; a WebNLG-trained T5/BART for model-based NL</td></tr>
+<tr><td>KG embeddings</td><td><b>PyKEEN</b> (TransE, RotatE, ComplEx, …)</td><td>DGL-KE</td></tr>
+<tr><td>GNN encoders</td><td><b>PyTorch Geometric</b></td><td>DGL</td></tr>
+<tr><td>Constrained answers</td><td><b>outlines</b> (JSON schema)</td><td>guidance, vLLM guided decoding</td></tr>
+<tr><td>Eval harness</td><td><b>lm-evaluation-harness</b> (custom YAML tasks) or a thin custom runner</td><td>lighteval, OpenCompass</td></tr>
+<tr><td>Tracking</td><td><b>MLflow</b> (self-hosted)</td><td>W&amp;B free / academic</td></tr>
+<tr><td>Statistics</td><td>statsmodels (McNemar), scipy / numpy bootstrap</td><td>—</td></tr>
+</table>
+</section>
+
+<section id="protocol">
+<h2>11. Proposed experimental protocol</h2>
+<div class="card">
+<b>Independent variable:</b> representation <i>R</i> ∈ {edge list, NL-template, NL-verbalizer, JSON, YAML, Turtle, JSON-LD, Markdown table, paths, embedding prefix†}.<br>
+<b>Controlled factors (crossed with R):</b> entity naming {labels, IDs, pseudonyms} · order {original, shuffled, relevance-ranked} · subgraph size {k triples / token cap} · noise {0, 25, 50% distractor or corrupted triples} · backbone {3–6 models, multiple sizes}.<br>
+<b>Fixed:</b> retrieved subgraph (cached once), instruction template (± paraphrases), decoding (temperature 0), answer schema, scorer.<br>
+<span class="small">† needs white-box access and training. Report it as a separate stratum, compared against a text baseline with the same LoRA budget.</span>
+</div>
+<ol>
+<li><b>Freeze retrieval.</b> Cache the subgraph per question once (the RoG HF <code>graph</code> field, a k-hop extraction, or SubgraphRAG top-k). Every format reads the same cache.</li>
+<li><b>One serializer interface.</b> A function <code>serialize(subgraph, R, naming, order) → str</code> so that only the format changes.</li>
+<li><b>Two budget regimes.</b> (a) Equal facts: the same triples in every format, with token counts reported. (b) Equal tokens: truncate each format to the same token budget using the backbone's own tokenizer.</li>
+<li><b>Order and paraphrase robustness.</b> At least 3 shuffles × 3 instruction paraphrases. Report mean ± std and the max–min spread, following Sclar et al.</li>
+<li><b>Controls:</b> no-context (closed-book) to flag memorized questions · gold-only subgraph as the ceiling · corrupted or pseudonymized KG to test whether the model really uses the context · OLMo-2 + Dolma n-gram lookup as a hard contamination check.</li>
+<li><b>Scoring.</b> Force <code>{"answers": [...]}</code> with outlines. Compute Hits@1, F1 and EM (with alias normalization) the same way everywhere, and stratify by hop count and answer cardinality.</li>
+<li><b>Statistics.</b> Questions are paired across formats, so use McNemar for pairwise comparisons and Cochran's Q for omnibus tests. Use bootstrap 95% CIs on Hits@1/F1, Holm correction for multiple comparisons, and mixed-effects logistic regression (correct ~ format × model + (1|question)) to estimate interactions.</li>
+<li><b>Analysis of method comparisons.</b> Re-run 2–3 published pipelines (e.g. RoG reader, SubgraphRAG reader, a KAPING-style baseline) with their native format <i>and</i> with a swapped format. Check whether the published ranking survives. This answers the "how representation influences comparison" half of the topic.</li>
+</ol>
+<div class="callout"><b>Budget estimate (pilot):</b> MetaQA 3 hops × 500 Qs × 8 formats × 3 shuffles × 5 models ≈ 180k generations of ~1–3k tokens each. With vLLM on a single 24 GB GPU and 7–8B models, that is roughly hours, not days. WebQSP subgraphs are larger, so cap them at about 200–500 triples.</div>
+</section>
+
+<section id="confounders">
+<h2>12. Confounders in published KG-LLM comparisons</h2>
+<table>
+<tr><th>Confounder</th><th>Example</th><th>Mitigation</th></tr>
+<tr><td>Different retrieved subgraphs</td><td>ToG, RoG, GNN-RAG and SubgraphRAG all retrieve differently</td><td>Freeze and cache retrieval</td></tr>
+<tr><td>Different backbones</td><td>GPT-4 (ToG) vs fine-tuned Llama-2-7B (RoG) vs others</td><td>Same backbone set for all conditions</td></tr>
+<tr><td>Serialization not reported or not controlled</td><td>"List of edges is assumed to be neutral" (KG-LLM-Bench critique)</td><td>Treat it as an explicit variable</td></tr>
+<tr><td>Prompt-format sensitivity</td><td>Sclar et al. <a href="https://arxiv.org/abs/2310.11324">2310.11324</a>; He et al. <a href="https://arxiv.org/abs/2411.10541">2411.10541</a></td><td>Paraphrases, report variance</td></tr>
+<tr><td>Metric and answer-matching differences</td><td>Hits@1 vs F1 vs EM; alias handling; MRR vs classification accuracy in KGC</td><td>One scorer, constrained output</td></tr>
+<tr><td>Token budget</td><td>JSON-LD ≈ 5× an edge list</td><td>Equal-facts and equal-tokens regimes</td></tr>
+<tr><td>Training vs training-free</td><td>KoPA / GNP / G-Retriever train adapters; text baselines are zero-shot</td><td>Stratify; give the text baseline the same LoRA budget</td></tr>
+<tr><td>Memorization / contamination</td><td>WebQSP (2016) and Freebase facts are all over the web</td><td>Closed-book baseline, pseudonyms, OLMo-2/Dolma check</td></tr>
+<tr><td>Label noise</td><td>KGQAGen audit: ~57% average factual correctness across 16 datasets</td><td>Cross-check on KGQAGen-10k or a manually verified subset</td></tr>
+</table>
+</section>
+
+<section id="pitfalls">
+<h2>13. Benchmark pitfalls</h2>
+<ul>
+<li><b>Freebase is deprecated.</b> Prefer the pre-extracted RoG subgraphs. GrailQA and parts of other benchmarks need a local Virtuoso with ~100 GB+.</li>
+<li><b>Opaque IDs.</b> FB15k-237 and WN18RR use MIDs or synset IDs, so the label mapping is a representation choice. CoDEx and UMLS ship readable labels.</li>
+<li><b>License drift on HF mirrors</b> (LC-QuAD 2.0 CC-BY vs GPL, KQA Pro CC BY-SA vs MIT). WebNLG and CRAG are non-commercial, which is fine for research.</li>
+<li><b>Name collisions</b>: two different "GraphInstruct" datasets exist.</li>
+<li><b>Repo ≠ paper</b>: Head-to-Tail's public templates differ from the paper's. KoPA's GitHub data may be a subset of what the paper used.</li>
+<li><b>CronQuestions v1</b> has a template-leak bug. Use v2.</li>
+<li><b>OLMo-2's 4k context</b> may truncate large subgraphs, so check token counts first.</li>
+</ul>
+</section>
+
+<section id="todo">
+<h2>14. Open items to verify before running</h2>
+<ul>
+<li>Check whether the KG-LLM-Bench code has been released. If not, re-implement it (about a day of work).</li>
+<li>Exact RoG / GNN-RAG / SubgraphRAG Hits@1 and F1 tables, to serve as reference points.</li>
+<li>Whether vLLM's <code>prompt_embeds</code> input is enough for KoPA-style prefixes. Otherwise use HF transformers.</li>
+<li>Live free-tier API limits (Gemini, Groq, Mistral) at the time of the experiments.</li>
+<li>HF availability of CoDEx and FactKG (the research agents hit rate limits).</li>
+</ul>
+</section>
+
+</main>
+</div>
+<footer>Generated by a multi-agent research loop · October 2026 · Figures taken from the cited papers, repos and provider docs. Re-check before quoting.</footer>
+</body>
+</html>

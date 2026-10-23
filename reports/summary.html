@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summary — KG Representations for LLMs</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Summary · KG Representations for LLMs</h1>
+  <p>The key points of the exploration phase as bullet points. Details and sources are in Reports 1 and 2.</p>
+</header>
+<nav class="reports">
+  <a href="index.html">Overview</a>
+  <a href="01-kg-representations.html">1 · Representations</a>
+  <a href="02-benchmarking-options.html">2 · Benchmarks, Models &amp; Protocol</a>
+  <a href="summary.html" class="active">Summary</a>
+  <a href="pl/summary.html" style="float:right">PL</a>
+</nav>
+<div class="layout">
+<aside class="toc">
+  <h3>Contents</h3>
+  <ol>
+    <li><a href="#topic">Topic &amp; scope</a></li>
+    <li><a href="#findings">Key findings</a></li>
+    <li><a href="#representations">Representations</a></li>
+    <li><a href="#seed">Seed papers</a></li>
+    <li><a href="#benchmarks">Benchmarks</a></li>
+    <li><a href="#models">Free models &amp; tools</a></li>
+    <li><a href="#methods">Methods to evaluate</a></li>
+    <li><a href="#protocol">Evaluation protocol</a></li>
+    <li><a href="#confounders">Why comparisons are unfair</a></li>
+    <li><a href="#rqs">Research questions</a></li>
+    <li><a href="#next">Next steps &amp; decisions</a></li>
+  </ol>
+</aside>
+<main>
+
+<section id="topic">
+<h2>1. Topic &amp; scope</h2>
+<ul>
+<li><b>Topic:</b> how the way KG data is presented to an LLM (triples, text, structured formats, embeddings) affects benchmark performance, and how this distorts comparisons between KG-LLM methods.</li>
+<li><b>This phase covered:</b> (a) the possible KG representations for LLMs, and (b) free benchmarks, models and techniques for evaluating them.</li>
+<li><b>Method:</b> a loop of four parallel research agents (seed papers, representations, benchmarks, models/tools), a second pass to fill gaps (KG-LLM-Bench read from its PDF), then synthesis.</li>
+</ul>
+</section>
+
+<section id="findings">
+<h2>2. Key findings</h2>
+<ul>
+<li><b>Representation is a first-order variable:</b>
+  <ul>
+    <li>Up to <b>17.5 pts</b> overall difference between serializations on KG-LLM-Bench (edge list / YAML / JSON / Turtle / JSON-LD).</li>
+    <li><b>4.8–61.8 pts</b> difference between graph encodings in Talk like a Graph (GraphQA).</li>
+    <li>Learned soft-prompt encoders gain up to <b>+73 pts</b> over text encoders on GraphQA (GraphToken).</li>
+  </ul></li>
+<li><b>No universal winner:</b> JSON is best on average in KG-LLM-Bench, but every model has a different favorite format (Claude → Turtle, GPT-4o-mini → edge list, Llama-3.3-70B → JSON).</li>
+<li><b>Triples vs text is unresolved:</b>
+  <ul>
+    <li>Raw triples beat human-written text with the same facts by about 15–26 pts (Dai et al. 2024).</li>
+    <li>Question-aware verbalization beats triples (Retrieve-Rewrite-Answer).</li>
+    <li>Naively flattened KG text can be <b>worse than no KG</b> (GNP).</li>
+    <li>What these share: the quality and relevance of the context matter more than the modality.</li>
+  </ul></li>
+<li><b>Token cost differs a lot:</b> the same subgraph takes about 2.6k tokens as an edge list and about 13.5k as JSON-LD. Verbose formats cost more and often score lower.</li>
+<li><b>Scale does not remove sensitivity:</b> larger models were <i>less</i> robust to noisy or incomplete subgraphs (Dai et al.).</li>
+<li><b>Research gap:</b> nobody has run a controlled "same subgraph, different format" study on standard KGQA benchmarks (WebQSP/CWQ) with current open models.</li>
+</ul>
+</section>
+
+<section id="representations">
+<h2>3. Representations (taxonomy)</h2>
+<ul>
+<li><b>Raw triples:</b> <code>(s, p, o)</code> lists. Cheapest, work with any API, but carry no explicit structure (KAPING, StructGPT, KG-GPT).</li>
+<li><b>Natural-language verbalization:</b> templates, an LLM, or a KG-to-text model (WebNLG). Close to the pretraining distribution, but the verbalizer itself is an extra variable.</li>
+<li><b>Structured formats:</b> JSON, YAML, RDF Turtle, N-Triples, JSON-LD, CSV/Markdown tables, adjacency lists, GraphML, Cypher, code.</li>
+<li><b>Paths / subgraphs:</b> reasoning chains <code>A → r → B → r → C</code> (RoG, Think-on-Graph, GNN-RAG, SubgraphRAG).</li>
+<li><b>Graph as image / motifs:</b> for multimodal models (GraphTMI). The image beat text with GPT-4V.</li>
+<li><b>KG embeddings / soft prompts:</b> TransE/RotatE vectors or GNN outputs projected into the LLM's embedding space (KoPA, GNP, GraphToken, G-Retriever). These need white-box access and training.</li>
+<li><b>Community / hierarchical summaries:</b> Microsoft GraphRAG, LightRAG. The KG is converted into LLM-written prose.</li>
+<li><b>Factors inside a format:</b> entity naming (labels / IDs / pseudonyms), triple order and grouping, noise, subgraph size, token budget.</li>
+<li><b>Main practical divide:</b> text (works with any model or API) vs vectors (only locally run open-weight models).</li>
+</ul>
+</section>
+
+<section id="seed">
+<h2>4. Seed papers</h2>
+<ul>
+<li><b>2402.11541 — "LLMs Can Better Understand KGs Than We Thought" (central):</b>
+  <ul>
+    <li>Ranking: unordered triples &gt; meta-paths &gt; rule-based NL &gt; model-generated NL &gt; no KG.</li>
+    <li>The best way to order triples (grouping / ranking / scoring) depends on the model.</li>
+    <li>Data: QALD-7, LC-QuAD 2.0, KQA Pro, DocRED, ChemDisGene. Models: ChatGPT, GPT-4, Vicuna.</li>
+  </ul></li>
+<li><b>2308.13916 — "Exploring LLMs for KG Completion" (high relevance):</b>
+  <ul>
+    <li>Triples given as prompts. LoRA-tuned LLaMA (KG-LLaMA) beats GPT-4 zero-shot at relation prediction.</li>
+    <li>Adding 5 neighbors to the prompt raises Hits@1 (WN18RR 0.27 → 0.32).</li>
+    <li>Takeaway: the training regime confounds results as much as the format does.</li>
+  </ul></li>
+<li><b>2510.20345 — KG-construction survey (background):</b> how LLMs build KGs (ontologies, extraction, fusion). No experiments. Useful for a later "noisy LLM-built KG" condition.</li>
+</ul>
+</section>
+
+<section id="benchmarks">
+<h2>5. Benchmarks</h2>
+<ul>
+<li><b>Recommended (they ship subgraphs, so no SPARQL endpoint is needed):</b>
+  <ul>
+    <li><b>MetaQA 1/2/3-hop</b>: tiny movie KB, for the pilot.</li>
+    <li><b>RoG-WebQSP / RoG-CWQ</b> on HuggingFace: standard KGQA, with a <code>graph</code> field holding the triples.</li>
+    <li><b>KG-LLM-Bench-style tasks</b>: triple retrieval, shortest path, aggregations, degree. Re-implement them if the code is still unreleased.</li>
+    <li><b>CoDEx-S</b> (+ UMLS): KG completion with readable labels, for the embedding vs text arm.</li>
+    <li>Optional: <b>KGQAGen-10k</b> (clean labels), <b>FactKG</b> or <b>CRAG</b>.</li>
+  </ul></li>
+<li><b>Not for the first pass:</b> GrailQA, QALD, LC-QuAD. They need a live Freebase/Wikidata/DBpedia endpoint, which brings retrieval variance back in.</li>
+<li><b>Methodological templates:</b> GraphQA (Talk like a Graph), NLGraph, GraphArena (its hallucination categories).</li>
+<li><b>Warning:</b> the KGQAGen audit found only <b>~57% correct labels</b> on average across 16 popular KGQA datasets.</li>
+</ul>
+</section>
+
+<section id="models">
+<h2>6. Free models &amp; tools</h2>
+<ul>
+<li><b>Open models (one 16–24 GB GPU, 4-bit):</b>
+  <ul>
+    <li>Qwen2.5 / Qwen3 (0.5B–14B): a scale sweep within one family.</li>
+    <li>Llama-3.1-8B, 3.2-1B/3B.</li>
+    <li>Mistral-7B / Nemo-12B, Gemma-3 (4B/12B), Phi-4.</li>
+    <li>DeepSeek-R1-Distill: a reasoning model.</li>
+    <li><b>OLMo-2</b>: open pretraining data, so contamination can be checked directly (but only 4k context).</li>
+  </ul></li>
+<li><b>Free APIs (black-box only, secondary):</b> Gemini API, Groq, Mistral, OpenRouter <code>:free</code> (20 RPM, 50–1000 requests/day), Cerebras. Limits change, so re-check them.</li>
+<li><b>Tools:</b>
+  <ul>
+    <li>vLLM or Ollama for inference.</li>
+    <li>HF transformers + PEFT (LoRA/QLoRA) for the embedding arm.</li>
+    <li>rdflib / NetworkX to generate formats; PyKEEN for KG embeddings; PyG for GNNs.</li>
+    <li>outlines for answer formatting; lm-eval-harness or a custom runner; MLflow for tracking.</li>
+  </ul></li>
+</ul>
+</section>
+
+<section id="methods">
+<h2>7. Methods to evaluate (code available)</h2>
+<ul>
+<li><b>Serializer easy to swap:</b> RoG, SubgraphRAG, G-Retriever (text + GNN), KoPA (embedding prefix).</li>
+<li><b>Partly swappable:</b> GNN-RAG, Think-on-Graph / ToG-2, StructGPT, KG-GPT, GraphRAG / LightRAG.</li>
+<li><b>No official code:</b> KAPING (easy to re-implement), GraphToken, KG-Agent.</li>
+<li><b>Different paradigm:</b> ChatKBQA generates logical forms rather than reading the KG in context.</li>
+</ul>
+</section>
+
+<section id="protocol">
+<h2>8. Evaluation protocol (short)</h2>
+<ul>
+<li><b>Freeze retrieval:</b> cache one subgraph per question, shared by every format.</li>
+<li><b>Vary only the serializer:</b> edge list, NL-template, NL-verbalizer, JSON, YAML, Turtle, JSON-LD, table, paths, (embedding prefix).</li>
+<li><b>Crossed factors:</b> entity naming, order (≥3 shuffles), noise, subgraph size, backbone (3–6 models).</li>
+<li><b>Two budget regimes:</b> equal facts and equal tokens.</li>
+<li><b>Controls:</b> no-context baseline, gold-only subgraph, corrupted or pseudonymized KG, OLMo-2/Dolma contamination check.</li>
+<li><b>Scoring:</b> one JSON answer format (outlines); Hits@1, F1 and EM computed the same way for every condition.</li>
+<li><b>Statistics:</b> McNemar / Cochran's Q, bootstrap CIs, Holm correction, mixed-effects regression.</li>
+<li><b>Re-evaluating methods:</b> swap the native format inside RoG / SubgraphRAG and check whether the published ranking still holds.</li>
+</ul>
+</section>
+
+<section id="confounders">
+<h2>9. Why published comparisons are unfair</h2>
+<ul>
+<li>Different retrieved subgraphs and different retrievers.</li>
+<li>Different backbone LLMs (GPT-4 vs fine-tuned Llama-2-7B, …).</li>
+<li>Serialization not reported, or assumed to be neutral.</li>
+<li>Prompt-format sensitivity (Sclar et al. 2023; He et al. 2024).</li>
+<li>Different metrics and answer matching (Hits@1 vs F1 vs EM; MRR vs accuracy in KGC).</li>
+<li>Token budgets not normalized.</li>
+<li>Trained methods (adapters, GNNs) compared against zero-shot text baselines.</li>
+<li>Memorization / contamination of old benchmarks.</li>
+<li>Label noise in the datasets themselves.</li>
+</ul>
+</section>
+
+<section id="rqs">
+<h2>10. Proposed research questions</h2>
+<ul>
+<li><b>RQ1:</b> How large is the format effect on KGQA with a fixed subgraph, and is it consistent across models and sizes?</li>
+<li><b>RQ2:</b> How do naming, ordering, size and noise interact with format?</li>
+<li><b>RQ3:</b> With an equal training budget, does an embedding prefix beat fine-tuned text?</li>
+<li><b>RQ4:</b> Do published method rankings survive when formats are swapped?</li>
+<li><b>RQ5 (optional):</b> Does the format effect differ between head and tail entities, or between memorized and new facts?</li>
+</ul>
+</section>
+
+<section id="next">
+<h2>11. Next steps &amp; decisions</h2>
+<ul>
+<li><b>P0:</b> set up the harness (vLLM/Ollama, data, <code>serialize()</code>, scorer, MLflow).</li>
+<li><b>P1:</b> MetaQA pilot × formats × 3 small models.</li>
+<li><b>P2:</b> WebQSP/CWQ × formats × factors × 4–6 models.</li>
+<li><b>P3:</b> embedding arm on CoDEx-S (KoPA vs text LoRA).</li>
+<li><b>P4:</b> re-evaluate methods with swapped formats.</li>
+<li><b>P5:</b> write-up plus a reporting "format card".</li>
+<li><b>Decisions needed:</b>
+  <ul>
+    <li>Task scope: KGQA plus KGC?</li>
+    <li>Include the embedding arm?</li>
+    <li>Compute available: whether ≤14B models are enough.</li>
+    <li>Use of APIs.</li>
+    <li>Whether to re-implement KG-LLM-Bench.</li>
+  </ul></li>
+</ul>
+</section>
+
+</main>
+</div>
+<footer>Exploration phase · October 2026 · Full details: <a href="01-kg-representations.html">Report 1</a>, <a href="02-benchmarking-options.html">Report 2</a></footer>
+</body>
+</html>

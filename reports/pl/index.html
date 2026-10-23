@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reprezentacje grafów wiedzy dla LLM — przegląd badań</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Reprezentacje grafów wiedzy dla LLM — przegląd etapu eksploracyjnego</h1>
+  <p>Temat: jak różne sposoby przekazania danych z grafu wiedzy (KG) do LLM (trójki, tekst, formaty strukturalne, embeddingi) wpływają na wyniki w benchmarkach i co z tego wynika dla porównywania metod KG-LLM.</p>
+</header>
+<nav class="reports">
+  <a href="index.html" class="active">Przegląd</a>
+  <a href="01-kg-representations.html">1 · Reprezentacje</a>
+  <a href="02-benchmarking-options.html">2 · Benchmarki, modele i protokół</a>
+  <a href="summary.html">Podsumowanie</a>
+  <a href="../index.html" style="float:right">EN</a>
+</nav>
+
+<div class="layout">
+<aside class="toc">
+  <h3>Spis treści</h3>
+  <ol>
+    <li><a href="#summary">Streszczenie</a></li>
+    <li><a href="#reports">Raporty</a></li>
+    <li><a href="#rqs">Proponowane pytania badawcze</a></li>
+    <li><a href="#plan">Sugerowane kolejne kroki</a></li>
+    <li><a href="#decisions">Potrzebne decyzje</a></li>
+    <li><a href="#method">Jak powstały raporty</a></li>
+  </ol>
+</aside>
+<main>
+
+<section id="summary">
+<h2>1. Streszczenie</h2>
+<div class="grid">
+<div class="card"><b>Reprezentacja ma duże znaczenie.</b> Sama zmiana serializacji zmienia dokładność <b>nawet o 17,5 pkt proc.</b> w wyniku ogólnym KG-LLM-Bench i o <b>4,8–61,8 pkt proc.</b> na GraphQA (Talk like a Graph). Uczone enkodery typu soft prompt dają do +73 pkt proc. względem kodowań tekstowych na GraphQA (GraphToken).</div>
+<div class="card"><b>Nie ma uniwersalnego zwycięzcy.</b> JSON wypada średnio najlepiej w KG-LLM-Bench, ale najlepszy format różni się między modelami. Surowe trójki biją ogólnikowy tekst (Dai i in.), a tekst dopasowany do pytania bije trójki (Retrieve-Rewrite-Answer). Najlepszy sposób porządkowania trójek również zależy od modelu.</div>
+<div class="card"><b>Porównania w dziedzinie są obciążone czynnikami zakłócającymi.</b> Opublikowane metody KG-LLM różnią się jednocześnie retrieverem, serializatorem, modelem bazowym, budżetem treningowym i metryką. Efekty formatu są często większe niż raportowane przewagi nad SOTA.</div>
+<div class="card"><b>Badanie da się przeprowadzić za darmo.</b> RoG-WebQSP/CWQ zawierają gotowe podgrafy, baza wiedzy MetaQA jest mała, CoDEx ma czytelne etykiety, a otwarte modele (Qwen, Llama, Mistral, Gemma, OLMo-2) działają na jednym konsumenckim GPU lub w darmowym Colab/Kaggle.</div>
+</div>
+<div class="callout key"><b>Luka, którą możemy wypełnić:</b> kontrolowane badanie na <i>standardowych benchmarkach KGQA</i> z <i>aktualnymi otwartymi modelami</i>. Wyszukany podgraf pozostaje stały, a zmienia się tylko reprezentacja: formaty tekstowe, nazewnictwo encji, kolejność, szum, rozmiar oraz wariant z embeddingami przy równym budżecie treningowym. Następnie sprawdzamy, czy opublikowane rankingi metod utrzymują się po podmianie formatów.</div>
+</section>
+
+<section id="reports">
+<h2>2. Raporty</h2>
+<div class="grid">
+<div class="card"><h3 style="margin-top:0"><a href="01-kg-representations.html">Raport 1 · Reprezentacje</a></h3>
+Taksonomia 7 rodzin reprezentacji (trójki, tekst naturalny, formaty strukturalne, ścieżki, kodowania grafów, embeddingi / soft prompty, streszczenia). Obejmuje czynniki wewnątrz reprezentacji, wszystkie artykuły bezpośrednio porównujące reprezentacje, szczegółowe omówienie 3 artykułów wyjściowych i wnioski dla ewaluacji. Około 45 zweryfikowanych źródeł.</div>
+<div class="card"><h3 style="margin-top:0"><a href="02-benchmarking-options.html">Raport 2 · Benchmarki, modele i protokół</a></h3>
+Katalog benchmarków KGQA / uzupełniania KG / weryfikacji faktów / rozumowania na grafach (z informacją, czy zawierają gotowe podgrafy), krótka lista rekomendacji, darmowe modele o otwartych wagach i API, metody KG-LLM z otwartym kodem (i informacją, czy ich serializator da się podmienić), zestaw narzędzi, pełny protokół eksperymentalny oraz lista czynników zakłócających.</div>
+<div class="card"><h3 style="margin-top:0"><a href="summary.html">Podsumowanie w punktach</a></h3>
+Najważniejsze wnioski z obu raportów w formie wypunktowanej (wersja <a href="../summary.html">angielska</a>).</div>
+</div>
+<p class="small">Surowe notatki od każdego agenta badawczego (w języku angielskim) znajdują się w katalogu <code>../raw-notes/</code>.</p>
+</section>
+
+<section id="rqs">
+<h2>3. Proponowane pytania badawcze</h2>
+<ol>
+<li><b>RQ1 — Efekt formatu:</b> przy tym samym podgrafie, jak bardzo wyniki KGQA (Hits@1/F1) różnią się między reprezentacjami tekstowymi (lista krawędzi, tekst z szablonu, tekst z werbalizatora, JSON, YAML, Turtle, JSON-LD, tabela, ścieżki)? Czy efekt jest spójny między rodzinami i rozmiarami modeli?</li>
+<li><b>RQ2 — Czynniki wewnątrz formatu:</b> jak nazewnictwo encji (etykiety / ID / pseudonimy), kolejność, rozmiar podgrafu i szum wchodzą w interakcję z formatem? Czy istnieje format odporny na nie wszystkie?</li>
+<li><b>RQ3 — Tekst kontra wektory:</b> czy przy równym budżecie LoRA prefiks z embeddingów KG (w stylu KoPA) bije dostrojoną reprezentację tekstową w uzupełnianiu KG (CoDEx-S) i KGQA?</li>
+<li><b>RQ4 — Trafność porównań:</b> czy opublikowane rankingi metod (np. RoG vs SubgraphRAG vs bazowa metoda w stylu KAPING) utrzymują się, gdy natywna serializacja każdej metody zostanie zamieniona na serializacje pozostałych? Jaka część każdej raportowanej różnicy wynika z formatu?</li>
+<li><b>RQ5 (opcjonalne) — Zapamiętanie:</b> czy efekt formatu różni się dla encji popularnych i rzadkich oraz dla pytań zapamiętanych i niezapamiętanych (warunek bez kontekstu, test OLMo-2/Dolma)?</li>
+</ol>
+</section>
+
+<section id="plan">
+<h2>4. Sugerowane kolejne kroki</h2>
+<table>
+<tr><th>Etap</th><th>Prace</th><th>Rezultat</th></tr>
+<tr><td>P0 · Przygotowanie</td><td>Instalacja vLLM lub Ollama, pobranie RoG-WebQSP i MetaQA, napisanie biblioteki <code>serialize()</code> z 8+ formatami, oceny odpowiedzi i logowania w MLflow</td><td>Powtarzalne środowisko eksperymentalne</td></tr>
+<tr><td>P1 · Pilotaż</td><td>MetaQA 1/2/3-hop × formaty × 3 małe modele (Qwen2.5-1.5B/7B, Llama-3.1-8B)</td><td>Pierwsza mapa cieplna format × liczba skoków; sprawdzenie działania potoku</td></tr>
+<tr><td>P2 · Badanie główne</td><td>Próbka RoG-WebQSP + CWQ × formaty × nazewnictwo / kolejność / szum × 4–6 modeli bazowych; warunki kontrolne</td><td>Wyniki RQ1, RQ2 wraz ze statystyką</td></tr>
+<tr><td>P3 · Część z embeddingami</td><td>CoDEx-S: PyKEEN RotatE + prefiks KoPA vs tekst + LoRA (QLoRA na modelu 7–8B)</td><td>RQ3</td></tr>
+<tr><td>P4 · Ponowna ocena metod</td><td>Podmiana serializatorów w modułach odczytu RoG / SubgraphRAG i ponowne uszeregowanie</td><td>RQ4</td></tr>
+<tr><td>P5 · Opracowanie</td><td>Rekomendacje dotyczące raportowania wyników KG-LLM („karta formatu”)</td><td>Artykuł / raport</td></tr>
+</table>
+</section>
+
+<section id="decisions">
+<h2>5. Potrzebne decyzje (dotychczasowe założenia)</h2>
+<table>
+<tr><th>Decyzja</th><th>Założenie przyjęte w raportach</th><th>Alternatywy</th></tr>
+<tr><td>Główna rodzina zadań</td><td>KGQA (WebQSP/CWQ + MetaQA), z uzupełnianiem KG (CoDEx-S) jako drugim torem</td><td>Tylko KGQA; dodanie weryfikacji faktów (FactKG)</td></tr>
+<tr><td>Czy uwzględnić część z embeddingami / soft promptami?</td><td>Tak, jako osobną warstwę analizy (wymaga GPU i treningu LoRA)</td><td>Badanie wyłącznie tekstowe (bez treningu, znacznie tańsze)</td></tr>
+<tr><td>Moc obliczeniowa</td><td>Jedno GPU 16–24 GB lub darmowy Colab/Kaggle; modele ≤14B</td><td>Klaster uczelniany pozwoliłby na modele 32–70B</td></tr>
+<tr><td>Czy używać darmowych API?</td><td>Tylko jako kontrola pomocnicza (ryzyko dla powtarzalności)</td><td>Wyłącznie modele lokalne</td></tr>
+<tr><td>KG-LLM-Bench</td><td>Reimplementacja zadań, jeśli kod nadal nie został opublikowany</td><td>Pominięcie i skupienie się na standardowych benchmarkach</td></tr>
+</table>
+</section>
+
+<section id="method">
+<h2>6. Jak powstały raporty (pętla agentów)</h2>
+<ol>
+<li><b>Iteracja 1 — równoległe agenty badawcze (4)</b>, każdy z własnym kontekstem i weryfikacją źródeł w sieci / arXiv:
+  <ul>
+    <li><i>seed-papers</i>: szczegółowa analiza artykułów 2510.20345, 2402.11541, 2308.13916</li>
+    <li><i>representations</i>: taksonomia reprezentacji KG→LLM i artykułów, które je porównują</li>
+    <li><i>benchmarks</i>: katalog darmowych benchmarków, dostępności podgrafów i pułapek</li>
+    <li><i>models-tooling</i>: darmowe modele i API, metody KG-LLM z otwartym kodem, narzędzia i propozycja projektu eksperymentu</li>
+  </ul></li>
+<li><b>Iteracja 2 — uzupełnianie luk</b>: agenty wskazały KG-LLM-Bench (2504.07087) jako najbardziej istotny artykuł, ale jego wersja HTML się nie wyświetlała. PDF został pobrany i przetworzony bezpośrednio, żeby uzyskać formaty, modele, wyniki i koszty tokenowe.</li>
+<li><b>Synteza</b>: wyniki zostały porównane między sobą. Tam, gdzie agenty się nie zgadzały albo twierdzenia nie dało się zweryfikować, raporty to zaznaczają (dopiski „do weryfikacji”, sekcja „Otwarte luki”) i nie podają ich jako faktów.</li>
+<li><b>Wersja polska</b>: raporty zostały przetłumaczone; nazwy metod, zbiorów danych i identyfikatory pozostawiono w oryginale.</li>
+</ol>
+<div class="callout warn">Liczby pochodzą z artykułów, repozytoriów i dokumentacji dostawców według stanu na październik 2026. Przed zacytowaniem jakiejkolwiek wartości w publikacji należy sprawdzić oryginalne źródło. Dotyczy to zwłaszcza limitów darmowych API, które często się zmieniają.</div>
+</section>
+
+</main>
+</div>
+<footer>Etap eksploracyjny · październik 2026</footer>
+</body>
+</html>

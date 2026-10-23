@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>KG format PoC results</title>
+<link rel="stylesheet" href="../../reports/style.css"></head><body>
+<header class="top"><h1>PoC: KG representation vs LLM accuracy</h1>
+<p>Model: <code>Qwen/Qwen2.5-1.5B-Instruct</code> · 100 questions per benchmark · seed 0 · greedy decoding</p></header>
+<main style="max-width:1000px;margin:auto;padding:1rem">
+<div class="callout key">Same question, same subgraph (answer paths + random distractors, ~40 triples), only the format changes.
+<code>no_kg</code> = closed-book baseline (no facts given). Best format per benchmark is highlighted.</div>
+<h2>Hits@1</h2><table><tr><th>Format</th><th>MetaQA-2hop</th><th>WebQSP</th><th>CWQ</th><th>Average</th></tr><tr><td><code>no_kg</code></td><td>0.07</td><td>0.24</td><td>0.14</td><td>0.15</td></tr><tr><td><code>edge_list</code></td><td>0.73</td><td>0.80</td><td style="font-weight:bold;background:#e6f4ea">0.71</td><td style="font-weight:bold;background:#e6f4ea">0.75</td></tr><tr><td><code>natural_language</code></td><td>0.73</td><td style="font-weight:bold;background:#e6f4ea">0.84</td><td>0.65</td><td>0.74</td></tr><tr><td><code>json</code></td><td style="font-weight:bold;background:#e6f4ea">0.80</td><td>0.76</td><td>0.67</td><td>0.74</td></tr><tr><td><code>turtle</code></td><td style="font-weight:bold;background:#e6f4ea">0.80</td><td>0.73</td><td>0.65</td><td>0.73</td></tr></table><h2>F1</h2><table><tr><th>Format</th><th>MetaQA-2hop</th><th>WebQSP</th><th>CWQ</th><th>Average</th></tr><tr><td><code>no_kg</code></td><td>0.08</td><td>0.21</td><td>0.15</td><td>0.14</td></tr><tr><td><code>edge_list</code></td><td>0.69</td><td style="font-weight:bold;background:#e6f4ea">0.67</td><td style="font-weight:bold;background:#e6f4ea">0.63</td><td>0.67</td></tr><tr><td><code>natural_language</code></td><td>0.69</td><td>0.66</td><td>0.58</td><td>0.65</td></tr><tr><td><code>json</code></td><td>0.77</td><td>0.63</td><td>0.59</td><td>0.66</td></tr><tr><td><code>turtle</code></td><td style="font-weight:bold;background:#e6f4ea">0.78</td><td>0.62</td><td>0.62</td><td style="font-weight:bold;background:#e6f4ea">0.67</td></tr></table><h2>Avg prompt tokens</h2><table><tr><th>Format</th><th>MetaQA-2hop</th><th>WebQSP</th><th>CWQ</th><th>Average</th></tr><tr><td><code>no_kg</code></td><td>63</td><td>60</td><td>68</td><td>64</td></tr><tr><td><code>edge_list</code></td><td>318</td><td>687</td><td>690</td><td>565</td></tr><tr><td><code>natural_language</code></td><td>257</td><td>560</td><td>564</td><td>460</td></tr><tr><td><code>json</code></td><td>305</td><td>745</td><td>756</td><td>602</td></tr><tr><td><code>turtle</code></td><td>318</td><td>751</td><td>757</td><td>609</td></tr></table>
+<h2>What the formats look like (first 8 triples of one MetaQA subgraph)</h2><pre>Question: what genres do the films written by Jason Friedberg fall under
+Gold: [&#x27;Action&#x27;, &#x27;Comedy&#x27;]
+
+===== edge_list =====
+(Epic Movie, written by, Jason Friedberg)
+(Spy Hard, has tags, parody)
+(Spy Hard, release year, 1996)
+(Spy Hard, has genre, Action)
+(Spy Hard, starred actors, Leslie Nielsen)
+(Spy Hard, has genre, Comedy)
+(Spy Hard, has tags, leslie nielsen)
+(Spy Hard, written by, Aaron Seltzer)
+
+===== natural_language =====
+Epic Movie written by Jason Friedberg. Spy Hard has tags parody. Spy Hard release year 1996. Spy Hard has genre Action. Spy Hard starred actors Leslie Nielsen. Spy Hard has genre Comedy. Spy Hard has tags leslie nielsen. Spy Hard written by Aaron Seltzer.
+
+===== json =====
+{
+ &quot;Epic Movie&quot;: {
+  &quot;written by&quot;: &quot;Jason Friedberg&quot;
+ },
+ &quot;Spy Hard&quot;: {
+  &quot;has tags&quot;: [
+   &quot;parody&quot;,
+   &quot;leslie nielsen&quot;
+  ],
+  &quot;release year&quot;: &quot;1996&quot;,
+  &quot;has genre&quot;: [
+   &quot;Action&quot;,
+   &quot;Comedy&quot;
+  ],
+  &quot;starred actors&quot;: &quot;Leslie Nielsen&quot;,
+  &quot;written by&quot;: &quot;Aaron Seltzer&quot;
+ }
+}
+
+===== turtle =====
+@prefix ex: &lt;http://example.org/&gt; .
+ex:Epic_Movie ex:written_by ex:Jason_Friedberg .
+ex:Spy_Hard ex:has_tags ex:parody, ex:leslie_nielsen ;
+    ex:release_year ex:1996 ;
+    ex:has_genre ex:Action, ex:Comedy ;
+    ex:starred_actors ex:Leslie_Nielsen ;
+    ex:written_by ex:Aaron_Seltzer .
+
+</pre>
+</main></body></html>

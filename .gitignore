@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Large datasets (>100 MB GitHub limit); re-downloaded by poc/data.py
+poc/data/*.parquet
