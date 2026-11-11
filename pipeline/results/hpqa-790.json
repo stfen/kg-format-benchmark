@@ -1,0 +1,352 @@
+{
+ "benchmark": "HiddenPathQA",
+ "question": {
+  "id": "hpqa-790",
+  "question": "Who is Marie-Louise Pasteur's grandfather?",
+  "answers": [
+   "A"
+  ],
+  "q_entity": "Marie-Louise Pasteur",
+  "subgraph": [
+   [
+    "Serbia",
+    "has characteristic",
+    "free country"
+   ],
+   [
+    "painter",
+    "uses",
+    "painting material"
+   ],
+   [
+    "Marie-Louise Pasteur",
+    "sex or gender",
+    "female"
+   ],
+   [
+    "typography",
+    "instance of",
+    "form of art"
+   ],
+   [
+    "financial statement",
+    "subclass of",
+    "financial record"
+   ],
+   [
+    "Louis Pasteur",
+    "member of",
+    "Serbian Academy of Sciences and Arts"
+   ],
+   [
+    "Officer",
+    "instance of",
+    "grade of an order"
+   ],
+   [
+    "Louis Pasteur",
+    "award received",
+    "Concours général"
+   ],
+   [
+    "Marie-Louise Pasteur",
+    "given name",
+    "Marie-Louise"
+   ],
+   [
+    "Louis Pasteur",
+    "doctoral advisor",
+    "Antoine Jérôme Balard"
+   ],
+   [
+    "Marie-Louise Pasteur",
+    "family name",
+    "Pasteur"
+   ],
+   [
+    "Louis Pasteur",
+    "doctoral advisor",
+    "Jean-Baptiste Biot"
+   ],
+   [
+    "list of films in the public domain in the United States",
+    "is a list of",
+    "film"
+   ],
+   [
+    "female human body",
+    "opposite of",
+    "male human body"
+   ],
+   [
+    "Cultural Heritage of Serbia",
+    "instance of",
+    "aspect in a geographic region"
+   ],
+   [
+    "Louis Pasteur",
+    "member of",
+    "Royal Society"
+   ],
+   [
+    "demographics of the world",
+    "instance of",
+    "demographics of country or region"
+   ],
+   [
+    "Early Renaissance",
+    "followed by",
+    "High Renaissance"
+   ],
+   [
+    "Louis Pasteur",
+    "father",
+    "Jean-Joseph Pasteur"
+   ],
+   [
+    "public domain",
+    "has list",
+    "list of films in the public domain in the United States"
+   ],
+   [
+    "word order typology",
+    "subclass of",
+    "linguistic typology"
+   ],
+   [
+    "Jean-Joseph Pasteur",
+    "family name",
+    "Pasteur"
+   ],
+   [
+    "anthroponym",
+    "identifies",
+    "human"
+   ],
+   [
+    "intra-word punctuation mark",
+    "model item",
+    "hyphen"
+   ],
+   [
+    "Jean-Joseph Pasteur",
+    "sex or gender",
+    "male"
+   ],
+   [
+    "Louis Pasteur",
+    "award received",
+    "Knight of the Legion of Honour"
+   ],
+   [
+    "friend",
+    "opposite of",
+    "enemy"
+   ],
+   [
+    "Louis Pasteur",
+    "archives at",
+    "Bibliothèque nationale de France"
+   ],
+   [
+    "Marie-Louise Pasteur",
+    "father",
+    "Louis Pasteur"
+   ],
+   [
+    "Marie-Louise Pasteur",
+    "instance of",
+    "human"
+   ],
+   [
+    "Marie-Louise",
+    "attested in",
+    "frequency of first names in the Netherlands, 2010"
+   ],
+   [
+    "group of humans",
+    "has part(s)",
+    "human"
+   ],
+   [
+    "Louis Pasteur",
+    "archives at",
+    "French Academy of Sciences"
+   ],
+   [
+    "Jean-Joseph Pasteur",
+    "child",
+    "Louis Pasteur"
+   ],
+   [
+    "educational institution",
+    "model item",
+    "educational organization"
+   ],
+   [
+    "Artemisia Gentileschi",
+    "field of work",
+    "painting"
+   ],
+   [
+    "Franks",
+    "languages spoken, written or signed",
+    "Frankish"
+   ],
+   [
+    "Dutch studies",
+    "instance of",
+    "academic discipline"
+   ],
+   [
+    "ministry of education",
+    "field of work",
+    "education policy"
+   ],
+   [
+    "Bicho",
+    "part of",
+    "Caetano Veloso's albums in chronological order"
+   ]
+  ],
+  "options": {
+   "A": "Jean-Joseph Pasteur",
+   "B": "Marie Pasteur",
+   "C": "Jeanne Pasteur",
+   "D": "Camille Pasteur",
+   "E": "None"
+  },
+  "answer_hint": "Reply with only the letter (A, B, C, D or E) of the correct option.",
+  "question_type": "compressed_only",
+  "num_hops": 2
+ },
+ "prompts": {
+  "no_kg": "Answer the question from your own knowledge.\nQuestion: Who is Marie-Louise Pasteur's grandfather?\nA) Jean-Joseph Pasteur\nB) Marie Pasteur\nC) Jeanne Pasteur\nD) Camille Pasteur\nE) None\nReply with only the letter (A, B, C, D or E) of the correct option.",
+  "edge_list": "Below are facts from a knowledge graph, written as an edge list of (subject, relation, object) triples.\n\n(Serbia, has characteristic, free country)\n(painter, uses, painting material)\n(Marie-Louise Pasteur, sex or gender, female)\n(typography, instance of, form of art)\n(financial statement, subclass of, financial record)\n(Louis Pasteur, member of, Serbian Academy of Sciences and Arts)\n(Officer, instance of, grade of an order)\n(Louis Pasteur, award received, Concours général)\n(Marie-Louise Pasteur, given name, Marie-Louise)\n(Louis Pasteur, doctoral advisor, Antoine Jérôme Balard)\n(Marie-Louise Pasteur, family name, Pasteur)\n(Louis Pasteur, doctoral advisor, Jean-Baptiste Biot)\n(list of films in the public domain in the United States, is a list of, film)\n(female human body, opposite of, male human body)\n(Cultural Heritage of Serbia, instance of, aspect in a geographic region)\n(Louis Pasteur, member of, Royal Society)\n(demographics of the world, instance of, demographics of country or region)\n(Early Renaissance, followed by, High Renaissance)\n(Louis Pasteur, father, Jean-Joseph Pasteur)\n(public domain, has list, list of films in the public domain in the United States)\n(word order typology, subclass of, linguistic typology)\n(Jean-Joseph Pasteur, family name, Pasteur)\n(anthroponym, identifies, human)\n(intra-word punctuation mark, model item, hyphen)\n(Jean-Joseph Pasteur, sex or gender, male)\n(Louis Pasteur, award received, Knight of the Legion of Honour)\n(friend, opposite of, enemy)\n(Louis Pasteur, archives at, Bibliothèque nationale de France)\n(Marie-Louise Pasteur, father, Louis Pasteur)\n(Marie-Louise Pasteur, instance of, human)\n(Marie-Louise, attested in, frequency of first names in the Netherlands, 2010)\n(group of humans, has part(s), human)\n(Louis Pasteur, archives at, French Academy of Sciences)\n(Jean-Joseph Pasteur, child, Louis Pasteur)\n(educational institution, model item, educational organization)\n(Artemisia Gentileschi, field of work, painting)\n(Franks, languages spoken, written or signed, Frankish)\n(Dutch studies, instance of, academic discipline)\n(ministry of education, field of work, education policy)\n(Bicho, part of, Caetano Veloso's albums in chronological order)\n\nUsing these facts, answer the question.\nQuestion: Who is Marie-Louise Pasteur's grandfather?\nA) Jean-Joseph Pasteur\nB) Marie Pasteur\nC) Jeanne Pasteur\nD) Camille Pasteur\nE) None\nReply with only the letter (A, B, C, D or E) of the correct option.",
+  "natural_language": "Below are facts from a knowledge graph, written as natural-language sentences.\n\nSerbia has characteristic free country. painter uses painting material. Marie-Louise Pasteur sex or gender female. typography instance of form of art. financial statement subclass of financial record. Louis Pasteur member of Serbian Academy of Sciences and Arts. Officer instance of grade of an order. Louis Pasteur award received Concours général. Marie-Louise Pasteur given name Marie-Louise. Louis Pasteur doctoral advisor Antoine Jérôme Balard. Marie-Louise Pasteur family name Pasteur. Louis Pasteur doctoral advisor Jean-Baptiste Biot. list of films in the public domain in the United States is a list of film. female human body opposite of male human body. Cultural Heritage of Serbia instance of aspect in a geographic region. Louis Pasteur member of Royal Society. demographics of the world instance of demographics of country or region. Early Renaissance followed by High Renaissance. Louis Pasteur father Jean-Joseph Pasteur. public domain has list list of films in the public domain in the United States. word order typology subclass of linguistic typology. Jean-Joseph Pasteur family name Pasteur. anthroponym identifies human. intra-word punctuation mark model item hyphen. Jean-Joseph Pasteur sex or gender male. Louis Pasteur award received Knight of the Legion of Honour. friend opposite of enemy. Louis Pasteur archives at Bibliothèque nationale de France. Marie-Louise Pasteur father Louis Pasteur. Marie-Louise Pasteur instance of human. Marie-Louise attested in frequency of first names in the Netherlands, 2010. group of humans has part(s) human. Louis Pasteur archives at French Academy of Sciences. Jean-Joseph Pasteur child Louis Pasteur. educational institution model item educational organization. Artemisia Gentileschi field of work painting. Franks languages spoken, written or signed Frankish. Dutch studies instance of academic discipline. ministry of education field of work education policy. Bicho part of Caetano Veloso's albums in chronological order.\n\nUsing these facts, answer the question.\nQuestion: Who is Marie-Louise Pasteur's grandfather?\nA) Jean-Joseph Pasteur\nB) Marie Pasteur\nC) Jeanne Pasteur\nD) Camille Pasteur\nE) None\nReply with only the letter (A, B, C, D or E) of the correct option.",
+  "json": "Below are facts from a knowledge graph, written as JSON.\n\n{\n \"Serbia\": {\n  \"has characteristic\": \"free country\"\n },\n \"painter\": {\n  \"uses\": \"painting material\"\n },\n \"Marie-Louise Pasteur\": {\n  \"sex or gender\": \"female\",\n  \"given name\": \"Marie-Louise\",\n  \"family name\": \"Pasteur\",\n  \"father\": \"Louis Pasteur\",\n  \"instance of\": \"human\"\n },\n \"typography\": {\n  \"instance of\": \"form of art\"\n },\n \"financial statement\": {\n  \"subclass of\": \"financial record\"\n },\n \"Louis Pasteur\": {\n  \"member of\": [\n   \"Serbian Academy of Sciences and Arts\",\n   \"Royal Society\"\n  ],\n  \"award received\": [\n   \"Concours général\",\n   \"Knight of the Legion of Honour\"\n  ],\n  \"doctoral advisor\": [\n   \"Antoine Jérôme Balard\",\n   \"Jean-Baptiste Biot\"\n  ],\n  \"father\": \"Jean-Joseph Pasteur\",\n  \"archives at\": [\n   \"Bibliothèque nationale de France\",\n   \"French Academy of Sciences\"\n  ]\n },\n \"Officer\": {\n  \"instance of\": \"grade of an order\"\n },\n \"list of films in the public domain in the United States\": {\n  \"is a list of\": \"film\"\n },\n \"female human body\": {\n  \"opposite of\": \"male human body\"\n },\n \"Cultural Heritage of Serbia\": {\n  \"instance of\": \"aspect in a geographic region\"\n },\n \"demographics of the world\": {\n  \"instance of\": \"demographics of country or region\"\n },\n \"Early Renaissance\": {\n  \"followed by\": \"High Renaissance\"\n },\n \"public domain\": {\n  \"has list\": \"list of films in the public domain in the United States\"\n },\n \"word order typology\": {\n  \"subclass of\": \"linguistic typology\"\n },\n \"Jean-Joseph Pasteur\": {\n  \"family name\": \"Pasteur\",\n  \"sex or gender\": \"male\",\n  \"child\": \"Louis Pasteur\"\n },\n \"anthroponym\": {\n  \"identifies\": \"human\"\n },\n \"intra-word punctuation mark\": {\n  \"model item\": \"hyphen\"\n },\n \"friend\": {\n  \"opposite of\": \"enemy\"\n },\n \"Marie-Louise\": {\n  \"attested in\": \"frequency of first names in the Netherlands, 2010\"\n },\n \"group of humans\": {\n  \"has part(s)\": \"human\"\n },\n \"educational institution\": {\n  \"model item\": \"educational organization\"\n },\n \"Artemisia Gentileschi\": {\n  \"field of work\": \"painting\"\n },\n \"Franks\": {\n  \"languages spoken, written or signed\": \"Frankish\"\n },\n \"Dutch studies\": {\n  \"instance of\": \"academic discipline\"\n },\n \"ministry of education\": {\n  \"field of work\": \"education policy\"\n },\n \"Bicho\": {\n  \"part of\": \"Caetano Veloso's albums in chronological order\"\n }\n}\n\nUsing these facts, answer the question.\nQuestion: Who is Marie-Louise Pasteur's grandfather?\nA) Jean-Joseph Pasteur\nB) Marie Pasteur\nC) Jeanne Pasteur\nD) Camille Pasteur\nE) None\nReply with only the letter (A, B, C, D or E) of the correct option.",
+  "turtle": "Below are facts from a knowledge graph, written as RDF Turtle.\n\n@prefix ex: <http://example.org/> .\nex:Serbia ex:has_characteristic ex:free_country .\nex:painter ex:uses ex:painting_material .\nex:Marie_Louise_Pasteur ex:sex_or_gender ex:female ;\n    ex:given_name ex:Marie_Louise ;\n    ex:family_name ex:Pasteur ;\n    ex:father ex:Louis_Pasteur ;\n    ex:instance_of ex:human .\nex:typography ex:instance_of ex:form_of_art .\nex:financial_statement ex:subclass_of ex:financial_record .\nex:Louis_Pasteur ex:member_of ex:Serbian_Academy_of_Sciences_and_Arts, ex:Royal_Society ;\n    ex:award_received ex:Concours_général, ex:Knight_of_the_Legion_of_Honour ;\n    ex:doctoral_advisor ex:Antoine_Jérôme_Balard, ex:Jean_Baptiste_Biot ;\n    ex:father ex:Jean_Joseph_Pasteur ;\n    ex:archives_at ex:Bibliothèque_nationale_de_France, ex:French_Academy_of_Sciences .\nex:Officer ex:instance_of ex:grade_of_an_order .\nex:list_of_films_in_the_public_domain_in_the_United_States ex:is_a_list_of ex:film .\nex:female_human_body ex:opposite_of ex:male_human_body .\nex:Cultural_Heritage_of_Serbia ex:instance_of ex:aspect_in_a_geographic_region .\nex:demographics_of_the_world ex:instance_of ex:demographics_of_country_or_region .\nex:Early_Renaissance ex:followed_by ex:High_Renaissance .\nex:public_domain ex:has_list ex:list_of_films_in_the_public_domain_in_the_United_States .\nex:word_order_typology ex:subclass_of ex:linguistic_typology .\nex:Jean_Joseph_Pasteur ex:family_name ex:Pasteur ;\n    ex:sex_or_gender ex:male ;\n    ex:child ex:Louis_Pasteur .\nex:anthroponym ex:identifies ex:human .\nex:intra_word_punctuation_mark ex:model_item ex:hyphen .\nex:friend ex:opposite_of ex:enemy .\nex:Marie_Louise ex:attested_in ex:frequency_of_first_names_in_the_Netherlands_2010 .\nex:group_of_humans ex:has_part_s ex:human .\nex:educational_institution ex:model_item ex:educational_organization .\nex:Artemisia_Gentileschi ex:field_of_work ex:painting .\nex:Franks ex:languages_spoken_written_or_signed ex:Frankish .\nex:Dutch_studies ex:instance_of ex:academic_discipline .\nex:ministry_of_education ex:field_of_work ex:education_policy .\nex:Bicho ex:part_of ex:Caetano_Veloso_s_albums_in_chronological_order .\n\nUsing these facts, answer the question.\nQuestion: Who is Marie-Louise Pasteur's grandfather?\nA) Jean-Joseph Pasteur\nB) Marie Pasteur\nC) Jeanne Pasteur\nD) Camille Pasteur\nE) None\nReply with only the letter (A, B, C, D or E) of the correct option."
+ },
+ "results": [
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "no_kg",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 95
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "edge_list",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 653
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "natural_language",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 525
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "json",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 756
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "turtle",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 752
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "no_kg",
+   "prediction": "The correct answer is A) Jean-Joseph Pasteur.",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 117
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "edge_list",
+   "prediction": "A) Jean-Joseph Pasteur",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 673
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "natural_language",
+   "prediction": "D) Camille Pasteur",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 545
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "json",
+   "prediction": "A) Jean-Joseph Pasteur",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 776
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "turtle",
+   "prediction": "A) Jean-Joseph Pasteur",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 772
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "no_kg",
+   "prediction": "A) Jean-Joseph Pasteur",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 98
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "edge_list",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 654
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "natural_language",
+   "prediction": "A)",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 526
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "json",
+   "prediction": "A)",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 757
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "turtle",
+   "prediction": "A",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 753
+  }
+ ]
+}

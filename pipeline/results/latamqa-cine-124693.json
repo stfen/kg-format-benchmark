@@ -1,0 +1,451 @@
+{
+ "benchmark": "LatamQA-Cine",
+ "question": {
+  "id": "latamqa-cine-124693",
+  "question": "¿Qué significa el nombre del álbum \"SerraCosteño\" y cómo refleja la identidad cultural de Fausto Miño?",
+  "answers": [
+   "B"
+  ],
+  "q_entity": [
+   "Fausto Miño"
+  ],
+  "subgraph": [
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum internacional en",
+    "agosto de 2007"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "nació prematuramente en",
+    "Cuna de los Tres Juanes"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "pretende describir sus tres facetas",
+    "El artista latino"
+   ],
+   [
+    "Fausto Miño",
+    "recibió premios",
+    "instituciones gubernamentales"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "ha compuesto",
+    "86 temas"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó los sencillos",
+    "Baila mi Vida"
+   ],
+   [
+    "Fausto Miño",
+    "plans to define market strategy towards",
+    "España"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "realiza sus primeras composiciones musicales a los",
+    "15 años"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "ha compuesto",
+    "música"
+   ],
+   [
+    "Fausto Miño",
+    "recibió premios",
+    "Ecuador"
+   ],
+   [
+    "Fausto Miño",
+    "has singles",
+    "Cambia tu estrategia"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "es sobre el primer",
+    "un quiteño"
+   ],
+   [
+    "Fausto Miño",
+    "comenzó su carrera profesional en",
+    "2006 y 2007"
+   ],
+   [
+    "Fausto Miño",
+    "Yo soy es su",
+    "segundo álbum"
+   ],
+   [
+    "SerraCosteño",
+    "is a work of",
+    "Fausto Miño"
+   ],
+   [
+    "Fausto Miño",
+    "has albums",
+    "Yo soy"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum musical el",
+    "4 de junio de 2006"
+   ],
+   [
+    "Fausto Miño",
+    "el nombre de su primer álbum musical proviene de",
+    "Sierra"
+   ],
+   [
+    "Fausto Miño",
+    "produced by",
+    "Solitario Corazón"
+   ],
+   [
+    "Fausto Miño",
+    "has singles",
+    "Canción de Hombres"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "visita a menudo",
+    "Quito - Guayaquil"
+   ],
+   [
+    "Fausto Miño",
+    "expresó su oposición a",
+    "educación sobre la identidad de género en niños"
+   ],
+   [
+    "Fausto Miño",
+    "has singles",
+    "Ud. Es Hermosa"
+   ],
+   [
+    "Fausto Miño",
+    "composed",
+    "Cambia tu estrategia"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum musical",
+    "Ecuador"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó Yo soy en",
+    "agosto de 2007"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "es un",
+    "actor ecuatoriano"
+   ],
+   [
+    "Fausto Miño",
+    "firmó con",
+    "discográfica"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó sus primeros sencillos entre",
+    "2006 y 2007"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "trata de encontrar una fusión de las culturas de sus padres en su música",
+    "crecer en un ambiente en el que las culturas no confluyen te invita a querer, en la vida, proponer algo que diga que la unión de las culturas sirve"
+   ],
+   [
+    "Fausto Miño",
+    "su primer álbum musical se lanza con",
+    "ocho temas"
+   ],
+   [
+    "Fausto Miño",
+    "has singles",
+    "Sometimes Ok"
+   ],
+   [
+    "Fausto Miño",
+    "has albums",
+    "SerraCosteño"
+   ],
+   [
+    "Fausto Miño",
+    "el nombre de su primer álbum musical proviene de",
+    "Costa"
+   ],
+   [
+    "Fausto Miño",
+    "acted in",
+    "Feria Enlaces Internacionales"
+   ],
+   [
+    "Fausto Miño",
+    "is in a society with",
+    "Alfredo Vera"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "lanzó el álbum internacional titulado",
+    "Yo Soy"
+   ],
+   [
+    "Fausto Miño",
+    "has singles",
+    "Algo Así"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "es un",
+    "compositor"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "ha compuesto",
+    "letra"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum musical titulado",
+    "SerraCosteño"
+   ],
+   [
+    "Fausto Miño",
+    "is in a society with",
+    "Universal Music Group"
+   ],
+   [
+    "Fausto Miño",
+    "attended",
+    "Festival ecuatoriano Marina D'or"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum internacional titulado",
+    "Yo soy"
+   ],
+   [
+    "Fausto Miño",
+    "emitió",
+    "Comentarios"
+   ],
+   [
+    "Fausto Miño",
+    "su primer álbum musical se lanza con",
+    "Yo soy"
+   ],
+   [
+    "Fausto Miño",
+    "firmó con",
+    "Universal Music Group"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "ingresan al",
+    "Instituto Berkley de Música contemporánea"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "recibe apoyo de",
+    "piano"
+   ],
+   [
+    "Fausto Miño",
+    "la tirada de su primer álbum musical fue de",
+    "1000 copias"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum internacional en",
+    "Ecuador"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "conoce a",
+    "Andrés Benavides"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "pretende describir sus tres facetas",
+    "el mestizo en búsqueda de sus raíces"
+   ],
+   [
+    "Fausto Miño",
+    "Yo soy es su",
+    "primer álbum internacional"
+   ],
+   [
+    "Fausto Miño",
+    "el nombre de su primer álbum musical es",
+    "SerraCosteño"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "nació el",
+    "8 de junio de 1980"
+   ],
+   [
+    "Solitario Corazón",
+    "is coproduced with",
+    "Fausto Miño"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "conoce a",
+    "Pablo Aguinaga"
+   ],
+   [
+    "Fausto Miño",
+    "lanzó su primer álbum internacional en",
+    "España"
+   ],
+   [
+    "Fausto Orlando Miño Zambrano",
+    "efectuó más de ochenta presentaciones en su primer año de carrera pública",
+    "Amor Universal"
+   ]
+  ],
+  "options": {
+   "A": "El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.",
+   "B": "El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.",
+   "C": "El título refleja la mezcla de ritmos andinos y caribeños que él incorpora, aunque no tiene relación con la ascendencia de sus padres.",
+   "D": "Se llamó SerraCosteño en honor al día 4 de junio de 2006, fecha de lanzamiento, y al litoral ecuatoriano que celebra ese mismo día."
+  },
+  "answer_hint": "Reply with only the letter (A, B, C or D) of the correct option."
+ },
+ "prompts": {
+  "no_kg": "Answer the question from your own knowledge.\nQuestion: ¿Qué significa el nombre del álbum \"SerraCosteño\" y cómo refleja la identidad cultural de Fausto Miño?\nA) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.\nB) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.\nC) El título refleja la mezcla de ritmos andinos y caribeños que él incorpora, aunque no tiene relación con la ascendencia de sus padres.\nD) Se llamó SerraCosteño en honor al día 4 de junio de 2006, fecha de lanzamiento, y al litoral ecuatoriano que celebra ese mismo día.\nReply with only the letter (A, B, C or D) of the correct option.",
+  "edge_list": "Below are facts from a knowledge graph, written as an edge list of (subject, relation, object) triples.\n\n(Fausto Miño, lanzó su primer álbum internacional en, agosto de 2007)\n(Fausto Orlando Miño Zambrano, nació prematuramente en, Cuna de los Tres Juanes)\n(Fausto Orlando Miño Zambrano, pretende describir sus tres facetas, El artista latino)\n(Fausto Miño, recibió premios, instituciones gubernamentales)\n(Fausto Orlando Miño Zambrano, ha compuesto, 86 temas)\n(Fausto Miño, lanzó los sencillos, Baila mi Vida)\n(Fausto Miño, plans to define market strategy towards, España)\n(Fausto Orlando Miño Zambrano, realiza sus primeras composiciones musicales a los, 15 años)\n(Fausto Orlando Miño Zambrano, ha compuesto, música)\n(Fausto Miño, recibió premios, Ecuador)\n(Fausto Miño, has singles, Cambia tu estrategia)\n(Fausto Orlando Miño Zambrano, es sobre el primer, un quiteño)\n(Fausto Miño, comenzó su carrera profesional en, 2006 y 2007)\n(Fausto Miño, Yo soy es su, segundo álbum)\n(SerraCosteño, is a work of, Fausto Miño)\n(Fausto Miño, has albums, Yo soy)\n(Fausto Miño, lanzó su primer álbum musical el, 4 de junio de 2006)\n(Fausto Miño, el nombre de su primer álbum musical proviene de, Sierra)\n(Fausto Miño, produced by, Solitario Corazón)\n(Fausto Miño, has singles, Canción de Hombres)\n(Fausto Orlando Miño Zambrano, visita a menudo, Quito - Guayaquil)\n(Fausto Miño, expresó su oposición a, educación sobre la identidad de género en niños)\n(Fausto Miño, has singles, Ud. Es Hermosa)\n(Fausto Miño, composed, Cambia tu estrategia)\n(Fausto Miño, lanzó su primer álbum musical, Ecuador)\n(Fausto Miño, lanzó Yo soy en, agosto de 2007)\n(Fausto Orlando Miño Zambrano, es un, actor ecuatoriano)\n(Fausto Miño, firmó con, discográfica)\n(Fausto Miño, lanzó sus primeros sencillos entre, 2006 y 2007)\n(Fausto Orlando Miño Zambrano, trata de encontrar una fusión de las culturas de sus padres en su música, crecer en un ambiente en el que las culturas no confluyen te invita a querer, en la vida, proponer algo que diga que la unión de las culturas sirve)\n(Fausto Miño, su primer álbum musical se lanza con, ocho temas)\n(Fausto Miño, has singles, Sometimes Ok)\n(Fausto Miño, has albums, SerraCosteño)\n(Fausto Miño, el nombre de su primer álbum musical proviene de, Costa)\n(Fausto Miño, acted in, Feria Enlaces Internacionales)\n(Fausto Miño, is in a society with, Alfredo Vera)\n(Fausto Orlando Miño Zambrano, lanzó el álbum internacional titulado, Yo Soy)\n(Fausto Miño, has singles, Algo Así)\n(Fausto Orlando Miño Zambrano, es un, compositor)\n(Fausto Orlando Miño Zambrano, ha compuesto, letra)\n(Fausto Miño, lanzó su primer álbum musical titulado, SerraCosteño)\n(Fausto Miño, is in a society with, Universal Music Group)\n(Fausto Miño, attended, Festival ecuatoriano Marina D'or)\n(Fausto Miño, lanzó su primer álbum internacional titulado, Yo soy)\n(Fausto Miño, emitió, Comentarios)\n(Fausto Miño, su primer álbum musical se lanza con, Yo soy)\n(Fausto Miño, firmó con, Universal Music Group)\n(Fausto Orlando Miño Zambrano, ingresan al, Instituto Berkley de Música contemporánea)\n(Fausto Orlando Miño Zambrano, recibe apoyo de, piano)\n(Fausto Miño, la tirada de su primer álbum musical fue de, 1000 copias)\n(Fausto Miño, lanzó su primer álbum internacional en, Ecuador)\n(Fausto Orlando Miño Zambrano, conoce a, Andrés Benavides)\n(Fausto Orlando Miño Zambrano, pretende describir sus tres facetas, el mestizo en búsqueda de sus raíces)\n(Fausto Miño, Yo soy es su, primer álbum internacional)\n(Fausto Miño, el nombre de su primer álbum musical es, SerraCosteño)\n(Fausto Orlando Miño Zambrano, nació el, 8 de junio de 1980)\n(Solitario Corazón, is coproduced with, Fausto Miño)\n(Fausto Orlando Miño Zambrano, conoce a, Pablo Aguinaga)\n(Fausto Miño, lanzó su primer álbum internacional en, España)\n(Fausto Orlando Miño Zambrano, efectuó más de ochenta presentaciones en su primer año de carrera pública, Amor Universal)\n\nUsing these facts, answer the question.\nQuestion: ¿Qué significa el nombre del álbum \"SerraCosteño\" y cómo refleja la identidad cultural de Fausto Miño?\nA) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.\nB) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.\nC) El título refleja la mezcla de ritmos andinos y caribeños que él incorpora, aunque no tiene relación con la ascendencia de sus padres.\nD) Se llamó SerraCosteño en honor al día 4 de junio de 2006, fecha de lanzamiento, y al litoral ecuatoriano que celebra ese mismo día.\nReply with only the letter (A, B, C or D) of the correct option.",
+  "natural_language": "Below are facts from a knowledge graph, written as natural-language sentences.\n\nFausto Miño lanzó su primer álbum internacional en agosto de 2007. Fausto Orlando Miño Zambrano nació prematuramente en Cuna de los Tres Juanes. Fausto Orlando Miño Zambrano pretende describir sus tres facetas El artista latino. Fausto Miño recibió premios instituciones gubernamentales. Fausto Orlando Miño Zambrano ha compuesto 86 temas. Fausto Miño lanzó los sencillos Baila mi Vida. Fausto Miño plans to define market strategy towards España. Fausto Orlando Miño Zambrano realiza sus primeras composiciones musicales a los 15 años. Fausto Orlando Miño Zambrano ha compuesto música. Fausto Miño recibió premios Ecuador. Fausto Miño has singles Cambia tu estrategia. Fausto Orlando Miño Zambrano es sobre el primer un quiteño. Fausto Miño comenzó su carrera profesional en 2006 y 2007. Fausto Miño Yo soy es su segundo álbum. SerraCosteño is a work of Fausto Miño. Fausto Miño has albums Yo soy. Fausto Miño lanzó su primer álbum musical el 4 de junio de 2006. Fausto Miño el nombre de su primer álbum musical proviene de Sierra. Fausto Miño produced by Solitario Corazón. Fausto Miño has singles Canción de Hombres. Fausto Orlando Miño Zambrano visita a menudo Quito - Guayaquil. Fausto Miño expresó su oposición a educación sobre la identidad de género en niños. Fausto Miño has singles Ud. Es Hermosa. Fausto Miño composed Cambia tu estrategia. Fausto Miño lanzó su primer álbum musical Ecuador. Fausto Miño lanzó Yo soy en agosto de 2007. Fausto Orlando Miño Zambrano es un actor ecuatoriano. Fausto Miño firmó con discográfica. Fausto Miño lanzó sus primeros sencillos entre 2006 y 2007. Fausto Orlando Miño Zambrano trata de encontrar una fusión de las culturas de sus padres en su música crecer en un ambiente en el que las culturas no confluyen te invita a querer, en la vida, proponer algo que diga que la unión de las culturas sirve. Fausto Miño su primer álbum musical se lanza con ocho temas. Fausto Miño has singles Sometimes Ok. Fausto Miño has albums SerraCosteño. Fausto Miño el nombre de su primer álbum musical proviene de Costa. Fausto Miño acted in Feria Enlaces Internacionales. Fausto Miño is in a society with Alfredo Vera. Fausto Orlando Miño Zambrano lanzó el álbum internacional titulado Yo Soy. Fausto Miño has singles Algo Así. Fausto Orlando Miño Zambrano es un compositor. Fausto Orlando Miño Zambrano ha compuesto letra. Fausto Miño lanzó su primer álbum musical titulado SerraCosteño. Fausto Miño is in a society with Universal Music Group. Fausto Miño attended Festival ecuatoriano Marina D'or. Fausto Miño lanzó su primer álbum internacional titulado Yo soy. Fausto Miño emitió Comentarios. Fausto Miño su primer álbum musical se lanza con Yo soy. Fausto Miño firmó con Universal Music Group. Fausto Orlando Miño Zambrano ingresan al Instituto Berkley de Música contemporánea. Fausto Orlando Miño Zambrano recibe apoyo de piano. Fausto Miño la tirada de su primer álbum musical fue de 1000 copias. Fausto Miño lanzó su primer álbum internacional en Ecuador. Fausto Orlando Miño Zambrano conoce a Andrés Benavides. Fausto Orlando Miño Zambrano pretende describir sus tres facetas el mestizo en búsqueda de sus raíces. Fausto Miño Yo soy es su primer álbum internacional. Fausto Miño el nombre de su primer álbum musical es SerraCosteño. Fausto Orlando Miño Zambrano nació el 8 de junio de 1980. Solitario Corazón is coproduced with Fausto Miño. Fausto Orlando Miño Zambrano conoce a Pablo Aguinaga. Fausto Miño lanzó su primer álbum internacional en España. Fausto Orlando Miño Zambrano efectuó más de ochenta presentaciones en su primer año de carrera pública Amor Universal.\n\nUsing these facts, answer the question.\nQuestion: ¿Qué significa el nombre del álbum \"SerraCosteño\" y cómo refleja la identidad cultural de Fausto Miño?\nA) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.\nB) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.\nC) El título refleja la mezcla de ritmos andinos y caribeños que él incorpora, aunque no tiene relación con la ascendencia de sus padres.\nD) Se llamó SerraCosteño en honor al día 4 de junio de 2006, fecha de lanzamiento, y al litoral ecuatoriano que celebra ese mismo día.\nReply with only the letter (A, B, C or D) of the correct option.",
+  "json": "Below are facts from a knowledge graph, written as JSON.\n\n{\n \"Fausto Miño\": {\n  \"lanzó su primer álbum internacional en\": [\n   \"agosto de 2007\",\n   \"Ecuador\",\n   \"España\"\n  ],\n  \"recibió premios\": [\n   \"instituciones gubernamentales\",\n   \"Ecuador\"\n  ],\n  \"lanzó los sencillos\": \"Baila mi Vida\",\n  \"plans to define market strategy towards\": \"España\",\n  \"has singles\": [\n   \"Cambia tu estrategia\",\n   \"Canción de Hombres\",\n   \"Ud. Es Hermosa\",\n   \"Sometimes Ok\",\n   \"Algo Así\"\n  ],\n  \"comenzó su carrera profesional en\": \"2006 y 2007\",\n  \"Yo soy es su\": [\n   \"segundo álbum\",\n   \"primer álbum internacional\"\n  ],\n  \"has albums\": [\n   \"Yo soy\",\n   \"SerraCosteño\"\n  ],\n  \"lanzó su primer álbum musical el\": \"4 de junio de 2006\",\n  \"el nombre de su primer álbum musical proviene de\": [\n   \"Sierra\",\n   \"Costa\"\n  ],\n  \"produced by\": \"Solitario Corazón\",\n  \"expresó su oposición a\": \"educación sobre la identidad de género en niños\",\n  \"composed\": \"Cambia tu estrategia\",\n  \"lanzó su primer álbum musical\": \"Ecuador\",\n  \"lanzó Yo soy en\": \"agosto de 2007\",\n  \"firmó con\": [\n   \"discográfica\",\n   \"Universal Music Group\"\n  ],\n  \"lanzó sus primeros sencillos entre\": \"2006 y 2007\",\n  \"su primer álbum musical se lanza con\": [\n   \"ocho temas\",\n   \"Yo soy\"\n  ],\n  \"acted in\": \"Feria Enlaces Internacionales\",\n  \"is in a society with\": [\n   \"Alfredo Vera\",\n   \"Universal Music Group\"\n  ],\n  \"lanzó su primer álbum musical titulado\": \"SerraCosteño\",\n  \"attended\": \"Festival ecuatoriano Marina D'or\",\n  \"lanzó su primer álbum internacional titulado\": \"Yo soy\",\n  \"emitió\": \"Comentarios\",\n  \"la tirada de su primer álbum musical fue de\": \"1000 copias\",\n  \"el nombre de su primer álbum musical es\": \"SerraCosteño\"\n },\n \"Fausto Orlando Miño Zambrano\": {\n  \"nació prematuramente en\": \"Cuna de los Tres Juanes\",\n  \"pretende describir sus tres facetas\": [\n   \"El artista latino\",\n   \"el mestizo en búsqueda de sus raíces\"\n  ],\n  \"ha compuesto\": [\n   \"86 temas\",\n   \"música\",\n   \"letra\"\n  ],\n  \"realiza sus primeras composiciones musicales a los\": \"15 años\",\n  \"es sobre el primer\": \"un quiteño\",\n  \"visita a menudo\": \"Quito - Guayaquil\",\n  \"es un\": [\n   \"actor ecuatoriano\",\n   \"compositor\"\n  ],\n  \"trata de encontrar una fusión de las culturas de sus padres en su música\": \"crecer en un ambiente en el que las culturas no confluyen te invita a querer, en la vida, proponer algo que diga que la unión de las culturas sirve\",\n  \"lanzó el álbum internacional titulado\": \"Yo Soy\",\n  \"ingresan al\": \"Instituto Berkley de Música contemporánea\",\n  \"recibe apoyo de\": \"piano\",\n  \"conoce a\": [\n   \"Andrés Benavides\",\n   \"Pablo Aguinaga\"\n  ],\n  \"nació el\": \"8 de junio de 1980\",\n  \"efectuó más de ochenta presentaciones en su primer año de carrera pública\": \"Amor Universal\"\n },\n \"SerraCosteño\": {\n  \"is a work of\": \"Fausto Miño\"\n },\n \"Solitario Corazón\": {\n  \"is coproduced with\": \"Fausto Miño\"\n }\n}\n\nUsing these facts, answer the question.\nQuestion: ¿Qué significa el nombre del álbum \"SerraCosteño\" y cómo refleja la identidad cultural de Fausto Miño?\nA) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.\nB) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.\nC) El título refleja la mezcla de ritmos andinos y caribeños que él incorpora, aunque no tiene relación con la ascendencia de sus padres.\nD) Se llamó SerraCosteño en honor al día 4 de junio de 2006, fecha de lanzamiento, y al litoral ecuatoriano que celebra ese mismo día.\nReply with only the letter (A, B, C or D) of the correct option.",
+  "turtle": "Below are facts from a knowledge graph, written as RDF Turtle.\n\n@prefix ex: <http://example.org/> .\nex:Fausto_Miño ex:lanzó_su_primer_álbum_internacional_en ex:agosto_de_2007, ex:Ecuador, ex:España ;\n    ex:recibió_premios ex:instituciones_gubernamentales, ex:Ecuador ;\n    ex:lanzó_los_sencillos ex:Baila_mi_Vida ;\n    ex:plans_to_define_market_strategy_towards ex:España ;\n    ex:has_singles ex:Cambia_tu_estrategia, ex:Canción_de_Hombres, ex:Ud_Es_Hermosa, ex:Sometimes_Ok, ex:Algo_Así ;\n    ex:comenzó_su_carrera_profesional_en ex:2006_y_2007 ;\n    ex:Yo_soy_es_su ex:segundo_álbum, ex:primer_álbum_internacional ;\n    ex:has_albums ex:Yo_soy, ex:SerraCosteño ;\n    ex:lanzó_su_primer_álbum_musical_el ex:4_de_junio_de_2006 ;\n    ex:el_nombre_de_su_primer_álbum_musical_proviene_de ex:Sierra, ex:Costa ;\n    ex:produced_by ex:Solitario_Corazón ;\n    ex:expresó_su_oposición_a ex:educación_sobre_la_identidad_de_género_en_niños ;\n    ex:composed ex:Cambia_tu_estrategia ;\n    ex:lanzó_su_primer_álbum_musical ex:Ecuador ;\n    ex:lanzó_Yo_soy_en ex:agosto_de_2007 ;\n    ex:firmó_con ex:discográfica, ex:Universal_Music_Group ;\n    ex:lanzó_sus_primeros_sencillos_entre ex:2006_y_2007 ;\n    ex:su_primer_álbum_musical_se_lanza_con ex:ocho_temas, ex:Yo_soy ;\n    ex:acted_in ex:Feria_Enlaces_Internacionales ;\n    ex:is_in_a_society_with ex:Alfredo_Vera, ex:Universal_Music_Group ;\n    ex:lanzó_su_primer_álbum_musical_titulado ex:SerraCosteño ;\n    ex:attended ex:Festival_ecuatoriano_Marina_D_or ;\n    ex:lanzó_su_primer_álbum_internacional_titulado ex:Yo_soy ;\n    ex:emitió ex:Comentarios ;\n    ex:la_tirada_de_su_primer_álbum_musical_fue_de ex:1000_copias ;\n    ex:el_nombre_de_su_primer_álbum_musical_es ex:SerraCosteño .\nex:Fausto_Orlando_Miño_Zambrano ex:nació_prematuramente_en ex:Cuna_de_los_Tres_Juanes ;\n    ex:pretende_describir_sus_tres_facetas ex:El_artista_latino, ex:el_mestizo_en_búsqueda_de_sus_raíces ;\n    ex:ha_compuesto ex:86_temas, ex:música, ex:letra ;\n    ex:realiza_sus_primeras_composiciones_musicales_a_los ex:15_años ;\n    ex:es_sobre_el_primer ex:un_quiteño ;\n    ex:visita_a_menudo ex:Quito_Guayaquil ;\n    ex:es_un ex:actor_ecuatoriano, ex:compositor ;\n    ex:trata_de_encontrar_una_fusión_de_las_culturas_de_sus_padres_en_su_música ex:crecer_en_un_ambiente_en_el_que_las_culturas_no_confluyen_te_invita_a_querer_en_la_vida_proponer_algo_que_diga_que_la_unión_de_las_culturas_sirve ;\n    ex:lanzó_el_álbum_internacional_titulado ex:Yo_Soy ;\n    ex:ingresan_al ex:Instituto_Berkley_de_Música_contemporánea ;\n    ex:recibe_apoyo_de ex:piano ;\n    ex:conoce_a ex:Andrés_Benavides, ex:Pablo_Aguinaga ;\n    ex:nació_el ex:8_de_junio_de_1980 ;\n    ex:efectuó_más_de_ochenta_presentaciones_en_su_primer_año_de_carrera_pública ex:Amor_Universal .\nex:SerraCosteño ex:is_a_work_of ex:Fausto_Miño .\nex:Solitario_Corazón ex:is_coproduced_with ex:Fausto_Miño .\n\nUsing these facts, answer the question.\nQuestion: ¿Qué significa el nombre del álbum \"SerraCosteño\" y cómo refleja la identidad cultural de Fausto Miño?\nA) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.\nB) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.\nC) El título refleja la mezcla de ritmos andinos y caribeños que él incorpora, aunque no tiene relación con la ascendencia de sus padres.\nD) Se llamó SerraCosteño en honor al día 4 de junio de 2006, fecha de lanzamiento, y al litoral ecuatoriano que celebra ese mismo día.\nReply with only the letter (A, B, C or D) of the correct option."
+ },
+ "results": [
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "no_kg",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 238
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "edge_list",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1435
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "natural_language",
+   "prediction": "B",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 1247
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "json",
+   "prediction": "B",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 1181
+  },
+  {
+   "model": "Qwen/Qwen2.5-1.5B-Instruct",
+   "format": "turtle",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1312
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "no_kg",
+   "prediction": "A) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 262
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "edge_list",
+   "prediction": "B) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 1478
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "natural_language",
+   "prediction": "A) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1291
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "json",
+   "prediction": "B) El nombre combina \"Sierra\" y \"Costa\", procedencia de sus padres, simbolizando la unión de esas regiones en su música.",
+   "hits@1": 1.0,
+   "f1": 1.0,
+   "prompt_tokens": 1217
+  },
+  {
+   "model": "unsloth/Llama-3.2-1B-Instruct",
+   "format": "turtle",
+   "prediction": "A) El nombre surge de la unión del barrio Serra, donde vivió su familia, y la zona Costeña de Guayaquil, que influyó en sus primeras composiciones.",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1321
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "no_kg",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 244
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "edge_list",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1461
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "natural_language",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1273
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "json",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1199
+  },
+  {
+   "model": "allenai/OLMo-2-0425-1B-Instruct",
+   "format": "turtle",
+   "prediction": "A",
+   "hits@1": 0.0,
+   "f1": 0.0,
+   "prompt_tokens": 1303
+  }
+ ]
+}
