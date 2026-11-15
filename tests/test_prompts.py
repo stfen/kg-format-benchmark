@@ -1,0 +1,67 @@
+import pytest
+
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats import FORMATS
+from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
+from kg_format_benchmark.models.types import Triple
+from kg_format_benchmark.prompts import build_prompt
+from kg_format_benchmark.prompts.templates import OPEN_ANSWER_INSTRUCTION, SYSTEM_PROMPT
+
+SUBGRAPH = (
+    Triple("Spy Hard", "has_genre", "Action"),
+    Triple("Spy Hard", "written_by", "Jason Friedberg"),
+)
+OPEN = OpenQuestion(id="q1", text="what genre is Spy Hard", q_entities=("Spy Hard",), subgraph=SUBGRAPH, answers=("Action",))
+CHOICE = MultipleChoiceQuestion(
+    id="q2",
+    text="who wrote Spy Hard?",
+    q_entities=("Spy Hard",),
+    subgraph=SUBGRAPH,
+    options={"A": "Jason Friedberg", "B": "Leslie Nielsen", "C": "Rick Friedberg", "D": "Aaron Seltzer"},
+    answer="A",
+)
+
+
+def test_open_question_with_facts():
+    prompt = build_prompt(OPEN, Condition.EDGE_LIST)
+    assert prompt.system == SYSTEM_PROMPT
+    assert prompt.user == (
+        "Below are facts from a knowledge graph, written as an edge list of (subject, relation, object) triples.\n\n"
+        "(Spy Hard, has genre, Action)\n(Spy Hard, written by, Jason Friedberg)\n\n"
+        "Using these facts, answer the question.\n"
+        "Question: what genre is Spy Hard\n"
+        f"{OPEN_ANSWER_INSTRUCTION}"
+    )
+
+
+def test_no_kg_has_no_facts():
+    prompt = build_prompt(OPEN, Condition.NO_KG)
+    assert prompt.user == f"Answer the question from your own knowledge.\nQuestion: what genre is Spy Hard\n{OPEN_ANSWER_INSTRUCTION}"
+    assert "Friedberg" not in prompt.user
+
+
+def test_multiple_choice_lists_options_and_asks_for_a_letter():
+    user = build_prompt(CHOICE, Condition.NO_KG).user
+    assert user.endswith(
+        "Question: who wrote Spy Hard?\n"
+        "A) Jason Friedberg\nB) Leslie Nielsen\nC) Rick Friedberg\nD) Aaron Seltzer\n"
+        "Reply with only the letter (A, B, C or D) of the correct option."
+    )
+
+
+def test_five_options_are_enumerated():
+    five = MultipleChoiceQuestion(**{**CHOICE.__dict__, "options": {**CHOICE.options, "E": "Mel Brooks"}})
+    assert build_prompt(five, Condition.JSON).user.endswith("Reply with only the letter (A, B, C, D or E) of the correct option.")
+
+
+@pytest.mark.parametrize("question", [OPEN, CHOICE])
+def test_conditions_differ_only_in_the_context_block(question):
+    tails = {build_prompt(question, condition).user.split("Question: ", 1)[1] for condition in Condition}
+    assert len(tails) == 1
+
+
+@pytest.mark.parametrize("condition", FORMATS)
+def test_facts_are_rendered_in_the_condition_format(condition):
+    user = build_prompt(OPEN, condition).user
+    assert FORMATS[condition].render(SUBGRAPH) in user
+    assert f"written as {FORMATS[condition].description}." in user

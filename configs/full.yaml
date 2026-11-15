@@ -1,0 +1,24 @@
+# Every question of every slice x 3 models x all conditions (4500 generations).
+# Try it first with: uv run kgfb run configs/full.yaml --limit 5
+name: full
+description: All 300 slice questions with the three default small models and all conditions.
+
+benchmarks:
+  BioStrat-QA:    # empty = every question of the slice
+  HiddenPathQA:
+  LatamQA-Cine:
+
+models:
+  - Qwen/Qwen2.5-1.5B-Instruct
+  - unsloth/Llama-3.2-1B-Instruct
+  - allenai/OLMo-2-0425-1B-Instruct
+
+conditions: all
+
+generation:
+  max_new_tokens: 48
+  device: auto          # auto | cuda | mps | cpu
+
+output:
+  dir: runs
+  run_name: "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"

@@ -1,0 +1,69 @@
+"""Assemble the prompt for one question under one condition."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats import FORMATS
+from kg_format_benchmark.models.questions import MultipleChoiceQuestion, Question
+from kg_format_benchmark.prompts.templates import (
+    CHOICE_ANSWER_INSTRUCTION,
+    FACTS_INSTRUCTION,
+    NO_FACTS_INSTRUCTION,
+    OPEN_ANSWER_INSTRUCTION,
+    OPTION_LINE,
+    QUESTION_LINE,
+    SYSTEM_PROMPT,
+)
+
+
+@dataclass(frozen=True)
+class Prompt:
+    """The two chat messages sent to the model; how they are combined is up to the model backend."""
+
+    system: str
+    user: str
+
+
+def build_prompt(question: Question, condition: Condition) -> Prompt:
+    """Build the prompt for a question: context instruction, question, options (if any), answer instruction.
+
+    Only the context instruction depends on the condition: no facts for `NO_KG`, otherwise the
+    question's subgraph rendered in that condition's format.
+    """
+    lines = [
+        _context_instruction(question, condition),
+        QUESTION_LINE.format(text=question.text),
+        *_option_lines(question),
+        _answer_instruction(question),
+    ]
+    return Prompt(system=SYSTEM_PROMPT, user="\n".join(lines))
+
+
+def _context_instruction(question: Question, condition: Condition) -> str:
+    """The facts block introducing the rendered subgraph, or the closed-book instruction for `NO_KG`."""
+    if condition is Condition.NO_KG:
+        return NO_FACTS_INSTRUCTION
+    chosen_format = FORMATS[condition]
+    return FACTS_INSTRUCTION.format(description=chosen_format.description, facts=chosen_format.render(question.subgraph))
+
+
+def _option_lines(question: Question) -> list[str]:
+    """One `A) option text` line per option for multiple-choice questions, none for open questions."""
+    if not isinstance(question, MultipleChoiceQuestion):
+        return []
+    return [OPTION_LINE.format(letter=letter, text=text) for letter, text in question.options.items()]
+
+
+def _answer_instruction(question: Question) -> str:
+    """How the model should reply: an entity list for open questions, an option letter for multiple choice."""
+    if not isinstance(question, MultipleChoiceQuestion):
+        return OPEN_ANSWER_INSTRUCTION
+    return CHOICE_ANSWER_INSTRUCTION.format(letters=_enumerate_letters(list(question.options)))
+
+
+def _enumerate_letters(letters: Sequence[str]) -> str:
+    """Write letters as an English list: ['A', 'B', 'C'] -> 'A, B or C'."""
+    if len(letters) == 1:
+        return letters[0]
+    return f"{', '.join(letters[:-1])} or {letters[-1]}"
