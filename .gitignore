@@ -2,7 +2,7 @@
 __pycache__/
 *.pyc
 
-# Large datasets (>100 MB GitHub limit); re-downloaded by poc/data.py
-poc/data/*.parquet
-# raw benchmark downloads; re-downloaded by poc/slices.py
-poc/data/raw/
+# raw benchmark downloads (HiddenPathQA graphs alone are ~2 GB); re-downloaded by `kg-format-benchmark slices`
+data/raw/
+legacy/poc/data/raw/
+legacy/poc/data/*.parquet

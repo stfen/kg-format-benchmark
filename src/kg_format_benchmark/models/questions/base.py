@@ -2,9 +2,17 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from enum import StrEnum
+from typing import Any, ClassVar
 
 from kg_format_benchmark.models.types import Triple
+
+
+class QuestionKind(StrEnum):
+    """How a question is answered; stored in slice files to know which class to rebuild."""
+
+    OPEN = "open"
+    MULTIPLE_CHOICE = "multiple_choice"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -14,6 +22,8 @@ class Question:
     `subgraph` is built once per question and shared by every format, so only the
     serialization changes between conditions.
     """
+
+    kind: ClassVar[QuestionKind]
 
     id: str
     text: str
