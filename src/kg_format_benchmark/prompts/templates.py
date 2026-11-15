@@ -9,7 +9,8 @@ NO_FACTS_INSTRUCTION = "Answer the question from your own knowledge."
 QUESTION_LINE = "Question: {text}"
 OPTION_LINE = "{letter}) {text}"
 
+ANSWER_SEPARATOR = "|"  # open questions: answers in the reply are split on this
 OPEN_ANSWER_INSTRUCTION = (
-    "Reply with only the answer entity name(s), most likely first, separated by ' | '. No explanation."
+    f"Reply with only the answer entity name(s), most likely first, separated by ' {ANSWER_SEPARATOR} '. No explanation."
 )
 CHOICE_ANSWER_INSTRUCTION = "Reply with only the letter ({letters}) of the correct option."

@@ -1,4 +1,4 @@
-"""Score types for model replies."""
+"""The scores of one model reply."""
 
 from dataclasses import dataclass
 
