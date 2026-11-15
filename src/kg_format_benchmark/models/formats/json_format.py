@@ -1,7 +1,8 @@
 import json
 from collections.abc import Sequence
 
-from kg_format_benchmark.models.formats.base import Format, FormatName
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.base import Format
 from kg_format_benchmark.models.formats.utils import group_by_subject
 from kg_format_benchmark.models.types import Triple
 
@@ -9,7 +10,7 @@ from kg_format_benchmark.models.types import Triple
 class Json(Format):
     """`{subject: {relation: object | [objects]}}`, grouped by subject."""
 
-    name = FormatName.JSON
+    name = Condition.JSON
     description = "JSON"
 
     def render(self, triples: Sequence[Triple]) -> str:

@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
-from kg_format_benchmark.models.formats.base import Format, FormatName
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.base import Format
 from kg_format_benchmark.models.formats.utils import relation_label
 from kg_format_benchmark.models.types import Triple
 
@@ -8,7 +9,7 @@ from kg_format_benchmark.models.types import Triple
 class NaturalLanguage(Format):
     """Naive template verbalization: one `subject relation object.` sentence per triple."""
 
-    name = FormatName.NATURAL_LANGUAGE
+    name = Condition.NATURAL_LANGUAGE
     description = "natural-language sentences"
 
     def render(self, triples: Sequence[Triple]) -> str:

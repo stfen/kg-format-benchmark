@@ -1,7 +1,8 @@
 import re
 from collections.abc import Sequence
 
-from kg_format_benchmark.models.formats.base import Format, FormatName
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.base import Format
 from kg_format_benchmark.models.formats.utils import group_by_subject
 from kg_format_benchmark.models.types import Triple
 
@@ -9,7 +10,7 @@ from kg_format_benchmark.models.types import Triple
 class Turtle(Format):
     """RDF Turtle grouped by subject; every name becomes an `ex:` prefixed IRI."""
 
-    name = FormatName.TURTLE
+    name = Condition.TURTLE
     description = "RDF Turtle"
 
     def __init__(self, prefix: str = "http://example.org/"):

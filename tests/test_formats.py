@@ -2,11 +2,11 @@ import json
 
 import pytest
 
+from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.formats import (
     FORMATS,
     EdgeList,
     Format,
-    FormatName,
     Json,
     NaturalLanguage,
     Turtle,
@@ -75,23 +75,23 @@ def test_format_is_abstract():
         Format()
 
 
-def test_every_format_name_is_registered():
-    assert set(FORMATS) == set(FormatName)
-    assert all(FORMATS[name].name is name for name in FormatName)
+def test_every_condition_except_no_kg_has_a_format():
+    assert set(FORMATS) == set(Condition) - {Condition.NO_KG}
+    assert all(FORMATS[condition].name is condition for condition in FORMATS)
 
 
 def test_lookup_by_plain_string():
-    assert FORMATS["turtle"] is FORMATS[FormatName.TURTLE]
-    assert FormatName("json") is FormatName.JSON
+    assert FORMATS["turtle"] is FORMATS[Condition.TURTLE]
+    assert Condition("json") is Condition.JSON
 
 
-@pytest.mark.parametrize("name", FormatName)
+@pytest.mark.parametrize("name", FORMATS)
 def test_every_format_renders_every_fact(name):
     text = FORMATS[name].render(TRIPLES)
     for head, _, tail in TRIPLES:
         assert head.split()[0] in text and tail.split()[0] in text
 
 
-@pytest.mark.parametrize("name", FormatName)
+@pytest.mark.parametrize("name", FORMATS)
 def test_empty_subgraph(name):
     assert isinstance(FORMATS[name].render([]), str)

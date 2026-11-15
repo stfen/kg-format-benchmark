@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
-from kg_format_benchmark.models.formats.base import Format, FormatName
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.base import Format
 from kg_format_benchmark.models.formats.utils import relation_label
 from kg_format_benchmark.models.types import Triple
 
@@ -8,7 +9,7 @@ from kg_format_benchmark.models.types import Triple
 class EdgeList(Format):
     """One `(subject, relation, object)` tuple per line, in the given order."""
 
-    name = FormatName.EDGE_LIST
+    name = Condition.EDGE_LIST
     description = "an edge list of (subject, relation, object) triples"
 
     def render(self, triples: Sequence[Triple]) -> str:
