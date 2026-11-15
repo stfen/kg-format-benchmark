@@ -6,7 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from kg_format_benchmark.pipeline.config import RunConfig, dump_config, load_config
-from kg_format_benchmark.pipeline.records import PredictionKey, PredictionRecord, PromptRecord
+from kg_format_benchmark.pipeline.records import (
+    PredictionKey,
+    PredictionRecord,
+    PromptRecord,
+)
 
 
 class RunDirectory:
@@ -64,8 +68,7 @@ class RunDirectory:
     def write_prompts(self, prompts: Iterable[PromptRecord]) -> None:
         """Save every prompt of the run (replaces the previous version; prompts do not depend on the model)."""
         with open(self.file(self.PROMPTS), "w", encoding="utf-8") as output:
-            for prompt in prompts:
-                output.write(json.dumps(prompt.to_dict(), ensure_ascii=False) + "\n")
+            output.writelines(json.dumps(prompt.to_dict(), ensure_ascii=False) + "\n" for prompt in prompts)
 
     def append_prediction(self, record: PredictionRecord) -> None:
         """Append one prediction and flush it to disk immediately."""

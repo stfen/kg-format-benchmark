@@ -6,11 +6,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.models.questions import OpenQuestion
-from kg_format_benchmark.models.types import Triple
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
 from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
+from kg_format_benchmark.models.questions import OpenQuestion
+from kg_format_benchmark.models.types import Triple
 
 HF_URL = "https://huggingface.co/datasets/kjh-0906/biostrat-qa/resolve/main"
 SPLITS = ("train", "dev", "test")

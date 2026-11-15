@@ -5,14 +5,18 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.benchmarks.jsonl import read_slice
 from kg_format_benchmark.llm import LLM, HuggingFaceLLM
 from kg_format_benchmark.llm.huggingface import CHAT_TEMPLATE_DATE
 from kg_format_benchmark.models.conditions import Condition
-from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion, Question
+from kg_format_benchmark.models.questions import (
+    MultipleChoiceQuestion,
+    OpenQuestion,
+    Question,
+)
 from kg_format_benchmark.pipeline.config import RunConfig
 from kg_format_benchmark.pipeline.logging_setup import LOGGER_NAME, setup_logging
 from kg_format_benchmark.pipeline.manifest import environment, file_sha256
@@ -221,4 +225,4 @@ def _start_manifest(run_dir: RunDirectory, config: RunConfig, questions: dict[Be
 
 def _now() -> str:
     """The current time in UTC, ISO 8601."""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")

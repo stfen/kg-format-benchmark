@@ -9,9 +9,9 @@ from typing import Any
 
 import pandas as pd
 
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion
 from kg_format_benchmark.models.types import Triple
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
 
 GITHUB_URL = "https://raw.githubusercontent.com/Payblito/KG_RAG-vs-Textual_RAG_LATAM_MCQ/main/DATA/SUBSETS_ES"
 MAX_ARTICLE_TRIPLES = 60

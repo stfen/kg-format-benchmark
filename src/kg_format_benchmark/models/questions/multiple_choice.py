@@ -6,7 +6,7 @@ from kg_format_benchmark.models.questions.base import Question, QuestionKind
 
 @dataclass(frozen=True, kw_only=True)
 class MultipleChoiceQuestion(Question):
-    """A question answered by picking one lettered option (HiddenPathQA, LatamQA-Cine)."""
+    """A question answered by picking one lettered option (LatamQA-Cine)."""
 
     kind = QuestionKind.MULTIPLE_CHOICE
 

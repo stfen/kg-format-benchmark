@@ -6,7 +6,14 @@ import sys
 from pydantic import ValidationError
 
 from kg_format_benchmark.benchmarks.build import build_slices
-from kg_format_benchmark.pipeline import RunDirectory, describe_question, load_config, run, start_run, write_summary
+from kg_format_benchmark.pipeline import (
+    RunDirectory,
+    describe_question,
+    load_config,
+    run,
+    start_run,
+    write_summary,
+)
 
 
 def slices_command(args: argparse.Namespace) -> None:

@@ -61,8 +61,8 @@ progress, and Hits@1 per condition when the model is done.
 
 ```bash
 cat runs/<run>/summary.md                                   # Hits@1 grid + all metrics
-uv run kgfb show runs/<run> --question hpqa-790             # every reply with its parsed answer and score
-uv run kgfb show runs/<run> --question hpqa-790 --prompts   # ... plus the exact prompts
+uv run kgfb show runs/<run> --question hpqa-795             # every reply with its parsed answer and score
+uv run kgfb show runs/<run> --question hpqa-795 --prompts   # ... plus the exact prompts
 ```
 
 **5. Run the pilot.** The legacy pipeline setup: 3 questions × 3 models × 5 conditions = 45
@@ -166,7 +166,7 @@ predictions.groupby(["model", "condition"])["hits_at_1"].mean().unstack()
 | Benchmark | Domain / KG | Question type | Subgraph |
 | --- | --- | --- | --- |
 | BioStrat-QA | medicine, PrimeKG | open (entity names), 1/2/3-hop stratified | reference path + distractors, 40 triples |
-| HiddenPathQA | Wikidata, 2–6 hops | multiple choice, 5 options | gold path + distractors, 40 triples |
+| HiddenPathQA | Wikidata, 2–6 hops | open (entity name), converted from 5-option multiple choice ([docs](docs/hiddenpathqa-open-answer.md)) | gold path + distractors, 40 triples |
 | LatamQA-Cine | cinema, KGGen graph from Spanish Wikipedia | multiple choice, 4 options | triples extracted from the source article, 15–60 triples |
 
 ## Layout

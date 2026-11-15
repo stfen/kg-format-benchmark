@@ -7,15 +7,18 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.models.questions import MultipleChoiceQuestion
-from kg_format_benchmark.models.types import Triple
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
 from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
+from kg_format_benchmark.models.questions import OpenQuestion
+from kg_format_benchmark.models.types import Triple
 
 HF_URL = "https://huggingface.co/datasets/suminJo/HiddenPathQA/resolve/main"
-OPTION_KEYS = "abcde"
 PATH_STEP = re.compile(r"\s*-->\s*\(\s*(.+?)\s*\)\s*-->\s*")  # 'A --> (relation) --> B'
+PATH_LABEL = re.compile(r"^\s*Path\d+:\s*")  # two-path questions: 'Path1: ... || Path2: ...'
+NONE_OPTION = "e"
+SENTENCE_TYPE = "cause_and_effect"
+CANDIDATE_FACTOR = 2  # sample extra questions in case some gold paths lack the answer
 QUESTION_ID = re.compile(r'\{"question_id":\s*(\d+)')
 WIKIDATA_ID = re.compile(r"Q\d+")
 META_RELATIONS = frozenset({
@@ -31,8 +34,11 @@ META_RELATIONS = frozenset({
 
 
 class HiddenPathQA(Benchmark):
-    """Random questions, 5-option multiple choice.
+    """Random questions turned from 5-option multiple choice into open answers (an entity name).
 
+    The answer is the text of the correct option. Only questions where that text is an entity on
+    the gold path are kept: `cause_and_effect` questions (options are sentences) and questions
+    whose answer is option E "None" (the true entity is not given) are dropped.
     Evidence is the gold path; distractors come from the question's released candidate paths,
     without Wikimedia bookkeeping relations, category/template pages and unlabelled ids.
     """
@@ -40,13 +46,19 @@ class HiddenPathQA(Benchmark):
     name = BenchmarkName.HIDDEN_PATH_QA
     files = {f"hiddenpathqa/{file_name}": f"{HF_URL}/{file_name}" for file_name in ("benchmark.jsonl", "question_graphs.jsonl")}
 
-    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[MultipleChoiceQuestion]:
-        """Sample questions at random and give each its gold path triples plus distractors."""
-        benchmark = read_jsonl(raw_dir / "hiddenpathqa/benchmark.jsonl")
+    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
+        """Sample answerable questions at random and give each its gold path triples plus distractors."""
+        eligible = [row for row in read_jsonl(raw_dir / "hiddenpathqa/benchmark.jsonl") if open_answer(row)]
         rng = random.Random(seed)
-        picked = {row["question_id"]: row for row in rng.sample(benchmark, min(num_questions, len(benchmark)))}
-        graphs = _read_graphs(raw_dir / "hiddenpathqa/question_graphs.jsonl", picked.keys())
-        return [_question(question_id, row, graphs[question_id], rng) for question_id, row in picked.items()]
+        candidates = rng.sample(eligible, min(CANDIDATE_FACTOR * num_questions, len(eligible)))
+        graphs = _read_graphs(raw_dir / "hiddenpathqa/question_graphs.jsonl", {row["question_id"] for row in candidates})
+        questions: list[OpenQuestion] = []
+        for row in candidates:
+            if len(questions) == num_questions:
+                break
+            if question := _question(row, graphs[row["question_id"]], rng):
+                questions.append(question)
+        return questions
 
 
 def parse_path(path: str) -> list[Triple]:
@@ -56,6 +68,23 @@ def parse_path(path: str) -> list[Triple]:
     """
     parts = PATH_STEP.split(path.strip())
     return [Triple(parts[index], parts[index + 1].lower(), parts[index + 2]) for index in range(0, len(parts) - 2, 2)]
+
+
+def path_entities(path: str) -> list[str]:
+    """Entities along a path string, in order; two-path strings ('Path1: ... || Path2: ...') are concatenated."""
+    return [entity for part in path.split("||") for entity in PATH_STEP.split(PATH_LABEL.sub("", part).strip())[::2]]
+
+
+def open_answer(row: dict[str, Any]) -> str | None:
+    """The correct option's text if it can serve as an open answer, else None.
+
+    It must be an entity on the question's path (case-insensitive) and not a bare Wikidata id.
+    """
+    if row["type"] == SENTENCE_TYPE or row["answer"] == NONE_OPTION:
+        return None
+    answer = row[row["answer"]].strip()
+    on_path = answer.lower() in {entity.lower() for entity in path_entities(row["path"])}
+    return answer if on_path and not WIKIDATA_ID.fullmatch(answer) else None
 
 
 def is_noise_entity(name: str) -> bool:
@@ -79,17 +108,26 @@ def _read_graphs(path: Path, question_ids: Collection[int]) -> dict[int, dict[st
     return graphs
 
 
-def _question(question_id: int, row: dict[str, Any], graph: dict[str, Any], rng: random.Random) -> MultipleChoiceQuestion:
-    """Turn one benchmark row and its graph into a question."""
+def _question(row: dict[str, Any], graph: dict[str, Any], rng: random.Random) -> OpenQuestion | None:
+    """Turn one benchmark row and its graph into a question; None if the gold triples miss the answer."""
+    answer = open_answer(row)
     gold = [triple for start in graph["start_graphs"] for path in start["gold_paths"] for triple in parse_path(path)]
+    gold_entities = {entity.lower() for triple in gold for entity in (triple.head, triple.tail)}
+    if answer is None or answer.lower() not in gold_entities:
+        return None
     pool = sorted({triple for path in graph["candidate_paths"] for triple in parse_path(path) if is_clean_triple(triple)})
     given_entity = row["given_entity"]
-    return MultipleChoiceQuestion(
-        id=f"hpqa-{question_id}",
+    path_end = path_entities(row["path"])[-1]
+    return OpenQuestion(
+        id=f"hpqa-{row['question_id']}",
         text=row["question"],
         q_entities=(given_entity,) if isinstance(given_entity, str) else tuple(given_entity),
         subgraph=tuple(add_distractors(gold, pool, neighbour_index(pool), rng)),
-        options={key.upper(): row[key] for key in OPTION_KEYS},
-        answer=row["answer"].upper(),
-        meta={"question_type": row["type"], "num_hops": len(set(gold))},
+        answers=(answer,),
+        meta={
+            "question_type": row["type"],
+            "num_hops": len(set(gold)),
+            "answer_position": "end" if answer.lower() == path_end.lower() else "intermediate",
+            "source_answer_option": row["answer"].upper(),
+        },
     )

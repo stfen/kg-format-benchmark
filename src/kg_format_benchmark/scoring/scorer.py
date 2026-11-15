@@ -1,6 +1,10 @@
 """Score a reply to any question, choosing the method by question type."""
 
-from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion, Question
+from kg_format_benchmark.models.questions import (
+    MultipleChoiceQuestion,
+    OpenQuestion,
+    Question,
+)
 from kg_format_benchmark.scoring.base import Score
 from kg_format_benchmark.scoring.choices import extract_choice, score_choice
 from kg_format_benchmark.scoring.open_answers import parse_entities, score_entities

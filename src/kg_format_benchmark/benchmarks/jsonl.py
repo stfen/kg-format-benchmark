@@ -5,7 +5,11 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.models.questions import Question, question_from_dict, question_to_dict
+from kg_format_benchmark.models.questions import (
+    Question,
+    question_from_dict,
+    question_to_dict,
+)
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -18,8 +22,7 @@ def write_slice(path: Path, questions: Iterable[Question]) -> None:
     """Write questions to a JSONL file, one question per line, creating parent directories."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as output:
-        for question in questions:
-            output.write(json.dumps(question_to_dict(question), ensure_ascii=False) + "\n")
+        output.writelines(json.dumps(question_to_dict(question), ensure_ascii=False) + "\n" for question in questions)
 
 
 def read_slice(path: Path) -> list[Question]:

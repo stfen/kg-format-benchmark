@@ -4,7 +4,7 @@ description: Legacy pipeline questions (one per benchmark) with the three defaul
 
 benchmarks:
   BioStrat-QA:  {questions: [biostrat-test-3467]}
-  HiddenPathQA: {questions: [hpqa-790]}
+  HiddenPathQA: {questions: [hpqa-795]}   # legacy hpqa-790 is not in the open-answer slice
   LatamQA-Cine: {questions: [latamqa-cine-124693]}
 
 models:

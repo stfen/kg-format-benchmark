@@ -71,7 +71,7 @@ Prefer benchmarks that ship pre-extracted subgraphs (no live SPARQL endpoint →
 | WebQSP (RoG) | Freebase | HF `rmanluo/RoG-webqsp` (`graph` field) | entity list |
 | CWQ (RoG) | Freebase | HF `rmanluo/RoG-cwq` | entity list |
 | BioStrat-QA | medicine, PrimeKG | HF `kjh-0906/biostrat-qa` | entity list, 1/2/3-hop stratified |
-| HiddenPathQA | Wikidata, 2–6 hops | HF `suminJo/HiddenPathQA` (2 GB graphs file) | 5-option MC |
+| HiddenPathQA | Wikidata, 2–6 hops | HF `suminJo/HiddenPathQA` (2 GB graphs file) | entity (open; converted from 5-option MC, see `docs/hiddenpathqa-open-answer.md`) |
 | LatamQA-Cine | KGGen graph from Spanish Wikipedia | GitHub `Payblito/KG_RAG-vs-Textual_RAG_LATAM_MCQ` | 4-option MC, Spanish |
 
 Not for the first pass: GrailQA, QALD, LC-QuAD (need live endpoints). Caveat: audits report ~57%

@@ -4,7 +4,12 @@ import argparse
 from pathlib import Path
 
 from kg_format_benchmark.benchmarks import BenchmarkName
-from kg_format_benchmark.cli.commands import run_command, show_command, slices_command, summarize_command
+from kg_format_benchmark.cli.commands import (
+    run_command,
+    show_command,
+    slices_command,
+    summarize_command,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -51,6 +56,6 @@ def _add_show(commands: argparse._SubParsersAction) -> None:
     """`kgfb show RUN_DIR --question ID [--prompts]`."""
     show = commands.add_parser("show", help="print one question's replies across models and conditions")
     show.add_argument("run_dir", type=Path)
-    show.add_argument("--question", required=True, help="question id, e.g. hpqa-790")
+    show.add_argument("--question", required=True, help="question id, e.g. hpqa-795")
     show.add_argument("--prompts", action="store_true", help="also print the prompt of every condition")
     show.set_defaults(handler=show_command)
