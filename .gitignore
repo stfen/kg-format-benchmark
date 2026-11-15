@@ -4,3 +4,5 @@ __pycache__/
 
 # Large datasets (>100 MB GitHub limit); re-downloaded by poc/data.py
 poc/data/*.parquet
+# raw benchmark downloads; re-downloaded by poc/slices.py
+poc/data/raw/
