@@ -1,0 +1,56 @@
+"""The command-line interface: one subcommand per task, each bound to its handler in `commands.py`."""
+
+import argparse
+from pathlib import Path
+
+from kg_format_benchmark.benchmarks import BenchmarkName
+from kg_format_benchmark.cli.commands import run_command, show_command, slices_command, summarize_command
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The `kgfb` parser; the parsed arguments carry the chosen command's handler as `args.handler`."""
+    parser = argparse.ArgumentParser(prog="kgfb", description="KG serialization format benchmark")
+    commands = parser.add_subparsers(dest="command", required=True)
+    _add_slices(commands)
+    _add_run(commands)
+    _add_summarize(commands)
+    _add_show(commands)
+    return parser
+
+
+def _add_slices(commands: argparse._SubParsersAction) -> None:
+    """`kgfb slices [--num-questions N] [--seed S] [--data-dir DIR] [--benchmarks ...]`."""
+    slices = commands.add_parser("slices", help="download benchmarks and build a fixed question slice from each")
+    slices.add_argument("--num-questions", type=int, default=100, help="questions per benchmark")
+    slices.add_argument("--seed", type=int, default=0)
+    slices.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
+    slices.add_argument(
+        "--benchmarks", nargs="+", type=BenchmarkName, choices=list(BenchmarkName), default=list(BenchmarkName)
+    )
+    slices.set_defaults(handler=slices_command)
+
+
+def _add_run(commands: argparse._SubParsersAction) -> None:
+    """`kgfb run CONFIG [--limit N]` or `kgfb run --resume RUN_DIR`."""
+    run = commands.add_parser("run", help="run an experiment config into a new run folder, or resume one")
+    source = run.add_mutually_exclusive_group(required=True)
+    source.add_argument("config", type=Path, nargs="?", help="YAML config, e.g. configs/pilot.yaml")
+    source.add_argument("--resume", type=Path, metavar="RUN_DIR", help="continue an interrupted run")
+    run.add_argument("--limit", type=int, help="at most this many questions per benchmark (trial runs)")
+    run.set_defaults(handler=run_command)
+
+
+def _add_summarize(commands: argparse._SubParsersAction) -> None:
+    """`kgfb summarize RUN_DIR`."""
+    summarize = commands.add_parser("summarize", help="rebuild summary.csv / summary.md of a run")
+    summarize.add_argument("run_dir", type=Path)
+    summarize.set_defaults(handler=summarize_command)
+
+
+def _add_show(commands: argparse._SubParsersAction) -> None:
+    """`kgfb show RUN_DIR --question ID [--prompts]`."""
+    show = commands.add_parser("show", help="print one question's replies across models and conditions")
+    show.add_argument("run_dir", type=Path)
+    show.add_argument("--question", required=True, help="question id, e.g. hpqa-790")
+    show.add_argument("--prompts", action="store_true", help="also print the prompt of every condition")
+    show.set_defaults(handler=show_command)
