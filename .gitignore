@@ -4,8 +4,9 @@ __pycache__/
 
 # raw benchmark downloads (HiddenPathQA graphs alone are ~2 GB); re-downloaded by `kg-format-benchmark slices`
 data/raw/
-legacy/poc/data/raw/
-legacy/poc/data/*.parquet
+
+# legacy poc implementations; kept for reference but not maintained
+legacy/
 
 # experiment run outputs; commit the runs worth keeping explicitly (git add -f)
 runs/
