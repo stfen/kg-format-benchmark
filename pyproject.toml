@@ -6,11 +6,16 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "pandas>=3.1.1",
+    "pydantic>=2.14.3",
+    "pyyaml>=6.0.3",
     "requests>=2.34.2",
+    "torch>=2.15.0",
+    "transformers>=5.23.0",
 ]
 
 [project.scripts]
 kg-format-benchmark = "kg_format_benchmark:main"
+kgfb = "kg_format_benchmark:main"
 
 [build-system]
 requires = ["uv_build>=0.12.17,<0.13.0"]

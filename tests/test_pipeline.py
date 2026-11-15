@@ -1,0 +1,230 @@
+import json
+from datetime import datetime
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from kg_format_benchmark.benchmarks.jsonl import write_slice
+from kg_format_benchmark.llm import LLM, Generation
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
+from kg_format_benchmark.models.types import Triple
+from kg_format_benchmark.pipeline import RunDirectory, describe_question, load_config, run, start_run, summarize
+from kg_format_benchmark.pipeline.config import RunConfig
+from kg_format_benchmark.pipeline.naming import MAX_NAME_LENGTH, conditions_label, model_alias, run_name
+from kg_format_benchmark.pipeline.config import ModelSpec
+
+SUBGRAPH = (Triple("Spy Hard", "written by", "Jason Friedberg"), Triple("Spy Hard", "has genre", "Comedy"))
+OPEN = OpenQuestion(id="bio-1", text="genre of Spy Hard?", q_entities=("Spy Hard",), subgraph=SUBGRAPH,
+                    answers=("Comedy",), meta={"num_hops": 1})
+CHOICE = MultipleChoiceQuestion(id="hpqa-1", text="who wrote Spy Hard?", q_entities=("Spy Hard",), subgraph=SUBGRAPH,
+                                options={"A": "Leslie Nielsen", "B": "Jason Friedberg"}, answer="B")
+
+
+class FakeLLM(LLM):
+    """Answers correctly when the facts are in the prompt, wrongly without them; can be told to fail."""
+
+    loaded: list[str] = []
+
+    def __init__(self, name, device=None, max_new_tokens=48, fail_on=None):
+        self.name, self.device, self.max_new_tokens, self.revision = name, device or "cpu", max_new_tokens, "abc123"
+        self.fail_on = fail_on
+        FakeLLM.loaded.append(name)
+
+    def generate(self, prompt):
+        if self.fail_on and self.fail_on in prompt.user:
+            raise RuntimeError("out of memory")
+        has_facts = "Jason Friedberg" in prompt.user.split("Question:")[0]
+        if "Reply with only the letter" in prompt.user:
+            text = "B) Jason Friedberg" if has_facts else "A"
+        else:
+            text = "Comedy" if has_facts else "Drama"
+        return Generation(text=text, prompt_tokens=len(prompt.user.split()), completion_tokens=3, seconds=0.01)
+
+
+@pytest.fixture
+def config(tmp_path):
+    slices_dir = tmp_path / "slices"
+    write_slice(slices_dir / "BioStrat-QA.jsonl", [OPEN])
+    write_slice(slices_dir / "HiddenPathQA.jsonl", [CHOICE])
+    FakeLLM.loaded = []
+    return RunConfig.model_validate({
+        "name": "test",
+        "slices_dir": slices_dir,
+        "benchmarks": {"BioStrat-QA": None, "HiddenPathQA": {"questions": ["hpqa-1"]}},
+        "models": ["org/Model-A-1B-Instruct", {"name": "org/other", "alias": "other"}],
+        "conditions": ["no_kg", "json"],
+        "output": {"dir": tmp_path / "runs"},
+    })
+
+
+def write_yaml(tmp_path, data):
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+# --- config ---------------------------------------------------------------------------------------
+
+
+def test_load_config_with_shorthands(tmp_path):
+    path = write_yaml(tmp_path, {"name": "x", "benchmarks": {"HiddenPathQA": None}, "models": ["a/b"], "conditions": "all"})
+    config = load_config(path)
+    assert config.conditions == tuple(Condition)
+    assert config.models[0].name == "a/b"
+    assert config.benchmarks["HiddenPathQA"].limit is None
+    assert config.generation.max_new_tokens == 48
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"benchmarks": {"HiddenPathQA": {"questions": ["q"], "limit": 1}}},  # both ids and limit
+        {"benchmarks": {"NoSuchQA": None}},
+        {"conditions": ["no_kg", "yaml"]},
+        {"conditions": ["json", "json"]},
+        {"modles": ["typo"]},  # unknown key
+        {"output": {"run_name": "{timestamp}_{colour}"}},
+        {"name": "has spaces"},
+    ],
+)
+def test_invalid_configs_are_rejected(tmp_path, broken):
+    data = {"name": "x", "benchmarks": {"HiddenPathQA": None}, "models": ["a/b"]} | broken
+    with pytest.raises(ValidationError):
+        load_config(write_yaml(tmp_path, data))
+
+
+def test_with_limit_caps_every_benchmark(config):
+    limited = config.with_limit(1)
+    assert limited.benchmarks["BioStrat-QA"].limit == 1
+    assert limited.benchmarks["HiddenPathQA"].questions == ("hpqa-1",)
+
+
+# --- naming ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "alias"),
+    [
+        ("Qwen/Qwen2.5-1.5B-Instruct", "qwen1.5b"),
+        ("unsloth/Llama-3.2-1B-Instruct", "llama1b"),
+        ("allenai/OLMo-2-0425-1B-Instruct", "olmo1b"),
+        ("org/no-size-here", "no-size-here"),
+    ],
+)
+def test_model_alias(name, alias):
+    assert model_alias(ModelSpec(name=name)) == alias
+
+
+def test_configured_alias_wins():
+    assert model_alias(ModelSpec(name="Qwen/Qwen2.5-1.5B-Instruct", alias="my qwen")) == "my-qwen"
+
+
+def test_conditions_label():
+    assert conditions_label(tuple(Condition)) == "all"
+    assert conditions_label((Condition.NO_KG, Condition.EDGE_LIST)) == "nokg-edgelist"
+
+
+def test_run_name(config):
+    assert run_name(config, datetime(2026, 11, 15, 16, 2), 2, "_limit1") == (
+        "2026-11-15_1602_test_bio-hpqa_2q_model1b-other_nokg-json_limit1"
+    )
+
+
+def test_long_run_names_end_with_a_config_hash(config):
+    long = config.model_copy(update={"name": "x" * 200})
+    name = run_name(long, datetime(2026, 11, 15, 16, 2), 2)
+    assert name.startswith("2026-11-15_1602_xxx")
+    assert len(name) <= len("2026-11-15_1602") + MAX_NAME_LENGTH
+
+
+def test_run_folder_names_never_collide(tmp_path):
+    first = RunDirectory.create(tmp_path, "run")
+    second = RunDirectory.create(tmp_path, "run")
+    assert (first.name, second.name) == ("run", "run_2")
+
+
+# --- running --------------------------------------------------------------------------------------
+
+
+def test_run_writes_a_complete_run_folder(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+
+    predictions = run_dir.read_predictions()
+    assert len(predictions) == 2 * 2 * 2  # questions x models x conditions
+    assert FakeLLM.loaded == ["org/Model-A-1B-Instruct", "org/other"]  # each model loaded once
+    by_condition = {(row["question_id"], row["condition"], row["model"]): row for row in predictions}
+    with_facts = by_condition[("hpqa-1", "json", "org/other")]
+    assert with_facts["parsed"] == ["B"] and with_facts["hits_at_1"] == 1.0 and with_facts["gold"] == ["B"]
+    assert with_facts["model_revision"] == "abc123" and with_facts["subgraph_triples"] == 2
+    assert by_condition[("bio-1", "no_kg", "org/other")]["hits_at_1"] == 0.0
+    assert by_condition[("bio-1", "json", "org/other")]["meta"] == {"num_hops": 1}
+
+    prompts = [json.loads(line) for line in run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()]
+    assert len(prompts) == 2 * 2  # questions x conditions, independent of the model
+
+    manifest = run_dir.read_manifest()
+    assert manifest["status"] == "finished"
+    assert set(manifest["models"]) == {"org/Model-A-1B-Instruct", "org/other"}
+    assert manifest["slices"]["HiddenPathQA"]["questions"] == ["hpqa-1"]
+    assert manifest["generation"]["chat_template_date"]
+
+    for name in (RunDirectory.CONFIG, RunDirectory.SUMMARY_CSV, RunDirectory.SUMMARY_MARKDOWN, RunDirectory.LOG):
+        assert run_dir.file(name).exists(), name
+    assert "## HiddenPathQA: Hits@1" in run_dir.file(RunDirectory.SUMMARY_MARKDOWN).read_text()
+
+
+def test_summary_aggregates_per_benchmark_model_condition(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+    table = summarize(run_dir)
+    assert len(table) == 2 * 2 * 2
+    json_rows = table[table["condition"] == "json"]
+    assert (json_rows["hits_at_1"] == 1.0).all()
+    assert (table["errors"] == 0).all()
+    assert (table["parse_failure_rate"] == 0).all()
+
+
+def test_errors_are_recorded_and_retried_on_resume(config):
+    run_dir = start_run(config)
+
+    def failing_factory(name, **settings):
+        return FakeLLM(name, fail_on="genre of Spy Hard", **settings)
+
+    run(run_dir, llm_factory=failing_factory)
+    failed = [row for row in run_dir.read_predictions() if row["error"]]
+    assert len(failed) == 2 * 2  # the open question, both models, both conditions
+    assert failed[0]["hits_at_1"] is None
+    assert summarize(run_dir)["errors"].sum() == 4
+
+    FakeLLM.loaded = []
+    run(run_dir, llm_factory=FakeLLM)  # resume: only the failed generations run again
+    assert len(run_dir.read_predictions()) == 8 + 4
+    assert summarize(run_dir)["errors"].sum() == 0
+    assert len(run_dir.read_manifest()["resumed_at"]) == 1
+
+
+def test_resume_of_a_finished_run_loads_no_model(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+    FakeLLM.loaded = []
+    run(run_dir, llm_factory=FakeLLM)
+    assert FakeLLM.loaded == []
+
+
+def test_unknown_question_id_fails_before_any_model_loads(config):
+    broken = config.model_copy(update={"benchmarks": {"HiddenPathQA": config.benchmarks["HiddenPathQA"].model_copy(
+        update={"questions": ("missing",)})}})
+    with pytest.raises(ValueError, match="unknown question ids"):
+        start_run(broken)
+
+
+def test_describe_question(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+    text = describe_question(run_dir, "hpqa-1", with_prompts=True)
+    assert "gold: B" in text
+    assert "--- prompt: json ---" in text
+    assert "parsed=['B']" in text

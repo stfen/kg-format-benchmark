@@ -6,3 +6,6 @@ __pycache__/
 data/raw/
 legacy/poc/data/raw/
 legacy/poc/data/*.parquet
+
+# experiment run outputs; commit the runs worth keeping explicitly (git add -f)
+runs/

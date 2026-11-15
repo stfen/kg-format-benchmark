@@ -1,0 +1,11 @@
+# Quick end-to-end check: 1 question, 1 small model, 2 conditions (about a minute).
+name: smoke
+description: Smoke test - one HiddenPathQA question, Qwen2.5-0.5B, closed book vs JSON.
+
+benchmarks:
+  HiddenPathQA: {limit: 1}
+
+models:
+  - Qwen/Qwen2.5-0.5B-Instruct
+
+conditions: [no_kg, json]

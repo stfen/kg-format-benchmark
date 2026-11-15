@@ -2,7 +2,7 @@ import pytest
 
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
-from kg_format_benchmark.scoring import Score, score
+from kg_format_benchmark.scoring import Score, parse, score
 from kg_format_benchmark.scoring.choices import extract_choice
 from kg_format_benchmark.scoring.normalize import normalize
 from kg_format_benchmark.scoring.open_answers import parse_entities, score_entities
@@ -88,3 +88,14 @@ def test_score_multiple_choice_question():
     question = MultipleChoiceQuestion(id="q2", text="?", q_entities=(), subgraph=SUBGRAPH, options=OPTIONS, answer="B")
     assert score("B) Marie Pasteur", question) == Score(1.0, 1.0)
     assert score("A", question) == Score(0.0, 0.0)
+
+
+def test_parse_reports_what_the_scorer_read():
+    open_question = OpenQuestion(id="q1", text="?", q_entities=(), subgraph=SUBGRAPH, answers=("Comedy",))
+    choice_question = MultipleChoiceQuestion(
+        id="q2", text="?", q_entities=(), subgraph=SUBGRAPH, options=OPTIONS, answer="B"
+    )
+    assert parse("ex:Comedy | Drama", open_question) == ("comedy", "drama")
+    assert parse("", open_question) == ()
+    assert parse("B) Marie Pasteur", choice_question) == ("B",)
+    assert parse("I don't know", choice_question) == ()

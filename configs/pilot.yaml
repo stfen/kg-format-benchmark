@@ -1,0 +1,15 @@
+# The legacy pipeline setup: its 3 saved questions x 3 models x all conditions (45 generations).
+name: pilot
+description: Legacy pipeline questions (one per benchmark) with the three default small models.
+
+benchmarks:
+  BioStrat-QA:  {questions: [biostrat-test-3467]}
+  HiddenPathQA: {questions: [hpqa-790]}
+  LatamQA-Cine: {questions: [latamqa-cine-124693]}
+
+models:
+  - Qwen/Qwen2.5-1.5B-Instruct
+  - unsloth/Llama-3.2-1B-Instruct   # ungated mirror of meta-llama/Llama-3.2-1B-Instruct
+  - allenai/OLMo-2-0425-1B-Instruct
+
+conditions: all
