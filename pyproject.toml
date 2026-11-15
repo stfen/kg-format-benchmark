@@ -1,0 +1,14 @@
+[project]
+name = "kg-format-benchmark"
+version = "0.1.0"
+description = "Investigate how different ways of presenting Knowledge Graph data to LLMs (e.g. triples, textual descriptions, structured formats, KG embeddings) affect their performance on existing benchmarks. Analyze how these differences may influence the evaluation and comparison of KG-LLM methods."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+kg-format-benchmark = "kg_format_benchmark:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
