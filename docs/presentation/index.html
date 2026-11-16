@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Knowledge graph representation and LLM answers</title>
+<style>
+  :root {
+    --ink: #1f2933; --muted: #6b7785; --line: #e3e7ec; --bg: #f6f7f9;
+    --blue: #4c78a8; --green: #59a14f; --orange: #f28e2b; --purple: #b07aa1; --grey: #9aa0a6; --red: #d1495b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2b2f36; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  .slide {
+    position: absolute; width: 1280px; height: 720px; background: white; padding: 56px 72px;
+    display: none; flex-direction: column; transform-origin: center; border-radius: 6px;
+  }
+  .slide.active { display: flex; }
+  h1 { font-size: 54px; margin: 0 0 18px; line-height: 1.1; }
+  h2 { font-size: 36px; margin: 0 0 28px; }
+  h2 small { font-size: 20px; color: var(--muted); font-weight: 400; margin-left: 12px; }
+  .center { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .footer { position: absolute; bottom: 18px; right: 28px; color: var(--muted); font-size: 14px; }
+  img.chart { max-width: 100%; max-height: 520px; display: block; margin: 0 auto; }
+  .row { display: flex; gap: 22px; align-items: stretch; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: var(--bg); }
+  .card h3 { margin: 0 0 8px; font-size: 22px; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 14px; background: white; border: 1px solid var(--line); margin: 2px 4px 2px 0; }
+  .big { font-size: 64px; font-weight: 700; line-height: 1; }
+  .muted { color: var(--muted); }
+  pre { margin: 0; font: 12.5px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; background: white; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .reply { margin-top: 8px; font-size: 18px; }
+  .slide.prompts pre, .slide.examples pre { font-size: 14.5px; }
+  .ok { color: var(--green); font-weight: 700; }
+  .bad { color: var(--red); font-weight: 700; }
+  .flow { display: flex; align-items: center; gap: 10px; }
+  .box { border: 2px solid var(--blue); border-radius: 10px; padding: 14px 16px; text-align: center; background: white; min-width: 150px; font-size: 18px; }
+  .box b { display: block; font-size: 15px; color: var(--muted); font-weight: 400; margin-top: 4px; }
+  .box.file { border-style: dashed; border-color: var(--grey); background: var(--bg); }
+  .arrow { font-size: 30px; color: var(--muted); }
+  .formats { display: flex; flex-direction: column; gap: 6px; }
+  .formats span { border-radius: 6px; padding: 6px 12px; color: white; font-size: 16px; text-align: center; }
+  .stage-label { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 10px; }
+  .title-slide { background: linear-gradient(135deg, #1f2933 0%, #34495e 100%); color: white; }
+  .title-slide .muted { color: #c4ccd6; }
+  .bar { height: 10px; border-radius: 5px; background: var(--blue); }
+  ul.points { font-size: 26px; line-height: 1.7; margin: 0; padding-left: 28px; }
+  .q { font-size: 17px; font-weight: 600; margin-bottom: 8px; min-height: 48px; }
+  .answer { margin-top: 8px; font-size: 15px; }
+  .hint { position: fixed; bottom: 10px; left: 14px; color: #8b95a1; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1. Title -->
+<section class="slide title-slide">
+  <div class="center" style="flex-direction:column;align-items:flex-start;justify-content:center">
+    <div class="muted" style="font-size:20px;margin-bottom:18px">IUI · research project · 16 Nov 2026</div>
+    <h1>Same facts, different format,<br>different answer?</h1>
+    <div style="font-size:26px" class="muted">How the representation of knowledge graph data affects LLM accuracy</div>
+    <div style="margin-top:46px" class="row">
+      <div class="formats" style="flex-direction:row">
+        <span style="background:var(--blue)">edge list</span>
+        <span style="background:var(--green)">sentences</span>
+        <span style="background:var(--orange)">JSON</span>
+        <span style="background:var(--purple)">Turtle</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Research question -->
+<section class="slide">
+  <h2>Research question</h2>
+  <div class="center">
+    <div class="flow" style="gap:18px">
+      <div class="box" style="font-size:22px">Subgraph<br>of facts<b>the same for every format</b></div>
+      <div class="arrow">→</div>
+      <div class="formats" style="width:190px">
+        <span style="background:var(--grey)">no_kg (no graph)</span>
+        <span style="background:var(--blue)">edge list</span>
+        <span style="background:var(--green)">natural language</span>
+        <span style="background:var(--orange)">JSON</span>
+        <span style="background:var(--purple)">RDF Turtle</span>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box" style="font-size:22px">LLM<b>Qwen · OLMo · Llama</b></div>
+      <div class="arrow">→</div>
+      <div class="box" style="font-size:22px;border-color:var(--green)">Hits@1<b>does the format change it?</b></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-bottom:10px">
+    <div class="card"><h3>RQ1</h3>How large is the format effect, and is it the same across models?</div>
+    <div class="card"><h3>RQ4</h3>Do rankings of KG-LLM methods survive a change of format?</div>
+  </div>
+</section>
+
+<!-- 3. Assumptions -->
+<section class="slide">
+  <h2>Experimental setup</h2>
+  <div class="grid3" style="flex:1">
+    <div class="card"><div class="big">1</div><h3>subgraph per question</h3><span class="muted">built once, seed 0, cached on disk</span></div>
+    <div class="card"><div class="big">40</div><h3>triples per subgraph</h3><span class="muted">evidence + safe distractors</span></div>
+    <div class="card"><div class="big" style="color:var(--blue)">≠</div><h3>only the format changes</h3><span class="muted">prompt, question and instructions identical</span></div>
+    <div class="card"><div class="big" style="color:var(--grey)">∅</div><h3>no_kg baseline</h3><span class="muted">question without the graph: what the model knows</span></div>
+    <div class="card"><div class="big" style="color:var(--green)">✓</div><h3>“oracle” subgraph</h3><span class="muted">always contains the answer: we measure reading, not retrieval</span></div>
+    <div class="card"><div class="big" style="font-size:44px">greedy</div><h3>decoding</h3><span class="muted">max 48 new tokens, open answers, Hits@1</span></div>
+  </div>
+</section>
+
+<!-- 4. Pipeline -->
+<section class="slide" style="justify-content:center">
+  <h2 style="position:absolute;top:56px">Pipeline <small>uv run kgfb slices → kgfb run config.yaml</small></h2>
+  <div class="stage-label">Stage 1 · slices (once)</div>
+  <div class="flow">
+    <div class="box file">Raw data<b>HF · GitHub · repo</b></div><div class="arrow">→</div>
+    <div class="box">Sample questions<b>100 / benchmark, seed 0</b></div><div class="arrow">→</div>
+    <div class="box">Subgraph<b>evidence + distractors = 40</b></div><div class="arrow">→</div>
+    <div class="box file">data/slices/*.jsonl<b>fixed input artifact</b></div>
+  </div>
+  <div class="stage-label" style="margin-top:34px">Stage 2 · experiment</div>
+  <div class="flow">
+    <div class="box file">config.yaml<b>benchmarks, models, formats</b></div><div class="arrow">→</div>
+    <div class="box">Prompt<b>question × format</b></div><div class="arrow">→</div>
+    <div class="box">LLMs one by one<b>GPU, greedy</b></div><div class="arrow">→</div>
+    <div class="box">Scoring<b>Hits@1, F1</b></div><div class="arrow">→</div>
+    <div class="box file">predictions.jsonl<b>+ summary, manifest</b></div>
+  </div>
+  <div class="row" style="margin-top:34px;gap:14px">
+    <span class="tag">resumable runs</span>
+    <span class="tag">manifest: commit, versions, model revisions</span>
+    <span class="tag">every reply stored</span>
+    <span class="tag">6000 generations ≈ 47 min (RTX 3060, 6 GB)</span>
+  </div>
+</section>
+
+<!-- 5. Benchmarks -->
+<section class="slide">
+  <h2>Four benchmarks from 2026 <small>100 questions each</small></h2>
+  <div class="grid4" style="flex:1">
+    <div class="card">
+      <h3>BioStrat-QA</h3>
+      <span class="tag">08.2026</span><span class="tag">PrimeKG</span>
+      <p><b>Biomedicine</b><br><span class="muted">genes, drugs, diseases, phenotypes</span></p>
+      <p>1–3 hops<br>open answer</p>
+    </div>
+    <div class="card">
+      <h3>HiddenPathQA</h3>
+      <span class="tag">11.2026</span><span class="tag">Wikidata</span>
+      <p><b>General knowledge</b><br><span class="muted">genealogy, taxonomy, organizations</span></p>
+      <p>2–6 hops<br>open <span class="muted">(converted from A–E)</span></p>
+    </div>
+    <div class="card">
+      <h3>LatamQA-Cine</h3>
+      <span class="tag">09.2026</span><span class="tag">KGGen</span>
+      <p><b>Latin American cinema</b><br><span class="muted">graph extracted from Wikipedia</span></p>
+      <p>in Spanish<br>4-option multiple choice</p>
+    </div>
+    <div class="card">
+      <h3>ChronoQG</h3>
+      <span class="tag">07.2026</span><span class="tag">CronKG · EventKG</span>
+      <p><b>Time-stamped facts</b><br><span class="muted">offices, awards, careers</span></p>
+      <p>1–3 hops + time<br>open answer</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. One question, five prompts -->
+<section class="slide prompts" style="padding-top:40px">
+  <h2 style="margin-bottom:14px">One question, five representations <small>HiddenPathQA · Qwen replies</small></h2>
+  <div style="font-size:20px;margin-bottom:12px"><b>Q:</b> What is the family of <i>Esox americanus</i>? <span class="muted">→ gold: Esocidae</span></div>
+  <div class="grid3" style="grid-template-columns:repeat(5,1fr);gap:10px;flex:1;font-size:17px">
+    <div>
+      <div class="stage-label" style="margin:0 0 4px">no_kg</div>
+<pre>Answer the question
+from your own
+knowledge.</pre>
+      <div class="reply">Salmonidae <span class="bad">✗</span></div>
+    </div>
+    <div>
+      <div class="stage-label" style="margin:0 0 4px;color:var(--blue)">edge list</div>
+<pre>(Esox, parent taxon, Esocidae)
+(Esox, instance of, taxon)
+(Esox americanus,
+ parent taxon, Esox)
+(species, part of, subgenus)
+(edit, facet of, editing)</pre>
+      <div class="reply">Esocidae <span class="ok">✓</span></div>
+    </div>
+    <div>
+      <div class="stage-label" style="margin:0 0 4px;color:var(--green)">natural language</div>
+<pre>Esox parent taxon Esocidae.
+Esox instance of taxon.
+Esox americanus parent
+taxon Esox. species part
+of subgenus. edit facet
+of editing.</pre>
+      <div class="reply">Esocidae <span class="ok">✓</span></div>
+    </div>
+    <div>
+      <div class="stage-label" style="margin:0 0 4px;color:var(--orange)">JSON</div>
+<pre>{
+ "Esox": {
+  "parent taxon": "Esocidae",
+  "instance of": "taxon"
+ },
+ "Esox americanus": {
+  "parent taxon": "Esox"
+ },
+ "species": {
+  "part of": "subgenus" }
+}</pre>
+      <div class="reply">Esocidae | Esociformes <span class="ok">✓</span></div>
+    </div>
+    <div>
+      <div class="stage-label" style="margin:0 0 4px;color:var(--purple)">RDF Turtle</div>
+<pre>@prefix ex: &lt;http://example.org/&gt; .
+ex:Esox ex:parent_taxon
+    ex:Esocidae ;
+  ex:instance_of ex:taxon .
+ex:Esox_americanus
+  ex:parent_taxon ex:Esox .
+ex:species ex:part_of
+    ex:subgenus .</pre>
+      <div class="reply">Esocidae | Esociformes <span class="ok">✓</span></div>
+    </div>
+  </div>
+  <div class="muted" style="font-size:15px;margin-top:8px">Rest of the prompt identical: “Below are facts from a knowledge graph, written as …” · question · “Reply with only the answer entity name(s) … separated by ' | '” · excerpt of the 40-triple subgraph</div>
+</section>
+
+<!-- 7. One example per benchmark -->
+<section class="slide examples" style="padding-top:40px">
+  <h2 style="margin-bottom:16px">One question per benchmark <small>subgraph excerpt, edge list</small></h2>
+  <div class="grid2" style="flex:1;gap:16px">
+    <div class="card">
+      <h3>BioStrat-QA <span class="tag">3 hops</span></h3>
+      <div class="q">In patients with hyperreflexia, what sensory deficit affecting sight has also been linked to TSEN54?</div>
+<pre>(TSEN54, associated with, Visual impairment)
+(Visual impairment, side effect, Clobazam)
+(Visual impairment, phenotype absent,
+ familial benign flecked retina)</pre>
+      <div class="answer">→ <b>Visual impairment</b></div>
+    </div>
+    <div class="card">
+      <h3>HiddenPathQA <span class="tag">2 hops</span></h3>
+      <div class="q">Who is Maria Celeste's grandfather?</div>
+<pre>(Maria Celeste, father, Galileo Galilei)
+(Galileo Galilei, father, Vincenzo Galilei)
+(Maria Celeste, given name, Virginia)
+(Vincenzo Galilei, place of burial,
+ Basilica of Santa Croce)</pre>
+      <div class="answer">→ <b>Vincenzo Galilei</b></div>
+    </div>
+    <div class="card">
+      <h3>LatamQA-Cine <span class="tag">4-option choice</span></h3>
+      <div class="q">¿Cómo era llamada Eva Perón por el pueblo según la película?</div>
+<pre>(Evita, muestra la carrera de, actriz)
+(Evita, muestra la identificación de, peronismo)
+(Michelle Pfeiffer, fue la primera actriz
+ probada para el papel de, la película)
+A) “La Reina del Tango” …  C) 'Evita' y 'María Eva' …</pre>
+      <div class="answer">→ <b>C</b></div>
+    </div>
+    <div class="card">
+      <h3>ChronoQG <span class="tag">temporal constraint</span></h3>
+      <div class="q">Who worked at Zurich University after Paul Karrer's tenure ended?</div>
+<pre>(Paul Karrer, employer, Zurich University, from 1919 to 1959)
+(Hansjörg Bloesch, employer, Zurich University, from 1952 to 1977)
+(Hermann Tränkle, employer, Zurich University, from 1971 to 1997)
+(Albert Einstein, employer, Zurich University, from 1909 to 1911)</pre>
+      <div class="answer">→ <b>Hermann Tränkle</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Results: benchmark x format -->
+<section class="slide">
+  <h2>Results · Qwen2.5-1.5B <small>400 questions × 5 conditions</small></h2>
+  <div class="center"><img class="chart" src="assets/hits_qwen.png" alt="Hits@1 Qwen"></div>
+</section>
+
+<section class="slide">
+  <h2>Results · OLMo-2-1B <small>400 questions × 5 conditions</small></h2>
+  <div class="center"><img class="chart" src="assets/hits_olmo.png" alt="Hits@1 OLMo"></div>
+</section>
+
+<section class="slide">
+  <h2>Results · Llama-3.2-1B <small>400 questions × 5 conditions</small></h2>
+  <div class="center"><img class="chart" src="assets/hits_llama.png" alt="Hits@1 Llama"></div>
+</section>
+
+<section class="slide">
+  <h2>Results · mean of 3 models <small>400 questions × 3 models × 5 conditions = 6000 answers</small></h2>
+  <div class="center"><img class="chart" src="assets/hits_benchmark_format.png" alt="Hits@1 benchmark x format"></div>
+</section>
+
+<!-- 9. Graph vs no graph -->
+<section class="slide">
+  <h2>Without the graph, models almost never answer correctly</h2>
+  <div class="center"><img class="chart" src="assets/closed_book_vs_graph.png" alt="no_kg vs graph"></div>
+</section>
+
+<!-- 10. Models -->
+<section class="slide">
+  <h2>The best format depends on the model</h2>
+  <div class="row" style="flex:1;align-items:center">
+    <img class="chart" style="max-width:46%" src="assets/hits_model_format.png" alt="Hits@1 model x format">
+    <div style="flex:1;font-size:24px;line-height:1.8">
+      <div><span class="tag" style="font-size:18px">Qwen</span> edge list / JSON</div>
+      <div><span class="tag" style="font-size:18px">OLMo</span> sentences</div>
+      <div><span class="tag" style="font-size:18px">Llama</span> edge list ≈ sentences</div>
+      <div style="margin-top:18px;color:var(--purple)"><b>Turtle</b> weakest on 4/4 benchmarks</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Per benchmark details -->
+<section class="slide">
+  <h2>Benchmark × model × format</h2>
+  <div class="center"><img class="chart" src="assets/hits_per_benchmark_model.png" alt="Hits@1 per benchmark and model"></div>
+</section>
+
+<!-- 12. Cost -->
+<section class="slide">
+  <h2>Sentences: shortest and best</h2>
+  <div class="row" style="flex:1;align-items:center">
+    <img class="chart" style="max-width:60%" src="assets/cost_vs_accuracy.png" alt="cost vs accuracy">
+    <div style="flex:1;font-size:22px;line-height:1.9">
+      <div>natural language <b>770</b> tokens · <b>0.40</b></div>
+      <div>edge list <b>913</b> · <b>0.39</b></div>
+      <div>Turtle <b>1035</b> · <b>0.33</b></div>
+      <div>JSON <b>1083</b> · <b>0.36</b></div>
+      <div class="muted" style="font-size:17px;margin-top:12px">ChronoQG: JSON 1659 tokens, no gain</div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. Multiple choice vs open -->
+<section class="slide">
+  <h2>Why open answers <small>instead of options A–E</small></h2>
+  <div class="row" style="flex:1;align-items:center">
+    <img class="chart" style="max-width:62%" src="assets/choice_vs_open.png" alt="multiple choice vs open answer">
+    <div style="flex:1;font-size:22px;line-height:1.9">
+      <div>no_kg: <b>0.43 → 0.05</b></div>
+      <div>format spread: <b>0.10 → 0.17</b></div>
+      <div class="muted" style="font-size:18px;margin-top:10px">with options: guessing, elimination, “A” habit (OLMo and Llama ~50% of replies)</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. Conclusions -->
+<section class="slide">
+  <h2>Conclusions (preliminary)</h2>
+  <div class="grid2" style="flex:1">
+    <div class="card"><h3>The graph is essential</h3><span class="muted">no_kg 0.02–0.03 on open questions</span></div>
+    <div class="card"><h3>Format is not neutral</h3><span class="muted">up to 0.23 within one model (OLMo, HiddenPathQA: sentences 0.54, Turtle 0.31)</span></div>
+    <div class="card"><h3>No universal winner</h3><span class="muted">the format ranking depends on the model</span></div>
+    <div class="card"><h3>Time is a separate difficulty</h3><span class="muted">ChronoQG: best 0.42 (Qwen, edge list)</span></div>
+  </div>
+  <div class="row" style="margin-top:18px;gap:10px">
+    <span class="tag">n = 100 / benchmark</span><span class="tag">no significance tests yet</span>
+    <span class="tag">exact name matching</span><span class="tag">JSON/Turtle also reorder facts</span>
+  </div>
+</section>
+
+</div>
+<div class="hint">← → / space · F full screen</div>
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  let current = Math.max(0, Math.min(slides.length - 1, parseInt(location.hash.slice(1) || "1") - 1));
+  slides.forEach((slide, index) => {
+    const footer = document.createElement("div");
+    footer.className = "footer";
+    footer.textContent = `${index + 1} / ${slides.length}`;
+    slide.appendChild(footer);
+  });
+  function fit() {
+    const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720) * 0.98;
+    slides.forEach(slide => slide.style.transform = `scale(${scale})`);
+  }
+  function show(index) {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    slides.forEach((slide, position) => slide.classList.toggle("active", position === current));
+    history.replaceState(null, "", `#${current + 1}`);
+  }
+  document.addEventListener("keydown", event => {
+    if (["ArrowRight", "PageDown", " "].includes(event.key)) show(current + 1);
+    if (["ArrowLeft", "PageUp"].includes(event.key)) show(current - 1);
+    if (event.key === "Home") show(0);
+    if (event.key === "End") show(slides.length - 1);
+    if (event.key === "f" || event.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  document.addEventListener("click", event => show(current + (event.clientX > window.innerWidth / 3 ? 1 : -1)));
+  window.addEventListener("resize", fit);
+  fit();
+  show(current);
+</script>
+</body>
+</html>
