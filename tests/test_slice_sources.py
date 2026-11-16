@@ -4,6 +4,13 @@ import pytest
 
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.benchmarks.sources.biostrat import _stratify_by_hops
+from kg_format_benchmark.benchmarks.sources.chronoqg import (
+    _split_counts,
+    has_unlabelled_entity,
+    is_usable,
+    question_entities,
+    support_facts,
+)
 from kg_format_benchmark.benchmarks.sources.hiddenpathqa import (
     is_clean_triple,
     is_noise_entity,
@@ -96,3 +103,58 @@ def test_stratify_by_hops_splits_evenly_with_remainder_to_low_hops():
     picked = _stratify_by_hops(rows, 10, random.Random(0))
     counts = {hops: sum(row["num_hops"] == hops for row in picked) for hops in (1, 2, 3)}
     assert counts == {1: 4, 2: 3, 3: 3}
+
+
+def chrono_fact(subject, obj, start=1868, end=1869, relation="position held"):
+    """One ChronoQG subgraph fact."""
+    return {"subject": subject, "relation": relation, "object": obj, "start": start, "end": end, "time_type": "interval"}
+
+
+def chrono_row(**changes):
+    """A verified ChronoQG record answered by Thomas Brackett Reed."""
+    row = {
+        "subgraph": [
+            chrono_fact("Edward Nealley", "Maine House", 1876, 1878),
+            chrono_fact("Thomas Brackett Reed", "Maine House"),
+            chrono_fact("Thomas Brackett Reed", "Maine House"),  # duplicate under another fact id
+        ],
+        "answer": "Thomas Brackett Reed",
+        "metadata": {"verified_pass": True},
+    }
+    return row | changes
+
+
+def test_support_facts_are_temporal_triples_without_duplicates():
+    assert support_facts(chrono_row()) == [
+        Triple("Edward Nealley", "position held", "Maine House", "1876", "1878"),
+        Triple("Thomas Brackett Reed", "position held", "Maine House", "1868", "1869"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("changes", "usable"),
+    [
+        ({}, True),
+        ({"metadata": {"verified_pass": False}}, False),
+        ({"answer": "Someone Else"}, False),
+        ({"subgraph": [chrono_fact("Thomas Brackett Reed", "E20940127")]}, False),
+        ({"subgraph": [chrono_fact("Thomas Brackett Reed", f"Office {index}") for index in range(41)]}, False),
+    ],
+)
+def test_chronoqg_is_usable(changes, usable):
+    assert is_usable(chrono_row(**changes)) is usable
+
+
+def test_has_unlabelled_entity():
+    assert has_unlabelled_entity([Triple("Q42", "r", "x")])
+    assert not has_unlabelled_entity([Triple("Q42 Douglas Adams", "r", "E-Street Band")])
+
+
+def test_question_entities_are_named_subgraph_entities_except_the_answer():
+    facts = support_facts(chrono_row())
+    text = "Who served in the maine house before Edward Nealley?"
+    assert question_entities(text, facts, "Thomas Brackett Reed") == ("Edward Nealley", "Maine House")
+
+
+def test_split_counts():
+    assert _split_counts(10, 4) == [3, 3, 2, 2]

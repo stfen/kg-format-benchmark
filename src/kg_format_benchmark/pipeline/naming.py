@@ -12,6 +12,7 @@ BENCHMARK_ALIASES = {
     BenchmarkName.BIOSTRAT_QA: "bio",
     BenchmarkName.HIDDEN_PATH_QA: "hpqa",
     BenchmarkName.LATAMQA_CINE: "latam",
+    BenchmarkName.CHRONOQG: "chrono",
 }
 MAX_NAME_LENGTH = 100  # without the timestamp; longer names are shortened and end with a config hash
 HASH_LENGTH = 6

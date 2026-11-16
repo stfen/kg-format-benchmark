@@ -39,7 +39,7 @@ uv sync
 uv run kgfb --help        # kgfb is a short alias of kg-format-benchmark
 ```
 
-**2. Build the question slices.** Downloads the three benchmarks into `data/raw/` (~2 GB, mostly the
+**2. Build the question slices.** Downloads the four benchmarks into `data/raw/` (~2 GB, mostly the
 HiddenPathQA graphs, git-ignored) and writes 100 questions per benchmark, each with its fixed subgraph,
 to `data/slices/<benchmark>.jsonl`. Takes a few minutes the first time; later runs reuse the downloads.
 
@@ -72,7 +72,7 @@ generations. About 3 minutes plus ~9 GB of model downloads the first time.
 uv run kgfb run configs/pilot.yaml
 ```
 
-**6. Run the full experiment.** All 300 questions × 3 models × 5 conditions = 4500 generations, a few
+**6. Run the full experiment.** All 400 questions × 3 models × 5 conditions = 6000 generations, a few
 hours on a laptop GPU. Try it on a few questions first; `--limit` keeps the config but caps the
 questions per benchmark (the run folder name gets `_limit5`).
 
@@ -168,6 +168,11 @@ predictions.groupby(["model", "condition"])["hits_at_1"].mean().unstack()
 | BioStrat-QA | medicine, PrimeKG | open (entity names), 1/2/3-hop stratified | reference path + distractors, 40 triples |
 | HiddenPathQA | Wikidata, 2–6 hops | open (entity name), converted from 5-option multiple choice ([docs](docs/hiddenpathqa-open-answer.md)) | gold path + distractors, 40 triples |
 | LatamQA-Cine | cinema, KGGen graph from Spanish Wikipedia | multiple choice, 4 options | triples extracted from the source article, 15–60 triples |
+| ChronoQG | temporal facts from CronKG (Wikidata) and EventKG, 1–3 hops | open (entity name), 25 questions per split (Cron/Event × single/multiple time constraints) | support facts with validity years + distractors, 40 triples |
+
+Temporal facts (ChronoQG) carry a validity time, which every format writes: a 4th element in the edge
+list (`from 1876 to 1878`), a phrase at the end of the sentence, `start` / `end` (or `time`) keys in JSON,
+and a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless facts render as before.
 
 ## Layout
 
