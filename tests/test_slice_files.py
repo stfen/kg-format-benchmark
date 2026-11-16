@@ -32,6 +32,14 @@ def test_dict_is_tagged_with_kind():
     assert question_to_dict(MULTIPLE_CHOICE)["kind"] == "multiple_choice"
 
 
+def test_timeless_triples_stay_three_element_lists_and_times_roundtrip():
+    temporal = Triple("Thomas Reed", "position held", "Speaker", "1889", "1891")
+    question = OpenQuestion(id="q3", text="who", q_entities=(), subgraph=(SUBGRAPH[0], temporal), answers=("x",))
+    data = question_to_dict(question)
+    assert data["subgraph"] == [list(SUBGRAPH[0][:3]), ["Thomas Reed", "position held", "Speaker", "1889", "1891"]]
+    assert question_from_dict(data) == question
+
+
 def test_file_roundtrip(tmp_path):
     path = tmp_path / "slices" / "test.jsonl"
     write_slice(path, [OPEN, MULTIPLE_CHOICE])

@@ -15,8 +15,13 @@ QUESTION_CLASSES: dict[QuestionKind, type[Question]] = {
 
 
 def question_to_dict(question: Question) -> dict[str, Any]:
-    """Convert a question to a JSON-serializable dict, tagged with its `kind`."""
-    return {"kind": question.kind, **dataclasses.asdict(question)}
+    """Convert a question to a JSON-serializable dict, tagged with its `kind`.
+
+    Timeless triples are written as `[head, relation, tail]`, temporal ones with `start, end` appended.
+    """
+    data = {"kind": question.kind, **dataclasses.asdict(question)}
+    data["subgraph"] = [list(triple) if triple.is_temporal else list(triple[:3]) for triple in question.subgraph]
+    return data
 
 
 def question_from_dict(data: dict[str, Any]) -> Question:

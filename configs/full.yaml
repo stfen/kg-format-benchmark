@@ -1,12 +1,13 @@
-# Every question of every slice x 3 models x all conditions (4500 generations).
+# Every question of every slice x 3 models x all conditions (6000 generations).
 # Try it first with: uv run kgfb run configs/full.yaml --limit 5
 name: full
-description: All 300 slice questions with the three default small models and all conditions.
+description: All 400 slice questions with the three default small models and all conditions.
 
 benchmarks:
   BioStrat-QA:    # empty = every question of the slice
   HiddenPathQA:
   LatamQA-Cine:
+  ChronoQG:
 
 models:
   - Qwen/Qwen2.5-1.5B-Instruct

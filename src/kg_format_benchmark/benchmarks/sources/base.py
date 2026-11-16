@@ -15,6 +15,7 @@ class BenchmarkName(StrEnum):
     BIOSTRAT_QA = "BioStrat-QA"
     HIDDEN_PATH_QA = "HiddenPathQA"
     LATAMQA_CINE = "LatamQA-Cine"
+    CHRONOQG = "ChronoQG"
 
 
 class Benchmark(ABC):

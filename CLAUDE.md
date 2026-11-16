@@ -73,6 +73,7 @@ Prefer benchmarks that ship pre-extracted subgraphs (no live SPARQL endpoint →
 | BioStrat-QA | medicine, PrimeKG | HF `kjh-0906/biostrat-qa` | entity list, 1/2/3-hop stratified |
 | HiddenPathQA | Wikidata, 2–6 hops | HF `suminJo/HiddenPathQA` (2 GB graphs file) | entity (open; converted from 5-option MC, see `docs/hiddenpathqa-open-answer.md`) |
 | LatamQA-Cine | KGGen graph from Spanish Wikipedia | GitHub `Payblito/KG_RAG-vs-Textual_RAG_LATAM_MCQ` | 4-option MC, Spanish |
+| ChronoQG | temporal facts, CronKG (Wikidata) + EventKG, 1–3 hops | anonymous repo `ChronoQG-AB85` (arXiv 2607.14770) | entity (open); facts carry validity years |
 
 Not for the first pass: GrailQA, QALD, LC-QuAD (need live endpoints). Caveat: audits report ~57%
 label correctness on popular KGQA datasets; answer aliases are not handled by string matching.
