@@ -1,18 +1,24 @@
 """Helpers shared between serialization formats."""
 
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 
 from kg_format_benchmark.models.types import Triple
 
+DOTTED_RELATION_ID = re.compile(r"\w+(?:\.\w+)+")  # Freebase-style ids: 'people.person.place_of_birth'
+
 
 def relation_label(relation: str) -> str:
     """Turn a raw relation id into readable words.
 
-    Keeps only the last dot-separated segment and replaces underscores with spaces, e.g.
-    'people.person.place_of_birth' -> 'place of birth', 'directed_by' -> 'directed by'.
+    A dotted id keeps only its last segment, and underscores become spaces, e.g.
+    'people.person.place_of_birth' -> 'place of birth', 'directed_by' -> 'directed by'. Free-text
+    relations that merely contain a dot ('consideró a Mil nubes de paz... como un') are kept whole.
     """
-    return relation.split(".")[-1].replace("_", " ")
+    if DOTTED_RELATION_ID.fullmatch(relation):
+        relation = relation.rsplit(".", 1)[-1]
+    return relation.replace("_", " ")
 
 
 def time_phrase(triple: Triple) -> str:

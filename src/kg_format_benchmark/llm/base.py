@@ -10,12 +10,20 @@ from kg_format_benchmark.prompts import Prompt
 
 @dataclass(frozen=True)
 class Generation:
-    """A model's reply with its cost: token counts in that model's tokenizer and wall-clock time."""
+    """A model's reply with its cost: token counts in that model's tokenizer and wall-clock time.
+
+    `text` is the final answer only; a reasoning model's thinking is kept apart in `reasoning`
+    (None when the model did not think). `prompt_tokens` includes the `soft_tokens` vectors of the
+    KG embedding condition, so costs stay comparable with the text formats.
+    """
 
     text: str
     prompt_tokens: int  # chat template included
-    completion_tokens: int  # newly generated tokens, end-of-sequence token included
+    completion_tokens: int  # newly generated tokens (thinking included), end-of-sequence token included
     seconds: float  # encoding + generation + decoding
+    reasoning: str | None = None
+    reasoning_tokens: int | None = None
+    soft_tokens: int = 0
 
 
 class LLM(ABC):
@@ -28,6 +36,7 @@ class LLM(ABC):
     name: str
     device: str
     max_new_tokens: int
+    thinking: bool = False  # reasoning mode switched on in the chat template
     revision: str | None = None  # exact model version (e.g. a Hub commit hash), if the backend knows it
 
     @abstractmethod

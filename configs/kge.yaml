@@ -1,0 +1,31 @@
+# KG embeddings as a representation: TransE over all slice triples, then one soft-prompt encoder per model
+# (the LLM stays frozen). Needs the training slices: uv run kgfb slices --split train --num-questions 300
+# Run with: uv run kgfb train-kge configs/kge.yaml
+name: kge
+
+benchmarks: [BioStrat-QA, HiddenPathQA, ChronoQG]
+
+models:
+  - Qwen/Qwen3.5-0.8B
+  - Qwen/Qwen3.5-2B
+  - google/gemma-4-E2B-it
+
+triple_order: as_built   # must match the runs that use the encoders
+
+transe:
+  dimension: 64
+  epochs: 100
+  learning_rate: 0.01
+  margin: 1.0
+  seed: 0
+
+encoder:
+  epochs: 3
+  learning_rate: 0.0001
+  accumulation_steps: 8
+  projection_size: 512
+  seed: 0
+
+generation:
+  device: auto
+  dtype: auto       # bfloat16 halves memory on a CPU (Gemma 4 E2B needs ~20 GB in float32)

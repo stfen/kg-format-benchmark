@@ -4,13 +4,14 @@ import json
 import random
 import re
 from collections.abc import Collection
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
 from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
-from kg_format_benchmark.models.questions import OpenQuestion
+from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
 HF_URL = "https://huggingface.co/datasets/suminJo/HiddenPathQA/resolve/main"
@@ -45,6 +46,8 @@ class HiddenPathQA(Benchmark):
 
     name = BenchmarkName.HIDDEN_PATH_QA
     files = {f"hiddenpathqa/{file_name}": f"{HF_URL}/{file_name}" for file_name in ("benchmark.jsonl", "question_graphs.jsonl")}
+    released = date(2026, 11, 9)  # arXiv 2611.11802
+    question_kind = QuestionKind.OPEN
 
     def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
         """Sample answerable questions at random and give each its gold path triples plus distractors."""

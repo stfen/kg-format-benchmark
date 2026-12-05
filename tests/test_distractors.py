@@ -1,7 +1,7 @@
 import random
 
-from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
+from kg_format_benchmark.models.types import Triple
 
 EVIDENCE = [Triple("Spy Hard", "directed by", "Rick Friedberg")]
 NEARBY = [

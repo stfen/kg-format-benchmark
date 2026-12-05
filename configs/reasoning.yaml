@@ -1,0 +1,21 @@
+# Does reasoning change the format effect? The same models with thinking off and on.
+# Thinking replies are long: on a CPU expect minutes per generation, so start with --limit 5.
+name: reasoning
+description: Qwen3.5-2B and Gemma 4 E2B with and without thinking, every text format.
+
+benchmarks:
+  BioStrat-QA:
+  HiddenPathQA:
+  ChronoQG:
+
+models:
+  - Qwen/Qwen3.5-2B
+  - {name: Qwen/Qwen3.5-2B, thinking: true}
+  - google/gemma-4-E2B-it
+  - {name: google/gemma-4-E2B-it, thinking: true}
+
+conditions: all
+
+generation:
+  max_new_tokens: 48
+  thinking_max_new_tokens: 1024   # thinking + answer; replies cut off while thinking count as parse failures

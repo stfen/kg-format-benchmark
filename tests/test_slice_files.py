@@ -1,3 +1,4 @@
+from kg_format_benchmark.benchmarks.jsonl import read_slice, write_slice
 from kg_format_benchmark.models.questions import (
     MultipleChoiceQuestion,
     OpenQuestion,
@@ -5,7 +6,6 @@ from kg_format_benchmark.models.questions import (
     question_to_dict,
 )
 from kg_format_benchmark.models.types import Triple
-from kg_format_benchmark.benchmarks.jsonl import read_slice, write_slice
 
 SUBGRAPH = (Triple("Spy Hard", "directed by", "Rick Friedberg"), Triple("Fausto Miño", "nació en", "Ecuador"))
 OPEN = OpenQuestion(

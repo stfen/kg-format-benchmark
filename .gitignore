@@ -10,3 +10,6 @@ legacy/
 
 # experiment run outputs; commit the runs worth keeping explicitly (git add -f)
 runs/
+
+# trained KG embeddings (TransE + one encoder per model); re-created by `kgfb train-kge`
+data/kge/

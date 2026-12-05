@@ -17,7 +17,10 @@ def describe_question(run_dir: RunDirectory, question_id: str, with_prompts: boo
         raise ValueError(f"no predictions for question {question_id!r} in {run_dir.path}")
     first = rows.iloc[0]
     lines = [f"{first['benchmark']} / {question_id} ({first['kind']}, {first['subgraph_triples']} triples)",
-             f"gold: {', '.join(first['gold'])}", ""]
+             f"gold: {', '.join(first['gold'])}"]
+    aliases = first.get("gold_aliases")
+    aliases = aliases if isinstance(aliases, dict) else {}  # missing in runs from before answer aliases
+    lines += [f"aliases: {answer} = {', '.join(names)}" for answer, names in aliases.items()] + [""]
     if with_prompts:
         with open(run_dir.file(RunDirectory.PROMPTS), encoding="utf-8") as prompt_lines:
             for prompt in map(json.loads, prompt_lines):
@@ -26,7 +29,8 @@ def describe_question(run_dir: RunDirectory, question_id: str, with_prompts: boo
     for model, model_rows in rows.groupby("model", sort=False):
         lines.append(model)
         for row in model_rows.sort_values("condition").itertuples():
-            outcome = f"error: {row.error}" if row.error else f"hits={row.hits_at_1:.0f} f1={row.f1:.2f}"
+            alias_hits = getattr(row, "hits_at_1_alias", row.hits_at_1)
+            outcome = f"error: {row.error}" if row.error else f"hits={row.hits_at_1:.0f} alias={alias_hits:.0f} f1={row.f1:.2f}"
             reply = textwrap.shorten(str(row.reply), REPLY_WIDTH, placeholder=" …")
             lines.append(f"  {row.condition:16s} {outcome:20s} tokens={row.prompt_tokens}  parsed={list(row.parsed)}  {reply!r}")
         lines.append("")

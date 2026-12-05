@@ -1,0 +1,16 @@
+# Separates the ordering effect from the format effect: every format gets the subject-grouped order
+# that JSON and Turtle produce anyway. Compare with the same models under triple_order: as_built.
+name: ordering
+description: Text formats with the triples of every format grouped by subject.
+
+benchmarks:
+  BioStrat-QA:
+  HiddenPathQA:
+  ChronoQG:
+
+models:
+  - Qwen/Qwen3.5-2B
+  - google/gemma-4-E2B-it
+
+conditions: all
+triple_order: grouped_by_subject
