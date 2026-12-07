@@ -54,7 +54,8 @@ class SoftPromptEncoder(nn.Module):
                 self._entity(triple.tail) + self.roles.weight[2],
             ]
             if triple.is_temporal:
-                vectors.append(self.time_projection(time_features(triple)) + self.roles.weight[3])
+                features = time_features(triple).to(self.roles.weight)  # built on the CPU; match device and dtype
+                vectors.append(self.time_projection(features) + self.roles.weight[3])
         if not vectors:
             return self.roles.weight[:0]
         return functional.normalize(torch.stack(vectors), dim=-1) * self.target_norm
