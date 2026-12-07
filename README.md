@@ -10,7 +10,9 @@ changes between conditions, so score differences come from the representation.
 This is a rewrite of the proof of concept in `legacy/`; what changed, what was fixed and what is still
 open is in [docs/project-migration-from-poc.md](docs/project-migration-from-poc.md). The second phase
 (new models with and without reasoning, answer aliases, KG embeddings, contamination-free benchmarks,
-fixes) is described in [docs/second-phase.md](docs/second-phase.md).
+fixes) is described in [docs/second-phase.md](docs/second-phase.md). A functional overview of the
+whole project (modules, flow, every step) and the changes against `main` is in
+[docs/project-overview.md](docs/project-overview.md) (in Polish).
 
 ## Prerequisites
 

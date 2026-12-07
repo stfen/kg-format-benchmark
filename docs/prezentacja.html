@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KG format benchmark – druga faza</title>
+<style>
+  :root {
+    --ink: #1d2433;
+    --muted: #5b6475;
+    --line: #d9dee7;
+    --soft: #f3f5f9;
+    --accent: #2f5bd3;
+    --accent-soft: #e6edff;
+    --warn-soft: #fff3d6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #e9ecf2; color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  .slide { display: none; position: absolute; inset: 0; margin: auto; width: min(100vw, 177.78vh);
+    height: min(100vh, 56.25vw); background: #fff; padding: 3.2em 4em; overflow: hidden;
+    font-size: min(1.55vw, 2.75vh); flex-direction: column; }
+  .slide.active { display: flex; }
+  h1 { font-size: 2.6em; margin: 0 0 .3em; }
+  h2 { font-size: 1.9em; margin: 0 0 .8em; padding-bottom: .3em; border-bottom: 3px solid var(--accent); }
+  h3 { font-size: 1.1em; margin: 0 0 .4em; color: var(--accent); }
+  p { margin: .3em 0; line-height: 1.45; }
+  .muted { color: var(--muted); }
+  .center { justify-content: center; }
+  .grid { display: grid; gap: 1.2em; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card { background: var(--soft); border-radius: .6em; padding: 1em 1.2em; }
+  .label { font-size: .8em; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-top: .7em; }
+  .q { font-style: italic; }
+  .a { font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: .9em; }
+  th, td { padding: .35em .6em; border-bottom: 1px solid var(--line); text-align: center; }
+  th { background: var(--soft); font-weight: 600; }
+  td:first-child, th:first-child, td.left { text-align: left; }
+  tr.group-start td { border-top: 2px solid var(--ink); }
+  td.best { font-weight: 700; }
+  td.changed { background: var(--accent-soft); }
+  td.todo { color: #b0b6c2; }
+  .small table { font-size: .72em; }
+  .small th, .small td { padding: .22em .45em; }
+  pre { background: var(--soft); border-radius: .5em; padding: .8em 1em; margin: .3em 0; font-size: .7em;
+    line-height: 1.35; font-family: Consolas, "Cascadia Mono", monospace; white-space: pre; }
+  .tag { display: inline-block; padding: .1em .55em; border-radius: 1em; font-size: .8em; font-weight: 600; }
+  .yes { background: var(--accent-soft); color: var(--accent); }
+  .no { background: var(--soft); color: var(--muted); }
+  ul.steps { margin: 0; padding-left: 1.2em; line-height: 1.6; font-size: 1.05em; }
+  ul.steps li { margin-bottom: .35em; }
+  .alias-list { color: var(--accent); }
+  .legend { font-size: .78em; color: var(--muted); margin-top: .6em; }
+  .swatch { display: inline-block; width: .9em; height: .9em; vertical-align: -.1em; border-radius: .15em; background: var(--accent-soft); border: 1px solid #c3d1f7; }
+  #counter { position: fixed; right: 1em; bottom: .7em; font-size: 13px; color: var(--muted); z-index: 2; }
+  @media print {
+    html, body { background: #fff; }
+    .slide { display: flex !important; position: relative; width: 100%; height: auto; min-height: 100vh;
+      page-break-after: always; font-size: 14px; }
+    #counter { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide center">
+  <h1>Format grafu wiedzy a odpowiedzi LLM</h1>
+  <p class="muted" style="font-size:1.3em">Druga faza: nowe benchmarki, nowe modele, kolejność trójek, aliasy, reasoning</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <h2>Benchmarki</h2>
+  <div class="grid cols-3">
+    <div class="card">
+      <h3>ChronoQG</h3>
+      <p>Fakty z czasem obowiązywania (CronKG z Wikidata + EventKG): stanowiska, nagrody, kluby, uczelnie; pytania z ograniczeniami czasowymi (przed / po / w tym samym roku), 1–3 hopy.</p>
+      <div class="label">Wydany</div><p>lipiec 2026</p>
+      <div class="label">Pytanie</div>
+      <p class="q">Who was the head coach of Watford F.C. after Jimmy Gilligan played for Cardiff City F.C.?</p>
+      <div class="label">Odpowiedź</div><p class="a">Gianfranco Zola</p>
+    </div>
+    <div class="card">
+      <h3>BioStrat-QA</h3>
+      <p>Biomedycyna, graf PrimeKG: geny i białka, leki, choroby, fenotypy, procesy biologiczne; pytania 1-, 2- i 3-hopowe po równo.</p>
+      <div class="label">Wydany</div><p>sierpień 2026</p>
+      <div class="label">Pytanie</div>
+      <p class="q">What peripheral nerve toxicity can occur as an adverse effect of procarbazine, leading to numbness, tingling, and weakness in the extremities?</p>
+      <div class="label">Odpowiedź</div><p class="a">Polyneuropathy</p>
+    </div>
+    <div class="card">
+      <h3>HiddenPathQA</h3>
+      <p>Wikidata, wiedza encyklopedyczna: osoby i rodziny, taksonomia, organizacje, geografia; ścieżki 2–6 hopów, odpowiedź na końcu lub w środku ścieżki.</p>
+      <div class="label">Wydany</div><p>listopad 2026</p>
+      <div class="label">Pytanie</div>
+      <p class="q">What is the family of Esox americanus?</p>
+      <div class="label">Odpowiedź</div><p class="a">Esocidae</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <h2>Modele</h2>
+  <table style="font-size:1.2em; max-width:70%">
+    <tr><th>Model</th><th>Wydany</th></tr>
+    <tr><td>Qwen3.5-0.8B</td><td>2 marca 2026</td></tr>
+    <tr><td>Qwen3.5-2B</td><td>2 marca 2026</td></tr>
+    <tr><td>Gemma 4 E2B</td><td>2 kwietnia 2026</td></tr>
+  </table>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <h2>Kolejność trójek: na czym polega</h2>
+  <div class="grid cols-2">
+    <div>
+      <h3>Wcześniej: każdy format z własną kolejnością</h3>
+      <div class="label">edge_list, natural_language: kolejność przetasowana</div>
+<pre>(species, part of, subgenus)
+(Esox, parent taxon, Esocidae)
+(Esocidae, parent taxon, Esociformes)
+(Esox americanus, parent taxon, Esox)
+(Esocidae, instance of, monotypic taxon)
+(Esox, taxon rank, genus)
+(Esox americanus, taxon rank, species)</pre>
+      <div class="label">json, turtle: grupowane po podmiocie</div>
+<pre>{"species": {"part of": "subgenus"},
+ "Esox": {"parent taxon": "Esocidae", "taxon rank": "genus"},
+ "Esocidae": {"parent taxon": "Esociformes",
+              "instance of": "monotypic taxon"},
+ "Esox americanus": {"parent taxon": "Esox",
+                     "taxon rank": "species"}}</pre>
+    </div>
+    <div>
+      <h3>Teraz: wszystkie formaty w tej samej kolejności</h3>
+      <div class="label">edge_list, natural_language: grupowane po podmiocie</div>
+<pre>(species, part of, subgenus)
+(Esox, parent taxon, Esocidae)
+(Esox, taxon rank, genus)
+(Esocidae, parent taxon, Esociformes)
+(Esocidae, instance of, monotypic taxon)
+(Esox americanus, parent taxon, Esox)
+(Esox americanus, taxon rank, species)</pre>
+      <div class="label">json, turtle: bez zmian</div>
+<pre>{"species": …, "Esox": …, "Esocidae": …, "Esox americanus": …}</pre>
+      <table style="margin-top:.8em">
+        <tr><th>Format</th><th>Kolejność się zmienia?</th></tr>
+        <tr><td>edge_list</td><td><span class="tag yes">tak</span></td></tr>
+        <tr><td>natural_language</td><td><span class="tag yes">tak</span></td></tr>
+        <tr><td>json</td><td><span class="tag no">nie</span></td></tr>
+        <tr><td>turtle</td><td><span class="tag no">nie</span></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <h2>Kolejność trójek: wyniki (Hits@1, wszystkie benchmarki, n = 300)</h2>
+  <table>
+    <tr><th>Model</th><th>Kolejność</th><th>no_kg</th><th>edge_list</th><th>natural_language</th><th>json</th><th>turtle</th></tr>
+    <tr class="group-start"><td rowspan="2">Qwen3.5-0.8B</td><td class="left">przetasowana</td><td>0,00</td><td class="best">0,34</td><td>0,31</td><td class="best">0,34</td><td>0,25</td></tr>
+    <tr><td class="left">grupowana</td><td>0,00</td><td class="changed">0,29</td><td class="changed">0,29</td><td class="best">0,34</td><td>0,25</td></tr>
+    <tr class="group-start"><td rowspan="2">Qwen3.5-2B</td><td class="left">przetasowana</td><td>0,07</td><td class="best">0,54</td><td>0,50</td><td>0,51</td><td>0,51</td></tr>
+    <tr><td class="left">grupowana</td><td>0,07</td><td class="changed best">0,54</td><td class="changed best">0,54</td><td>0,51</td><td>0,51</td></tr>
+    <tr class="group-start"><td rowspan="2">Gemma 4 E2B</td><td class="left">przetasowana</td><td>0,08</td><td class="best">0,57</td><td>0,55</td><td>0,55</td><td>0,54</td></tr>
+    <tr><td class="left">grupowana</td><td>0,08</td><td class="changed best">0,59</td><td class="changed">0,57</td><td>0,55</td><td>0,54</td></tr>
+  </table>
+  <p class="legend"><span class="swatch"></span> format, w którym zmieniła się kolejność · <b>pogrubienie</b> = najlepszy format w wierszu</p>
+</section>
+
+<!-- 6 -->
+<section class="slide small">
+  <h2>Kolejność trójek: wyniki per benchmark (Hits@1, n = 100)</h2>
+  <div class="grid cols-3">
+    <div>
+      <h3>ChronoQG</h3>
+      <table>
+        <tr><th>Model</th><th></th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>przet.</td><td>0,00</td><td>0,23</td><td>0,20</td><td class="best">0,28</td><td>0,21</td></tr>
+        <tr><td>grup.</td><td>0,00</td><td class="changed">0,20</td><td class="changed">0,17</td><td class="best">0,28</td><td>0,21</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>przet.</td><td>0,01</td><td class="best">0,38</td><td>0,33</td><td>0,34</td><td>0,31</td></tr>
+        <tr><td>grup.</td><td>0,01</td><td class="changed best">0,42</td><td class="changed">0,41</td><td>0,34</td><td>0,31</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>przet.</td><td>0,03</td><td>0,44</td><td>0,43</td><td class="best">0,46</td><td>0,40</td></tr>
+        <tr><td>grup.</td><td>0,03</td><td class="changed">0,43</td><td class="changed">0,44</td><td class="best">0,46</td><td>0,40</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>BioStrat-QA</h3>
+      <table>
+        <tr><th>Model</th><th></th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>przet.</td><td>0,00</td><td class="best">0,29</td><td class="best">0,29</td><td class="best">0,29</td><td>0,26</td></tr>
+        <tr><td>grup.</td><td>0,00</td><td class="changed">0,27</td><td class="changed best">0,30</td><td>0,29</td><td>0,26</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>przet.</td><td>0,13</td><td>0,57</td><td>0,58</td><td>0,59</td><td class="best">0,68</td></tr>
+        <tr><td>grup.</td><td>0,13</td><td class="changed">0,58</td><td class="changed">0,60</td><td>0,59</td><td class="best">0,68</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>przet.</td><td>0,17</td><td>0,67</td><td>0,62</td><td>0,61</td><td class="best">0,68</td></tr>
+        <tr><td>grup.</td><td>0,17</td><td class="changed best">0,71</td><td class="changed">0,68</td><td>0,61</td><td>0,68</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>HiddenPathQA</h3>
+      <table>
+        <tr><th>Model</th><th></th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>przet.</td><td>0,00</td><td class="best">0,51</td><td>0,43</td><td>0,46</td><td>0,29</td></tr>
+        <tr><td>grup.</td><td>0,00</td><td class="changed">0,41</td><td class="changed">0,41</td><td class="best">0,46</td><td>0,29</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>przet.</td><td>0,06</td><td class="best">0,67</td><td>0,58</td><td>0,61</td><td>0,55</td></tr>
+        <tr><td>grup.</td><td>0,06</td><td class="changed best">0,62</td><td class="changed">0,60</td><td>0,61</td><td>0,55</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>przet.</td><td>0,04</td><td class="best">0,61</td><td>0,59</td><td>0,58</td><td>0,55</td></tr>
+        <tr><td>grup.</td><td>0,04</td><td class="changed best">0,63</td><td class="changed">0,60</td><td>0,58</td><td>0,55</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="legend"><span class="swatch"></span> format, w którym zmieniła się kolejność · <b>pogrubienie</b> = najlepszy format w wierszu · edge = edge_list, NL = natural_language</p>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <h2>Aliasy odpowiedzi</h2>
+  <p style="font-size:1.1em; margin-bottom:1em">Każdą poprawną odpowiedź dopasowujemy do elementu Wikidata o identycznej angielskiej nazwie i jego pozostałe nazwy uznajemy za poprawne.</p>
+  <div class="grid cols-3">
+    <div class="card">
+      <h3>ChronoQG</h3>
+      <p class="q">Who was a member of Pink Floyd after both Nick Mason and David Gilmour were members?</p>
+      <div class="label">Odpowiedź</div><p class="a">Roger Waters</p>
+      <div class="label">Aliasy</div><p class="alias-list">George Roger Waters</p>
+    </div>
+    <div class="card">
+      <h3>BioStrat-QA</h3>
+      <p class="q">Which mitochondrial enzyme that oxidatively deaminates biogenic amines such as dopamine, norepinephrine, and serotonin is involved in the metabolism of pseudoephedrine?</p>
+      <div class="label">Odpowiedź</div><p class="a">MAOA</p>
+      <div class="label">Aliasy</div><p class="alias-list">MAO-A · monoamine oxidase A · BRNRS</p>
+    </div>
+    <div class="card">
+      <h3>HiddenPathQA</h3>
+      <p class="q">What is the class of Hemiscyllium freycineti?</p>
+      <div class="label">Odpowiedź</div><p class="a">Chondrichthyes</p>
+      <div class="label">Aliasy</div><p class="alias-list">cartilaginous fishes · cartilaginous fish · chondrichthyan · chondrichthyans</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide small">
+  <h2>Aliasy: wyniki (Hits@1 bez aliasów / z aliasami, n = 100)</h2>
+  <div class="grid cols-3">
+    <div>
+      <h3>ChronoQG</h3>
+      <table>
+        <tr><th>Model</th><th></th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>bez</td><td>0,00</td><td>0,23</td><td>0,20</td><td>0,28</td><td>0,21</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>bez</td><td>0,01</td><td>0,38</td><td>0,33</td><td>0,34</td><td>0,31</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>bez</td><td>0,03</td><td>0,44</td><td>0,43</td><td>0,46</td><td>0,40</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>BioStrat-QA</h3>
+      <table>
+        <tr><th>Model</th><th></th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>bez</td><td>0,00</td><td>0,29</td><td>0,29</td><td>0,29</td><td>0,26</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>bez</td><td>0,13</td><td>0,57</td><td>0,58</td><td>0,59</td><td>0,68</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>bez</td><td>0,17</td><td>0,67</td><td>0,62</td><td>0,61</td><td>0,68</td></tr>
+        <tr><td>z</td><td>0,23</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>HiddenPathQA</h3>
+      <table>
+        <tr><th>Model</th><th></th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>bez</td><td>0,00</td><td>0,51</td><td>0,43</td><td>0,46</td><td>0,29</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>bez</td><td>0,06</td><td>0,67</td><td>0,58</td><td>0,61</td><td>0,55</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>bez</td><td>0,04</td><td>0,61</td><td>0,59</td><td>0,58</td><td>0,55</td></tr>
+        <tr><td>z</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="legend">Różnica z aliasami i bez: +0,06 dla Gemma 4 E2B, no_kg, BioStrat-QA; w pozostałych komórkach 0,00–0,01. · kolejność przetasowana · edge = edge_list, NL = natural_language</p>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <h2>Reasoning: jak działa</h2>
+  <ul class="steps">
+    <li>Każdy model uruchamiany dwa razy: <b>bez reasoningu</b> i <b>z reasoningiem</b>; tryb włączany w szablonie czatu modelu.</li>
+    <li>Ten sam prompt, te same fakty, ta sama kolejność trójek w obu trybach.</li>
+    <li>Model najpierw pisze rozumowanie, potem odpowiedź; <b>oceniana jest tylko odpowiedź</b>, rozumowanie zapisujemy osobno.</li>
+    <li>Limit odpowiedzi: 48 tokenów bez reasoningu, 1024 tokeny z reasoningiem.</li>
+    <li>Rozumowanie przerwane limitem = brak odpowiedzi = odpowiedź błędna.</li>
+    <li>Dekodowanie deterministyczne (greedy) w obu trybach.</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <h2>Reasoning: wyniki (Hits@1, wszystkie benchmarki, kolejność grupowana, n = 300)</h2>
+  <table>
+    <tr><th>Model</th><th>Reasoning</th><th>no_kg</th><th>edge_list</th><th>natural_language</th><th>json</th><th>turtle</th></tr>
+    <tr class="group-start"><td rowspan="2">Qwen3.5-0.8B</td><td class="left">nie</td><td>0,00</td><td>0,29</td><td>0,29</td><td>0,34</td><td>0,25</td></tr>
+    <tr><td class="left">tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+    <tr class="group-start"><td rowspan="2">Qwen3.5-2B</td><td class="left">nie</td><td>0,07</td><td>0,54</td><td>0,54</td><td>0,51</td><td>0,51</td></tr>
+    <tr><td class="left">tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+    <tr class="group-start"><td rowspan="2">Gemma 4 E2B</td><td class="left">nie</td><td>0,08</td><td>0,59</td><td>0,57</td><td>0,55</td><td>0,54</td></tr>
+    <tr><td class="left">tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+  </table>
+</section>
+
+<!-- 11 -->
+<section class="slide small">
+  <h2>Reasoning: wyniki per benchmark (Hits@1, kolejność grupowana, n = 100)</h2>
+  <div class="grid cols-3">
+    <div>
+      <h3>ChronoQG</h3>
+      <table>
+        <tr><th>Model</th><th>R</th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>nie</td><td>0,00</td><td>0,20</td><td>0,17</td><td>0,28</td><td>0,21</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>nie</td><td>0,01</td><td>0,42</td><td>0,41</td><td>0,34</td><td>0,31</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>nie</td><td>0,03</td><td>0,43</td><td>0,44</td><td>0,46</td><td>0,40</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>BioStrat-QA</h3>
+      <table>
+        <tr><th>Model</th><th>R</th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>nie</td><td>0,00</td><td>0,27</td><td>0,30</td><td>0,29</td><td>0,26</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>nie</td><td>0,13</td><td>0,58</td><td>0,60</td><td>0,59</td><td>0,68</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>nie</td><td>0,17</td><td>0,71</td><td>0,68</td><td>0,61</td><td>0,68</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>HiddenPathQA</h3>
+      <table>
+        <tr><th>Model</th><th>R</th><th>no_kg</th><th>edge</th><th>NL</th><th>json</th><th>turtle</th></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 0.8B</td><td>nie</td><td>0,00</td><td>0,41</td><td>0,41</td><td>0,46</td><td>0,29</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Qwen 2B</td><td>nie</td><td>0,06</td><td>0,62</td><td>0,60</td><td>0,61</td><td>0,55</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+        <tr class="group-start"><td rowspan="2">Gemma E2B</td><td>nie</td><td>0,04</td><td>0,63</td><td>0,60</td><td>0,58</td><td>0,55</td></tr>
+        <tr><td>tak</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td><td class="todo">…</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="legend">R = reasoning · edge = edge_list, NL = natural_language</p>
+</section>
+
+<div id="counter"></div>
+
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const counter = document.getElementById("counter");
+  let current = Math.min(Math.max(parseInt(location.hash.slice(1), 10) - 1 || 0, 0), slides.length - 1);
+
+  function show(index) {
+    current = Math.min(Math.max(index, 0), slides.length - 1);
+    slides.forEach((slide, position) => slide.classList.toggle("active", position === current));
+    counter.textContent = `${current + 1} / ${slides.length}`;
+    history.replaceState(null, "", `#${current + 1}`);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(event.key)) show(current + 1);
+    if (["ArrowLeft", "PageUp", "Backspace"].includes(event.key)) show(current - 1);
+    if (event.key === "Home") show(0);
+    if (event.key === "End") show(slides.length - 1);
+  });
+  document.addEventListener("click", (event) => show(current + (event.clientX > innerWidth / 2 ? 1 : -1)));
+  show(current);
+</script>
+</body>
+</html>
