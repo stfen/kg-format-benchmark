@@ -1,5 +1,5 @@
 # Thinking only: Qwen3.5-2B with reasoning, to pair with the non-thinking results of full_text_nothink.yaml
-# (same slices, same formats, same answer budget and triple order). Use --limit to fit the time budget.
+# (same slices, same formats, same answer budget and triple order). Run with: bash scripts/run_reasoning.sh qwen2b
 name: reasoning_qwen2b
 description: Qwen3.5-2B with thinking (budget forcing at 512 tokens), every text format.
 
