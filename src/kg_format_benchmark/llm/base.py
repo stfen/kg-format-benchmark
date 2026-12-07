@@ -24,6 +24,8 @@ class Generation:
     reasoning: str | None = None
     reasoning_tokens: int | None = None
     soft_tokens: int = 0
+    thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model (thinking only)
+    truncated: bool | None = None  # the answer hit its token budget; None: the backend did not say
 
 
 class LLM(ABC):

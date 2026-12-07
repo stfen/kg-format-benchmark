@@ -56,6 +56,7 @@ class PredictionRecord:
     f1_alias: float | None = None
     reasoning: str | None = None
     reasoning_tokens: int | None = None
+    thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model
     prompt_tokens: int | None = None
     soft_tokens: int | None = None
     completion_tokens: int | None = None

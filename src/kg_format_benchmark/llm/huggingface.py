@@ -2,6 +2,7 @@
 
 import gc
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 import torch
@@ -31,9 +32,16 @@ from kg_format_benchmark.llm.soft_prompt import (
     greedy_decode,
     tokenize_text,
 )
+from kg_format_benchmark.llm.thinking import (
+    Completion,
+    think_then_answer,
+    thinking_stop_ids,
+    to_completion,
+)
 from kg_format_benchmark.prompts import Prompt
 
 DEFAULT_MAX_NEW_TOKENS = 48
+DEFAULT_THINKING_BUDGET = 512
 # Some chat templates (Llama 3.x) write "Today Date: <date of the run>" into the system message, which
 # changes the prompt, and so greedy replies, from day to day. Templates that read `date_string` use this
 # fixed date instead (the Llama 3.x template's own fallback); other templates ignore it.
@@ -74,9 +82,10 @@ def hub_revision(name: str) -> str | None:
 class HuggingFaceLLM(LLM):
     """A causal LM from the Hugging Face Hub, loaded on one device, answering one prompt at a time.
 
-    With `thinking`, the chat template's reasoning mode is switched on (`enable_thinking=True`) and the
-    thinking is split off the reply; without it, it is switched off explicitly, since some models think
-    by default. A `soft_prompt_encoder` (see `kge`) is needed only for prompts of the KG embedding condition.
+    With `thinking`, the chat template's reasoning mode is switched on (`enable_thinking=True`), the thinking
+    is capped at `thinking_budget` tokens and then closed so that the model answers (see `llm.thinking`);
+    without it, it is switched off explicitly, since some models think by default. `max_new_tokens` is the
+    answer budget in both modes. A `soft_prompt_encoder` (see `kge`) is needed only for the KG embedding condition.
     """
 
     def __init__(
@@ -87,12 +96,14 @@ class HuggingFaceLLM(LLM):
         thinking: bool = False,
         dtype: str = "auto",
         soft_prompt_encoder: torch.nn.Module | None = None,
+        thinking_budget: int = DEFAULT_THINKING_BUDGET,
     ):
         """Download (first time only) and load the model `name`; `device` defaults to `pick_device()`."""
         self.name = name
         self.device = device or pick_device()
         self.max_new_tokens = max_new_tokens
         self.thinking = thinking
+        self.thinking_budget = thinking_budget
         self.dtype = resolve_dtype(dtype) or dtype_for(self.device)
         self._tokenizer = AutoTokenizer.from_pretrained(name)
         self._model = AutoModelForCausalLM.from_pretrained(name, dtype=self.dtype).to(self.device).eval()
@@ -110,27 +121,54 @@ class HuggingFaceLLM(LLM):
         return self._tokenizer
 
     def generate(self, prompt: Prompt) -> Generation:
-        """Greedy-decode up to `max_new_tokens` and return only the newly generated text, thinking split off."""
+        """Greedy-decode the reply and return only the answer, thinking split off (and budget-forced if on)."""
         started = time.perf_counter()
         rendered = self.render(prompt)
         if prompt.soft_facts:
-            inputs = self.soft_inputs(rendered, self._encode_facts(prompt))
-            new_ids = greedy_decode(self._model, inputs, self.max_new_tokens, self.stop_ids())
-            prompt_tokens, soft_tokens = inputs.token_ids.shape[1], inputs.soft_tokens
-        else:
-            new_ids, prompt_tokens = self._generate_from_text(rendered)
-            soft_tokens = 0
+            return self._generate_soft(prompt, rendered, started)
+        prompt_tokens = tokenize_text(self._tokenizer, rendered).shape[1]
+        special = self._tokenizer.all_special_tokens
+        if self.thinking:
+            reply = think_then_answer(rendered, self._complete, self.thinking_budget, self.max_new_tokens)
+            return Generation(
+                text=strip_special_tokens(reply.answer, special),
+                prompt_tokens=prompt_tokens,
+                completion_tokens=reply.completion_tokens,
+                seconds=time.perf_counter() - started,
+                reasoning=reply.reasoning,
+                reasoning_tokens=reply.reasoning_tokens,
+                thinking_forced=reply.thinking_forced,
+                truncated=reply.answer_truncated,
+            )
+        completion = self._complete(rendered, self.max_new_tokens, False)
+        split = split_reasoning(completion.text, opened_in_prompt=opens_thinking(rendered))
+        reasoning_tokens = tokenize_text(self._tokenizer, split.reasoning).shape[1] if split.reasoning else None
+        return Generation(
+            text=strip_special_tokens(split.answer, special),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion.tokens,
+            seconds=time.perf_counter() - started,
+            reasoning=split.reasoning,
+            reasoning_tokens=reasoning_tokens,
+        )
+
+    def _generate_soft(self, prompt: Prompt, rendered: str, started: float) -> Generation:
+        """Greedy decoding of a KG embedding prompt; a thinking model gets thinking + answer budget, unforced."""
+        budget = self.max_new_tokens + (self.thinking_budget if self.thinking else 0)
+        inputs = self.soft_inputs(rendered, self._encode_facts(prompt))
+        new_ids = greedy_decode(self._model, inputs, budget, self.stop_ids())
         raw = self._tokenizer.decode(new_ids, skip_special_tokens=False)
         split = split_reasoning(raw, opened_in_prompt=opens_thinking(rendered))
         reasoning_tokens = tokenize_text(self._tokenizer, split.reasoning).shape[1] if split.reasoning else None
         return Generation(
             text=strip_special_tokens(split.answer, self._tokenizer.all_special_tokens),
-            prompt_tokens=prompt_tokens,
+            prompt_tokens=inputs.token_ids.shape[1],
             completion_tokens=len(new_ids),
             seconds=time.perf_counter() - started,
             reasoning=split.reasoning,
             reasoning_tokens=reasoning_tokens,
-            soft_tokens=soft_tokens,
+            soft_tokens=inputs.soft_tokens,
+            truncated=len(new_ids) >= budget,
         )
 
     def render(self, prompt: Prompt, thinking: bool | None = None) -> str:
@@ -161,22 +199,25 @@ class HuggingFaceLLM(LLM):
         gc.collect()
         empty_cache(self.device)
 
-    def _generate_from_text(self, rendered: str) -> tuple[list[int], int]:
-        """Greedy `generate` on a rendered text prompt; returns the new token ids and the prompt length."""
+    def _complete(self, rendered: str, budget: int, stop_at_thinking_end: bool) -> Completion:
+        """Greedy `generate` on rendered text, optionally also stopping at the end of a thinking block."""
+        end_ids = self.stop_ids()
+        thinking_ids = thinking_stop_ids(self._tokenizer) if stop_at_thinking_end else set()
         input_ids = tokenize_text(self._tokenizer, rendered).to(self.device)
         with torch.no_grad():
             output = self._model.generate(
                 input_ids=input_ids,
                 attention_mask=torch.ones_like(input_ids),
-                max_new_tokens=self.max_new_tokens,
+                max_new_tokens=budget,
                 do_sample=False,
                 temperature=None,  # greedy: unset the model's sampling defaults instead of ignoring them
                 top_p=None,
                 top_k=None,
+                eos_token_id=sorted(end_ids | thinking_ids),
                 pad_token_id=pad_token_id(self._tokenizer),
             )
-        prompt_tokens = input_ids.shape[1]
-        return output[0, prompt_tokens:].tolist(), prompt_tokens
+        new_ids: Sequence[int] = output[0, input_ids.shape[1]:].tolist()
+        return to_completion(self._tokenizer, new_ids, end_ids, thinking_ids, budget)
 
     def _encode_facts(self, prompt: Prompt) -> torch.Tensor:
         """Soft vectors of the prompt's facts from the soft-prompt encoder."""

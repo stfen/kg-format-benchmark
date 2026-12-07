@@ -18,4 +18,4 @@ conditions: all
 
 generation:
   max_new_tokens: 48
-  thinking_max_new_tokens: 1024   # thinking + answer; replies cut off while thinking count as parse failures
+  thinking_max_new_tokens: 512   # thinking budget; then the thinking is closed and the answer gets max_new_tokens

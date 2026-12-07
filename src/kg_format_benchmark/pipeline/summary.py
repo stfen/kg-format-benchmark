@@ -37,6 +37,8 @@ def summarize(run_dir: RunDirectory) -> pd.DataFrame:
         if column not in frame:
             frame[column] = frame[fallback]
     frame["reasoning_tokens"] = pd.to_numeric(frame.get("reasoning_tokens", pd.Series(index=frame.index)), errors="coerce")
+    # runs written before budget forcing have no thinking_forced column
+    frame["thinking_forced"] = pd.to_numeric(frame.get("thinking_forced", pd.Series(index=frame.index)), errors="coerce")
     errors = frame.groupby(GROUP_COLUMNS, observed=True)["failed"].sum()
     successful = frame[~frame["failed"]]
     metrics = successful.groupby(GROUP_COLUMNS, observed=True).agg(
@@ -51,6 +53,7 @@ def summarize(run_dir: RunDirectory) -> pd.DataFrame:
         seconds=("seconds", "mean"),
         parse_failure_rate=("parse_failure", "mean"),
         truncated_rate=("hit_max_new_tokens", "mean"),
+        thinking_forced_rate=("thinking_forced", "mean"),
     )
     # every group stays in the table, also when all of its generations failed (n = 0, metrics empty)
     table = metrics.reindex(errors.index)
@@ -80,7 +83,8 @@ def summary_markdown(run_dir: RunDirectory, table: pd.DataFrame) -> str:
          f"finished {manifest.get('finished_at')}"),
         f"- git: {git.get('commit', 'unknown')}{' (uncommitted changes)' if git.get('dirty') else ''}",
         (f"- decoding: greedy, max_new_tokens={config.generation.max_new_tokens} "
-         f"(thinking: {config.generation.thinking_max_new_tokens}), triple order: {config.triple_order}"),
+         f"(thinking: at most {config.generation.thinking_max_new_tokens} tokens, then the answer is forced), "
+         f"triple order: {config.triple_order}"),
         "",
     ]
     if table.empty:

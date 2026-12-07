@@ -70,11 +70,13 @@ class ModelSpec(StrictModel):
 class GenerationSettings(StrictModel):
     """Decoding settings shared by every model and condition (decoding itself is always greedy).
 
-    Reasoning models need room to think, so models with `thinking: true` get `thinking_max_new_tokens`.
+    `max_new_tokens` is the answer budget. Models with `thinking: true` first think for at most
+    `thinking_max_new_tokens` tokens; the thinking is then closed for them and they answer with the
+    answer budget (budget forcing, see `llm.thinking`).
     """
 
     max_new_tokens: int = Field(default=48, ge=1)
-    thinking_max_new_tokens: int = Field(default=1024, ge=1)
+    thinking_max_new_tokens: int = Field(default=512, ge=1)
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     dtype: Literal["auto", "float32", "bfloat16", "float16"] = "auto"  # auto: float16 on GPUs, float32 on CPU
 
@@ -162,10 +164,12 @@ class RunConfig(StrictModel):
         return self
 
     def max_new_tokens_for(self, model: ModelSpec) -> int:
-        """The generation budget of one model: its own override, else the thinking or the normal budget."""
-        if model.max_new_tokens is not None:
-            return model.max_new_tokens
-        return self.generation.thinking_max_new_tokens if model.thinking else self.generation.max_new_tokens
+        """The answer budget of one model: its own override, else the shared one (thinking comes on top)."""
+        return model.max_new_tokens if model.max_new_tokens is not None else self.generation.max_new_tokens
+
+    def thinking_budget_for(self, model: ModelSpec) -> int | None:
+        """The thinking budget of a thinking model; None for models without thinking."""
+        return self.generation.thinking_max_new_tokens if model.thinking else None
 
     def with_limit(self, limit: int) -> "RunConfig":
         """The same config with at most `limit` questions per benchmark (for quick trial runs)."""

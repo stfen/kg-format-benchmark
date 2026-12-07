@@ -43,13 +43,13 @@ class FakeLLM(LLM):
     settings: ClassVar[list[dict]] = []
 
     def __init__(self, name, device=None, max_new_tokens=48, thinking=False, dtype="auto", soft_prompt_encoder=None,
-                 fail_on=None):
+                 thinking_budget=None, fail_on=None):
         self.name, self.device, self.max_new_tokens, self.revision = name, device or "cpu", max_new_tokens, "abc123"
         self.thinking = thinking
         self.fail_on = fail_on
         FakeLLM.loaded.append(name)
         FakeLLM.settings.append({"max_new_tokens": max_new_tokens, "thinking": thinking, "dtype": dtype,
-                                 "encoder": soft_prompt_encoder})
+                                 "encoder": soft_prompt_encoder, "thinking_budget": thinking_budget})
 
     def generate(self, prompt):
         if self.fail_on and self.fail_on in prompt.user:
@@ -162,7 +162,8 @@ def test_same_model_with_and_without_thinking_is_allowed(tmp_path):
     path = write_yaml(tmp_path, {"name": "x", "benchmarks": {"HiddenPathQA": None},
                                  "models": ["Qwen/Qwen3.5-2B", {"name": "Qwen/Qwen3.5-2B", "thinking": True}]})
     config = load_config(path)
-    assert [config.max_new_tokens_for(model) for model in config.models] == [48, 1024]
+    assert [config.max_new_tokens_for(model) for model in config.models] == [48, 48]
+    assert [config.thinking_budget_for(model) for model in config.models] == [None, 512]
 
 
 def test_configured_alias_wins():
@@ -297,7 +298,8 @@ def test_thinking_model_records_reasoning_and_gets_the_thinking_budget(config):
     run_dir = start_run(thinking)
     run(run_dir, llm_factory=FakeLLM)
     assert FakeLLM.settings[0]["thinking"] is True
-    assert FakeLLM.settings[0]["max_new_tokens"] == thinking.generation.thinking_max_new_tokens
+    assert FakeLLM.settings[0]["max_new_tokens"] == thinking.generation.max_new_tokens
+    assert FakeLLM.settings[0]["thinking_budget"] == thinking.generation.thinking_max_new_tokens
     row = run_dir.read_predictions()[0]
     assert row["model"] == "Qwen/Qwen3.5-2B+thinking" and row["model_name"] == "Qwen/Qwen3.5-2B"
     assert row["reasoning"] == "Let me look at the facts." and row["reasoning_tokens"] == 6

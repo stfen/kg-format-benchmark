@@ -155,11 +155,15 @@ def _run_model(
     started = time.perf_counter()
     device = None if config.generation.device == "auto" else config.generation.device
     encoder, encoder_info = _encoder(config, model)
-    with llm_factory(model.name, device=device, max_new_tokens=config.max_new_tokens_for(model),
-                     thinking=model.thinking, dtype=config.generation.dtype, soft_prompt_encoder=encoder) as llm:
+    settings = {"device": device, "max_new_tokens": config.max_new_tokens_for(model), "thinking": model.thinking,
+                "dtype": config.generation.dtype, "soft_prompt_encoder": encoder}
+    if model.thinking:
+        settings["thinking_budget"] = config.thinking_budget_for(model)
+    with llm_factory(model.name, **settings) as llm:
         load_seconds = time.perf_counter() - started
         manifest["models"][model.key] = {"name": model.name, "thinking": model.thinking,
-                                         "max_new_tokens": llm.max_new_tokens, "revision": llm.revision,
+                                         "max_new_tokens": llm.max_new_tokens,
+                                         "thinking_budget": config.thinking_budget_for(model), "revision": llm.revision,
                                          "device": llm.device, "load_seconds": round(load_seconds, 1),
                                          "released": str(model.release_date), "kg_embedding_encoder": encoder_info}
         run_dir.write_manifest(manifest)
@@ -228,10 +232,12 @@ def _predict(run: str, llm: LLM, model: ModelSpec, task: Task, config: RunConfig
         f1_alias=with_aliases.f1,
         reasoning=generation.reasoning,
         reasoning_tokens=generation.reasoning_tokens,
+        thinking_forced=generation.thinking_forced,
         prompt_tokens=generation.prompt_tokens,
         soft_tokens=generation.soft_tokens,
         completion_tokens=generation.completion_tokens,
-        hit_max_new_tokens=generation.completion_tokens >= llm.max_new_tokens,
+        hit_max_new_tokens=(generation.truncated if generation.truncated is not None
+                            else generation.completion_tokens >= llm.max_new_tokens),
         seconds=round(generation.seconds, 3),
     )
 
@@ -257,6 +263,7 @@ def _start_manifest(run_dir: RunDirectory, config: RunConfig, questions: dict[Be
         "finished_at": None,
         "environment": environment(),
         "generation": {**config.generation.model_dump(), "decoding": "greedy",
+                       "thinking": "budget forcing: thinking capped at thinking_max_new_tokens, then closed",
                        "chat_template_date": CHAT_TEMPLATE_DATE},
         "triple_order": str(config.triple_order),
         "slices": {
