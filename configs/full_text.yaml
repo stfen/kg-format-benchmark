@@ -1,0 +1,37 @@
+# Every question of the three open-answer slices x three models with and without thinking x every
+# text condition (no KG embeddings, so no training needed); full.yaml adds kg_embedding.
+# Try it first with: uv run kgfb run configs/full_text.yaml --limit 5
+name: full_text
+description: All open-answer slice questions, Qwen3.5 and Gemma 4 with and without thinking, every text condition (no KG embeddings).
+
+slices_dir: data/slices
+aliases_dir: data/aliases   # build with `uv run kgfb aliases`; without it alias scores equal strict scores
+
+benchmarks:
+  BioStrat-QA:    # empty = every question of the slice
+  HiddenPathQA:
+  ChronoQG:
+
+models:
+  - Qwen/Qwen3.5-0.8B
+  - {name: Qwen/Qwen3.5-0.8B, thinking: true}
+  - Qwen/Qwen3.5-2B
+  - {name: Qwen/Qwen3.5-2B, thinking: true}
+  - google/gemma-4-E2B-it
+  - {name: google/gemma-4-E2B-it, thinking: true}
+  # a model not in llm/catalog.py needs its release date (contamination check):
+  # - {name: org/new-model, alias: newmodel, released: 2026-05-01}
+
+conditions: [no_kg, edge_list, natural_language, json, turtle]
+
+triple_order: as_built   # or grouped_by_subject: every format gets the subject-grouped order of JSON/Turtle
+
+generation:
+  max_new_tokens: 48
+  thinking_max_new_tokens: 1024
+  device: auto          # auto | cuda | mps | cpu
+  dtype: auto           # auto | float32 | bfloat16 | float16
+
+output:
+  dir: runs
+  run_name: "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"

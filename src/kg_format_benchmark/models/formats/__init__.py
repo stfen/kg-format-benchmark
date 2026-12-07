@@ -1,7 +1,8 @@
 """Serializers that render the same list of triples as different text formats.
 
 To add a format: add a `Condition` member, subclass `Format` in its own module and register
-an instance in `FORMATS`. `Condition.NO_KG` is the only condition without a format.
+an instance in `FORMATS`. `Condition.NO_KG` (no facts) and `Condition.KG_EMBEDDING` (vectors, not
+text) are the only conditions without a format.
 """
 
 from kg_format_benchmark.models.conditions import Condition

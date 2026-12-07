@@ -5,7 +5,11 @@ from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.scoring import Score, parse, score
 from kg_format_benchmark.scoring.choices import extract_choice
 from kg_format_benchmark.scoring.normalize import normalize
-from kg_format_benchmark.scoring.open_answers import parse_entities, score_entities
+from kg_format_benchmark.scoring.open_answers import (
+    gold_forms,
+    parse_entities,
+    score_entities,
+)
 
 OPTIONS = {"A": "Jean-Joseph Pasteur", "B": "Marie Pasteur", "C": "Jeanne Pasteur", "D": "None"}
 
@@ -99,3 +103,46 @@ def test_parse_reports_what_the_scorer_read():
     assert parse("", open_question) == ()
     assert parse("B) Marie Pasteur", choice_question) == ("B",)
     assert parse("I don't know", choice_question) == ()
+
+
+def test_comma_separated_reply_is_split_when_it_is_not_a_known_answer():
+    assert parse_entities("Syria, Algeria, Egypt") == ["syria", "algeria", "egypt"]
+    assert score_entities("Syria, Algeria", ["Algeria", "Syria"]) == Score(1.0, 1.0)
+
+
+def test_comma_in_a_correct_name_is_kept():
+    assert score_entities("Washington, D.C.", ["Washington, D.C."]) == Score(1.0, 1.0)
+
+
+def test_separator_wins_over_commas():
+    assert parse_entities("Washington, D.C. | Paris") == ["washington d c", "paris"]
+
+
+def test_alias_counts_as_the_gold_answer():
+    aliases = {"United States": ("USA", "United States of America")}
+    assert score_entities("USA", ["United States"]) == Score(0.0, 0.0)
+    assert score_entities("USA", ["United States"], aliases) == Score(1.0, 1.0)
+
+
+def test_several_names_of_one_answer_count_once():
+    aliases = {"United States": ("USA",)}
+    result = score_entities("USA | United States | Canada", ["United States"], aliases)
+    assert result.hits_at_1 == 1.0
+    assert result.f1 == pytest.approx(2 * 0.5 * 1.0 / 1.5)  # {us, canada} vs {us}
+
+
+def test_gold_forms_map_aliases_to_their_answer():
+    assert gold_forms(["The Matrix"], {"The Matrix": ("Matrix (film)", "")}) == {"matrix": "matrix", "matrix film": "matrix"}
+
+
+def test_score_and_parse_accept_aliases():
+    question = OpenQuestion(id="q1", text="?", q_entities=(), subgraph=SUBGRAPH, answers=("United States",))
+    aliases = {"United States": ("USA",)}
+    assert score("USA", question) == Score(0.0, 0.0)
+    assert score("USA", question, aliases) == Score(1.0, 1.0)
+    assert parse("USA", question, aliases) == ("usa",)
+
+
+def test_turtle_escapes_are_normalized_away():
+    assert normalize(r"ex:Hooker\'s") == normalize("Hooker's")
+    assert normalize(r"ex:U\.S\.") == normalize("U.S.")

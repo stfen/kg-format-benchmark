@@ -7,6 +7,7 @@ unique answer entity and a verified natural-language question, so it is used her
 import random
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ from kg_format_benchmark.benchmarks.distractors import (
 )
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
 from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
-from kg_format_benchmark.models.questions import OpenQuestion
+from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
 REPO_URL = "https://anonymous.4open.science/api/repo/ChronoQG-AB85/file/data"  # anonymous review snapshot
@@ -37,6 +38,8 @@ class ChronoQG(Benchmark):
 
     name = BenchmarkName.CHRONOQG
     files = {f"chronoqg/{file_name}.jsonl": f"{REPO_URL}/{file_name}.jsonl" for file_name in SPLITS.values()}
+    released = date(2026, 7, 1)  # arXiv 2607.14770
+    question_kind = QuestionKind.OPEN
 
     def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
         """Sample usable questions per split and give each its support facts plus distractors."""

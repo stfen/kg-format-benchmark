@@ -4,11 +4,14 @@ import logging
 import time
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
+from kg_format_benchmark.aliases import alias_path, question_aliases, read_aliases
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.benchmarks.jsonl import read_slice
+from kg_format_benchmark.kge import SoftPromptEncoder, encoder_path, load_encoder
 from kg_format_benchmark.llm import LLM, HuggingFaceLLM
 from kg_format_benchmark.llm.huggingface import CHAT_TEMPLATE_DATE
 from kg_format_benchmark.models.conditions import Condition
@@ -17,7 +20,7 @@ from kg_format_benchmark.models.questions import (
     OpenQuestion,
     Question,
 )
-from kg_format_benchmark.pipeline.config import RunConfig
+from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 from kg_format_benchmark.pipeline.logging_setup import LOGGER_NAME, setup_logging
 from kg_format_benchmark.pipeline.manifest import environment, file_sha256
 from kg_format_benchmark.pipeline.naming import config_hash, run_name
@@ -27,7 +30,8 @@ from kg_format_benchmark.pipeline.summary import write_summary
 from kg_format_benchmark.prompts import Prompt, build_prompt
 from kg_format_benchmark.scoring import parse, score
 
-type LLMFactory = Callable[..., LLM]  # called as factory(name, device=..., max_new_tokens=...)
+# called as factory(name, device=..., max_new_tokens=..., thinking=..., dtype=..., soft_prompt_encoder=...)
+type LLMFactory = Callable[..., LLM]
 
 logger = logging.getLogger(f"{LOGGER_NAME}.runner")
 PROGRESS_STEPS = 10  # progress lines per model
@@ -41,6 +45,7 @@ class Task:
     question: Question
     condition: Condition
     prompt: Prompt
+    aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)  # gold answer -> accepted other names
 
 
 def select_questions(config: RunConfig) -> dict[BenchmarkName, list[Question]]:
@@ -63,9 +68,23 @@ def select_questions(config: RunConfig) -> dict[BenchmarkName, list[Question]]:
     return selected
 
 
+def missing_encoders(config: RunConfig) -> list[Path]:
+    """Encoder files the run needs (kg_embedding condition) but that do not exist yet."""
+    if Condition.KG_EMBEDDING not in config.conditions:
+        return []
+    paths = dict.fromkeys(encoder_path(config.kge_dir, model.name) for model in config.models)
+    return [path for path in paths if not path.exists()]
+
+
 def start_run(config: RunConfig, name_suffix: str = "") -> RunDirectory:
-    """Create a new run folder named after the config and save the config in it."""
+    """Create a new run folder named after the config and save the config in it.
+
+    Fails before creating anything if a question id is unknown or a needed KG embedding encoder is missing.
+    """
     question_count = sum(len(questions) for questions in select_questions(config).values())
+    if missing := missing_encoders(config):
+        raise FileNotFoundError(f"KG embedding encoders not trained yet: {', '.join(map(str, missing))}; "
+                                "train them with `uv run kgfb train-kge`")
     run_dir = RunDirectory.create(config.output.dir, run_name(config, datetime.now(), question_count, name_suffix))
     run_dir.write_config(config)
     return run_dir
@@ -80,7 +99,7 @@ def run(run_dir: RunDirectory, llm_factory: LLMFactory = HuggingFaceLLM) -> None
     config = run_dir.read_config()
     setup_logging(run_dir.file(RunDirectory.LOG))
     questions = select_questions(config)
-    tasks = _tasks(questions, config.conditions)
+    tasks = _tasks(questions, config)
     run_dir.write_prompts(
         PromptRecord(task.benchmark, task.question.id, task.condition, task.prompt.system, task.prompt.user)
         for task in tasks
@@ -91,7 +110,7 @@ def run(run_dir: RunDirectory, llm_factory: LLMFactory = HuggingFaceLLM) -> None
                 len(tasks) * len(config.models))
     try:
         for model in config.models:
-            _run_model(run_dir, config, model.name, tasks, llm_factory, manifest)
+            _run_model(run_dir, config, model, tasks, llm_factory, manifest)
     except BaseException as error:
         manifest |= {"status": "interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
                      "finished_at": _now(), "error": repr(error)}
@@ -104,55 +123,75 @@ def run(run_dir: RunDirectory, llm_factory: LLMFactory = HuggingFaceLLM) -> None
     logger.info("done: %s (summary in %s)", run_dir.path, RunDirectory.SUMMARY_MARKDOWN)
 
 
-def _tasks(questions: dict[BenchmarkName, list[Question]], conditions: tuple[Condition, ...]) -> list[Task]:
-    """Every (question, condition) pair with its prompt, grouped by benchmark and question."""
-    return [
-        Task(benchmark, question, condition, build_prompt(question, condition))
-        for benchmark, benchmark_questions in questions.items()
-        for question in benchmark_questions
-        for condition in conditions
-    ]
+def _tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig) -> list[Task]:
+    """Every (question, condition) pair with its prompt and answer aliases, grouped by benchmark and question."""
+    tasks: list[Task] = []
+    for benchmark, benchmark_questions in questions.items():
+        alias_table = read_aliases(alias_path(config.aliases_dir, benchmark))
+        for question in benchmark_questions:
+            aliases = question_aliases(question, alias_table)
+            tasks += [
+                Task(benchmark, question, condition, build_prompt(question, condition, config.triple_order), aliases)
+                for condition in config.conditions
+            ]
+    return tasks
 
 
 def _run_model(
     run_dir: RunDirectory,
     config: RunConfig,
-    model_name: str,
+    model: ModelSpec,
     tasks: list[Task],
     llm_factory: LLMFactory,
     manifest: dict,
 ) -> None:
     """Load one model, answer every task it has not finished yet, and log a per-condition Hits@1."""
     done = run_dir.completed_keys()
-    todo = [task for task in tasks if (task.benchmark, task.question.id, model_name, task.condition) not in done]
+    todo = [task for task in tasks if (task.benchmark, task.question.id, model.key, task.condition) not in done]
     if not todo:
-        logger.info("%s: already finished, skipping", model_name)
+        logger.info("%s: already finished, skipping", model.key)
         return
-    logger.info("%s: loading (%d generations to do)", model_name, len(todo))
+    logger.info("%s: loading (%d generations to do)", model.key, len(todo))
     started = time.perf_counter()
     device = None if config.generation.device == "auto" else config.generation.device
-    with llm_factory(model_name, device=device, max_new_tokens=config.generation.max_new_tokens) as llm:
+    encoder, encoder_info = _encoder(config, model)
+    with llm_factory(model.name, device=device, max_new_tokens=config.max_new_tokens_for(model),
+                     thinking=model.thinking, dtype=config.generation.dtype, soft_prompt_encoder=encoder) as llm:
         load_seconds = time.perf_counter() - started
-        manifest["models"][model_name] = {"revision": llm.revision, "device": llm.device,
-                                          "load_seconds": round(load_seconds, 1)}
+        manifest["models"][model.key] = {"name": model.name, "thinking": model.thinking,
+                                         "max_new_tokens": llm.max_new_tokens, "revision": llm.revision,
+                                         "device": llm.device, "load_seconds": round(load_seconds, 1),
+                                         "released": str(model.release_date), "kg_embedding_encoder": encoder_info}
         run_dir.write_manifest(manifest)
-        logger.info("%s: loaded on %s in %.0fs (revision %s)", model_name, llm.device, load_seconds, llm.revision)
+        logger.info("%s: loaded on %s in %.0fs (revision %s)", model.key, llm.device, load_seconds, llm.revision)
         hits_by_condition: defaultdict[str, list[float]] = defaultdict(list)
         step = max(1, len(todo) // PROGRESS_STEPS)
         for index, task in enumerate(todo, start=1):
-            record = _predict(run_dir.name, llm, task)
+            record = _predict(run_dir.name, llm, model, task, config)
             run_dir.append_prediction(record)
             if record.error is None:
                 hits_by_condition[task.condition].append(record.hits_at_1)
-            logger.debug("%s %s %s -> %r hits=%s", model_name, task.question.id, task.condition, record.reply,
+            logger.debug("%s %s %s -> %r hits=%s", model.key, task.question.id, task.condition, record.reply,
                          record.hits_at_1)
             if index % step == 0 or index == len(todo):
-                logger.info("%s: %d/%d (%.0fs)", model_name, index, len(todo), time.perf_counter() - started)
+                logger.info("%s: %d/%d (%.0fs)", model.key, index, len(todo), time.perf_counter() - started)
     summary = "  ".join(f"{condition}={sum(hits) / len(hits):.2f}" for condition, hits in hits_by_condition.items())
-    logger.info("%s: Hits@1 %s", model_name, summary)
+    logger.info("%s: Hits@1 %s", model.key, summary)
 
 
-def _predict(run: str, llm: LLM, task: Task) -> PredictionRecord:
+def _encoder(config: RunConfig, model: ModelSpec) -> tuple[SoftPromptEncoder | None, dict | None]:
+    """The model's trained KG embedding encoder and what to record about it, if the run uses KG embeddings."""
+    if Condition.KG_EMBEDDING not in config.conditions:
+        return None, None
+    path = encoder_path(config.kge_dir, model.name)
+    encoder, metadata = load_encoder(path)
+    info = {"file": str(path), "sha256": file_sha256(path), "training_seconds": metadata.get("seconds"),
+            "training_questions": len(metadata.get("training_questions", [])),
+            "epoch_losses": metadata.get("epoch_losses")}
+    return encoder, info
+
+
+def _predict(run: str, llm: LLM, model: ModelSpec, task: Task, config: RunConfig) -> PredictionRecord:
     """Ask the model one prompt and score the reply; a failing generation becomes a record with `error` set."""
     question = task.question
     base = {
@@ -161,26 +200,36 @@ def _predict(run: str, llm: LLM, task: Task) -> PredictionRecord:
         "question_id": question.id,
         "kind": question.kind,
         "condition": task.condition,
-        "model": llm.name,
+        "model": model.key,
+        "model_name": model.name,
+        "thinking": model.thinking,
         "model_revision": llm.revision,
         "device": llm.device,
         "gold": _gold(question),
+        "gold_aliases": task.aliases,
         "subgraph_triples": len(question.subgraph),
+        "triple_order": str(config.triple_order),
         "meta": dict(question.meta),
     }
     try:
         generation = llm.generate(task.prompt)
     except Exception as error:
-        logger.exception("%s %s %s: generation failed", llm.name, question.id, task.condition)
+        logger.exception("%s %s %s: generation failed", model.key, question.id, task.condition)
         return PredictionRecord(**base, error=repr(error))
-    result = score(generation.text, question)
+    strict = score(generation.text, question)
+    with_aliases = score(generation.text, question, task.aliases)
     return PredictionRecord(
         **base,
         reply=generation.text,
-        parsed=parse(generation.text, question),
-        hits_at_1=result.hits_at_1,
-        f1=result.f1,
+        parsed=parse(generation.text, question, task.aliases),
+        hits_at_1=strict.hits_at_1,
+        f1=strict.f1,
+        hits_at_1_alias=with_aliases.hits_at_1,
+        f1_alias=with_aliases.f1,
+        reasoning=generation.reasoning,
+        reasoning_tokens=generation.reasoning_tokens,
         prompt_tokens=generation.prompt_tokens,
+        soft_tokens=generation.soft_tokens,
         completion_tokens=generation.completion_tokens,
         hit_max_new_tokens=generation.completion_tokens >= llm.max_new_tokens,
         seconds=round(generation.seconds, 3),
@@ -209,11 +258,13 @@ def _start_manifest(run_dir: RunDirectory, config: RunConfig, questions: dict[Be
         "environment": environment(),
         "generation": {**config.generation.model_dump(), "decoding": "greedy",
                        "chat_template_date": CHAT_TEMPLATE_DATE},
+        "triple_order": str(config.triple_order),
         "slices": {
             name: {
                 "file": str(config.slices_dir / f"{name}.jsonl"),
                 "sha256": file_sha256(config.slices_dir / f"{name}.jsonl"),
                 "questions": [question.id for question in benchmark_questions],
+                "aliases": _alias_file_info(alias_path(config.aliases_dir, name)),
             }
             for name, benchmark_questions in questions.items()
         },
@@ -221,6 +272,11 @@ def _start_manifest(run_dir: RunDirectory, config: RunConfig, questions: dict[Be
     }
     run_dir.write_manifest(manifest)
     return manifest
+
+
+def _alias_file_info(path: Path) -> dict | None:
+    """Which alias file a benchmark used (None if it has none, so alias scores equal strict scores)."""
+    return {"file": str(path), "sha256": file_sha256(path)} if path.exists() else None
 
 
 def _now() -> str:

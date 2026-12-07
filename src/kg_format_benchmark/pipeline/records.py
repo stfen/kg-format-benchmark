@@ -25,8 +25,12 @@ class PromptRecord:
 class PredictionRecord:
     """Everything about one generation: what was asked, which model answered, the reply and its scores.
 
+    `model` is the model's key (Hub id, '+thinking' with reasoning on), `model_name` its Hub id.
     `parsed` is what the scorer read from the reply (chosen letter or entity names); empty means the
-    model did not follow the answer format. On a generation error the scores are None and `error` is set.
+    model did not follow the answer format. `hits_at_1` / `f1` accept only the gold names;
+    `hits_at_1_alias` / `f1_alias` also accept the aliases in `gold_aliases`. `reasoning` is the
+    thinking of a reasoning model, kept apart from `reply`. On a generation error the scores are None
+    and `error` is set.
     """
 
     run: str
@@ -35,16 +39,25 @@ class PredictionRecord:
     kind: str
     condition: str
     model: str
+    model_name: str
+    thinking: bool
     model_revision: str | None
     device: str
     gold: tuple[str, ...]
     subgraph_triples: int
+    triple_order: str
+    gold_aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)
     meta: dict[str, Any] = field(default_factory=dict)
     reply: str | None = None
     parsed: tuple[str, ...] = ()
     hits_at_1: float | None = None
     f1: float | None = None
+    hits_at_1_alias: float | None = None
+    f1_alias: float | None = None
+    reasoning: str | None = None
+    reasoning_tokens: int | None = None
     prompt_tokens: int | None = None
+    soft_tokens: int | None = None
     completion_tokens: int | None = None
     hit_max_new_tokens: bool | None = None
     seconds: float | None = None

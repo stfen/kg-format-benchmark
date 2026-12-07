@@ -3,12 +3,14 @@
 import argparse
 from pathlib import Path
 
-from kg_format_benchmark.benchmarks import BenchmarkName
+from kg_format_benchmark.benchmarks import DEFAULT_BENCHMARKS, BenchmarkName
 from kg_format_benchmark.cli.commands import (
+    aliases_command,
     run_command,
     show_command,
     slices_command,
     summarize_command,
+    train_kge_command,
 )
 
 
@@ -17,6 +19,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kgfb", description="KG serialization format benchmark")
     commands = parser.add_subparsers(dest="command", required=True)
     _add_slices(commands)
+    _add_aliases(commands)
+    _add_train_kge(commands)
     _add_run(commands)
     _add_summarize(commands)
     _add_show(commands)
@@ -24,15 +28,41 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _add_slices(commands: argparse._SubParsersAction) -> None:
-    """`kgfb slices [--num-questions N] [--seed S] [--data-dir DIR] [--benchmarks ...]`."""
+    """`kgfb slices [--split eval|train] [--num-questions N] [--seed S] [--data-dir DIR] [--benchmarks ...]`."""
     slices = commands.add_parser("slices", help="download benchmarks and build a fixed question slice from each")
+    slices.add_argument(
+        "--split", choices=("eval", "train"), default="eval",
+        help="eval: the experiment slices; train: questions for KG embedding training, disjoint from eval",
+    )
     slices.add_argument("--num-questions", type=int, default=100, help="questions per benchmark")
     slices.add_argument("--seed", type=int, default=0)
     slices.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
-    slices.add_argument(
-        "--benchmarks", nargs="+", type=BenchmarkName, choices=list(BenchmarkName), default=list(BenchmarkName)
-    )
+    _add_benchmarks_option(slices)
     slices.set_defaults(handler=slices_command)
+
+
+def _add_aliases(commands: argparse._SubParsersAction) -> None:
+    """`kgfb aliases [--slices-dir DIR] [--aliases-dir DIR] [--benchmarks ...]`."""
+    aliases = commands.add_parser("aliases", help="fetch other names of the gold answers from Wikidata")
+    aliases.add_argument("--slices-dir", type=Path, default=Path("data/slices"))
+    aliases.add_argument("--aliases-dir", type=Path, default=Path("data/aliases"))
+    _add_benchmarks_option(aliases)
+    aliases.set_defaults(handler=aliases_command)
+
+
+def _add_train_kge(commands: argparse._SubParsersAction) -> None:
+    """`kgfb train-kge CONFIG [--retrain]`."""
+    train = commands.add_parser("train-kge", help="train TransE and the KG embedding encoder of each model")
+    train.add_argument("config", type=Path, help="YAML config, e.g. configs/kge.yaml")
+    train.add_argument("--retrain", action="store_true", help="retrain TransE and every encoder even if they exist")
+    train.set_defaults(handler=train_kge_command)
+
+
+def _add_benchmarks_option(command: argparse.ArgumentParser) -> None:
+    """`--benchmarks ...`, defaulting to the open-answer benchmarks."""
+    command.add_argument(
+        "--benchmarks", nargs="+", type=BenchmarkName, choices=list(BenchmarkName), default=list(DEFAULT_BENCHMARKS)
+    )
 
 
 def _add_run(commands: argparse._SubParsersAction) -> None:

@@ -5,7 +5,8 @@ import sys
 
 from pydantic import ValidationError
 
-from kg_format_benchmark.benchmarks.build import build_slices
+from kg_format_benchmark.aliases import build_aliases
+from kg_format_benchmark.benchmarks.build import build_slices, build_training_slices
 from kg_format_benchmark.pipeline import (
     RunDirectory,
     describe_question,
@@ -14,11 +15,27 @@ from kg_format_benchmark.pipeline import (
     start_run,
     write_summary,
 )
+from kg_format_benchmark.pipeline.kge_training import load_kge_config, train_kge
 
 
 def slices_command(args: argparse.Namespace) -> None:
-    """`kgfb slices`: download the benchmarks and build their question slices."""
-    build_slices(args.benchmarks, args.num_questions, args.seed, args.data_dir)
+    """`kgfb slices`: download the benchmarks and build their evaluation (or training) slices."""
+    build = build_training_slices if args.split == "train" else build_slices
+    build(args.benchmarks, args.num_questions, args.seed, args.data_dir)
+
+
+def aliases_command(args: argparse.Namespace) -> None:
+    """`kgfb aliases`: fetch answer aliases from Wikidata into `<aliases-dir>/<benchmark>.json`."""
+    build_aliases(args.benchmarks, args.slices_dir, args.aliases_dir)
+
+
+def train_kge_command(args: argparse.Namespace) -> None:
+    """`kgfb train-kge`: train TransE and the KG embedding encoder of every model in the config."""
+    try:
+        config = load_kge_config(args.config)
+    except ValidationError as error:
+        sys.exit(f"invalid config {args.config}:\n{error}")
+    train_kge(config, retrain=args.retrain)
 
 
 def run_command(args: argparse.Namespace) -> None:

@@ -1,11 +1,11 @@
-# Quick end-to-end check: 1 question, 1 small model, 2 conditions (about a minute).
+# Quick end-to-end check: 1 question, 1 small model, 2 conditions (about a minute on a GPU).
 name: smoke
-description: Smoke test - one HiddenPathQA question, Qwen2.5-0.5B, closed book vs JSON.
+description: Smoke test - one HiddenPathQA question, Qwen3.5-0.8B without thinking, closed book vs JSON.
 
 benchmarks:
   HiddenPathQA: {limit: 1}
 
 models:
-  - Qwen/Qwen2.5-0.5B-Instruct
+  - Qwen/Qwen3.5-0.8B
 
 conditions: [no_kg, json]

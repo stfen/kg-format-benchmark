@@ -1,13 +1,16 @@
 # kg-format-benchmark
 
-Does the way a knowledge graph is written into a prompt change how well an LLM answers questions?
+Does the way a knowledge graph is given to an LLM change how well it answers questions?
 For every benchmark question we build **one fixed subgraph** and give it to the model under several
-**conditions**: no facts at all (`no_kg`, closed-book baseline) or the same triples written as an
-edge list, natural-language sentences, JSON or RDF Turtle. Only the serialization changes between
-conditions, so score differences come from the format.
+**conditions**: no facts at all (`no_kg`, closed-book baseline), the same triples written as an
+edge list, natural-language sentences, JSON or RDF Turtle, or the same triples as **KG embeddings**
+(TransE vectors projected into the model's input space, `kg_embedding`). Only the representation
+changes between conditions, so score differences come from the representation.
 
 This is a rewrite of the proof of concept in `legacy/`; what changed, what was fixed and what is still
-open is in [docs/project-migration-from-poc.md](docs/project-migration-from-poc.md).
+open is in [docs/project-migration-from-poc.md](docs/project-migration-from-poc.md). The second phase
+(new models with and without reasoning, answer aliases, KG embeddings, contamination-free benchmarks,
+fixes) is described in [docs/second-phase.md](docs/second-phase.md).
 
 ## Prerequisites
 
@@ -15,10 +18,11 @@ open is in [docs/project-migration-from-poc.md](docs/project-migration-from-poc.
 | --- | --- |
 | [uv](https://docs.astral.sh/uv/) | Manages Python and all dependencies. Installs Python 3.13 (from `.python-version`) by itself. |
 | git | To clone the repository; run manifests also record the commit you ran. |
-| Disk | ~2 GB for the raw benchmark downloads, plus 1–3 GB per model (the three default models ~9 GB, cached in `~/.cache/huggingface`). |
-| Memory | 16 GB RAM is comfortable for the default 0.5–1.5B models; models are loaded one at a time. |
-| Hardware | An NVIDIA GPU (`cuda`) or an Apple Silicon GPU (`mps`) is used automatically; CPU works but is much slower. |
+| Disk | ~2 GB for the raw benchmark downloads, plus 2–10 GB per model (cached in `~/.cache/huggingface`). |
+| Memory | Qwen3.5-0.8B / 2B fit in 16 GB RAM; Gemma 4 E2B (5.1B parameters with its per-layer embeddings) needs ~20 GB in float32, ~10 GB with `dtype: bfloat16`. Models are loaded one at a time. |
+| Hardware | An NVIDIA GPU (`cuda`) or an Apple Silicon GPU (`mps`) is used automatically; CPU works but is much slower, especially with thinking on. Current PyTorch CUDA builds no longer support old GPUs such as the GTX 9xx series; those run on the CPU. |
 | Hugging Face token | Optional. Without one, downloads work but are rate-limited (`export HF_TOKEN=hf_...`, free at huggingface.co). |
+| Internet | For downloads, and once for `kgfb aliases` (Wikidata API). |
 
 Install uv:
 
@@ -39,42 +43,67 @@ uv sync
 uv run kgfb --help        # kgfb is a short alias of kg-format-benchmark
 ```
 
-**2. Build the question slices.** Downloads the four benchmarks into `data/raw/` (~2 GB, mostly the
-HiddenPathQA graphs, git-ignored) and writes 100 questions per benchmark, each with its fixed subgraph,
-to `data/slices/<benchmark>.jsonl`. Takes a few minutes the first time; later runs reuse the downloads.
+**2. Build the question slices.** Downloads the three open-answer benchmarks into `data/raw/` (~2 GB,
+mostly the HiddenPathQA graphs, git-ignored) and writes 100 questions per benchmark, each with its fixed
+subgraph, to `data/slices/<benchmark>.jsonl`. Takes a few minutes the first time; later runs reuse the
+downloads. (LatamQA-Cine, multiple choice, is only built when named: `--benchmarks LatamQA-Cine`.)
 
 ```bash
 uv run kgfb slices
 ```
 
-**3. Check that everything works.** One question, one small model, two conditions. The first run
-downloads Qwen2.5-0.5B (~1 GB), then takes about 30 seconds.
+**3. Fetch answer aliases.** Looks up every gold answer on Wikidata and saves its other names to
+`data/aliases/<benchmark>.json` (small, reviewable, can be committed and corrected by hand). Runs then
+report every score twice: strict, and with aliases accepted. Optional; without it both scores are equal.
+
+```bash
+uv run kgfb aliases
+```
+
+**4. Check that everything works.** One question, Qwen3.5-0.8B, two conditions. The first run
+downloads the model (~2 GB).
 
 ```bash
 uv run kgfb run configs/smoke.yaml
 ```
 
-The console prints the run folder, e.g. `runs/2026-11-15_1547_smoke_hpqa_1q_qwen0.5b_nokg-json/`,
+The console prints the run folder, e.g. `runs/2026-12-05_1547_smoke_hpqa_1q_qwen0.8b_nokg-json/`,
 progress, and Hits@1 per condition when the model is done.
 
-**4. Look at the results.**
+**5. Look at the results.**
 
 ```bash
-cat runs/<run>/summary.md                                   # Hits@1 grid + all metrics
+cat runs/<run>/summary.md                                   # Hits@1 grids (strict and with aliases) + all metrics
 uv run kgfb show runs/<run> --question hpqa-795             # every reply with its parsed answer and score
 uv run kgfb show runs/<run> --question hpqa-795 --prompts   # ... plus the exact prompts
 ```
 
-**5. Run the pilot.** The legacy pipeline setup: 3 questions × 3 models × 5 conditions = 45
-generations. About 3 minutes plus ~9 GB of model downloads the first time.
+**6. Run the pilot.** One question per benchmark × Qwen3.5-0.8B, Qwen3.5-2B, Gemma 4 E2B × 5 text
+conditions = 45 generations.
 
 ```bash
 uv run kgfb run configs/pilot.yaml
 ```
 
-**6. Run the full experiment.** All 400 questions × 3 models × 5 conditions = 6000 generations, a few
-hours on a laptop GPU. Try it on a few questions first; `--limit` keeps the config but caps the
-questions per benchmark (the run folder name gets `_limit5`).
+**7. Reasoning.** `configs/reasoning.yaml` runs the same models with thinking off and on. Thinking
+replies are hundreds of tokens long, so try a few questions first:
+
+```bash
+uv run kgfb run configs/reasoning.yaml --limit 5
+```
+
+**8. KG embeddings.** The `kg_embedding` condition needs a trained encoder per model: build training
+slices (questions disjoint from the evaluation slices), then train TransE and the encoders (the LLM
+stays frozen; on a CPU this takes hours per model).
+
+```bash
+uv run kgfb slices --split train --num-questions 300
+uv run kgfb train-kge configs/kge.yaml
+```
+
+**9. Run the full experiment.** Every slice question × three models with and without thinking × all six
+conditions. Try it on a few questions first; `--limit` keeps the config but caps the questions per
+benchmark (the run folder name gets `_limit5`).
 
 ```bash
 uv run kgfb run configs/full.yaml --limit 5
@@ -88,14 +117,16 @@ produced. Continue it; finished generations are skipped and failed ones retried.
 uv run kgfb run --resume runs/<run>
 ```
 
-**7. Write your own experiment.** Copy a config and edit it (next section), then
+**10. Write your own experiment.** Copy a config and edit it (next section), then
 `uv run kgfb run configs/<yours>.yaml`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `uv run kgfb slices [--num-questions 100] [--seed 0] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` |
+| `uv run kgfb slices [--split eval\|train] [--num-questions 100] [--seed 0] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` (or `data/slices/train/*.jsonl`) |
+| `uv run kgfb aliases [--benchmarks ...]` | fetch answer aliases from Wikidata into `data/aliases/*.json` |
+| `uv run kgfb train-kge CONFIG [--retrain]` | train TransE and one KG embedding encoder per model into `data/kge/` |
 | `uv run kgfb run CONFIG [--limit N]` | run an experiment into a new run folder |
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
 | `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from `predictions.jsonl` |
@@ -104,90 +135,125 @@ uv run kgfb run --resume runs/<run>
 ## Experiments
 
 An experiment is a YAML file in `configs/`. Presets: `smoke.yaml` (sanity check), `pilot.yaml`
-(legacy setup), `full.yaml` (everything, and every available option).
+(one question per benchmark), `reasoning.yaml` (thinking off vs on), `ordering.yaml` (every format in
+the subject-grouped order), `full.yaml` (everything, and every available option); `kge.yaml` is the
+KG embedding training config.
 
 ```yaml
 name: turtle-vs-json
-description: Does Turtle or JSON work better for multiple choice?
+description: Does Turtle or JSON work better, with and without reasoning?
 
 benchmarks:
   HiddenPathQA: {limit: 50}                          # the first 50 questions of the slice
-  LatamQA-Cine:                                      # empty = every question
+  ChronoQG:                                          # empty = every question
   BioStrat-QA: {questions: [biostrat-test-3467]}     # or explicit question ids
 
 models:
-  - Qwen/Qwen2.5-1.5B-Instruct                       # any Hugging Face Hub chat model
-  - name: Qwen/Qwen2.5-3B-Instruct
-    alias: qwen3b                                    # optional short name for the run folder
+  - Qwen/Qwen3.5-2B                                  # any Hugging Face Hub chat model
+  - {name: Qwen/Qwen3.5-2B, thinking: true}          # the same model with reasoning on
+  - name: org/some-new-model
+    alias: newmodel                                  # optional short name for the run folder
+    released: 2026-05-01                             # required for models not in llm/catalog.py
 
-conditions: [no_kg, json, turtle]                    # or: all
+conditions: [no_kg, json, turtle]                    # or: all (every text condition); add kg_embedding explicitly
+
+triple_order: as_built                               # or grouped_by_subject (same order for every format)
 
 generation:
   max_new_tokens: 48
+  thinking_max_new_tokens: 1024                      # for models with thinking: true
   device: auto                                       # auto | cuda | mps | cpu
+  dtype: auto                                        # auto | float32 | bfloat16 | float16
 
 output:
   dir: runs
   run_name: "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
 ```
 
-Conditions: `no_kg`, `edge_list`, `natural_language`, `json`, `turtle`. Run-name placeholders:
-`timestamp`, `name`, `benchmarks`, `questions`, `models`, `conditions`, `max_new_tokens`, `device`.
-Unknown keys, benchmarks, conditions, question ids or placeholders are rejected before anything runs,
-with every problem listed.
+Conditions: `no_kg`, `edge_list`, `natural_language`, `json`, `turtle`, `kg_embedding`. Run-name
+placeholders: `timestamp`, `name`, `benchmarks`, `questions`, `models`, `conditions`, `max_new_tokens`,
+`device`, `order`. Unknown keys, benchmarks, conditions, question ids or placeholders are rejected
+before anything runs, with every problem listed.
+
+**Contamination check.** A model may already know a benchmark that was public before it was trained.
+Every benchmark has a release date (its preprint) and every model a release date (`llm/catalog.py`, or
+`released:` in the config); a config that pairs a model with a benchmark not released after it is
+rejected. Qwen3.5 (2026-03-02) and Gemma 4 (2026-04-02) are older than all three default benchmarks
+(July–November 2026).
 
 ## Run outputs
 
 Each run writes one folder, named from its timestamp and parameters, e.g.
-`runs/2026-11-15_1548_pilot_bio-hpqa-latam_3q_qwen1.5b-llama1b-olmo1b_all/`:
+`runs/2026-12-05_1548_pilot_bio-hpqa-chrono_3q_qwen0.8b-qwen2b-gemma2b_all/`:
 
 | File | Content |
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
-| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, model Hub revisions, slice checksums and question ids, decoding settings, pinned chat-template date |
-| `prompts.jsonl` | the exact prompt of every question × condition |
-| `predictions.jsonl` | one row per question × model × condition: reply, what the scorer parsed from it, gold, Hits@1, F1, prompt/completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
-| `summary.csv` | per benchmark × model × condition: n, Hits@1, F1, tokens, seconds, parse-failure rate, truncation rate, errors |
-| `summary.md` | the same as readable tables plus a Hits@1 grid (models × conditions) per benchmark |
+| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget, release date and KG embedding encoder (file, checksum, training losses); slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
+| `prompts.jsonl` | the exact prompt of every question × condition (`kg_embedding` prompts show the `<kg-embeddings>` placeholder the vectors replace) |
+| `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens (soft tokens included and counted separately), completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
+| `summary.csv` | per benchmark × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, errors |
+| `summary.md` | the same as readable tables plus Hits@1 grids (models × conditions; strict and with aliases) per benchmark |
 | `run.log` | progress and per-generation details with timestamps, full tracebacks of failures |
 
-A failing generation is recorded with its error and the run continues. `runs/` is git-ignored; keep a
-run with `git add -f runs/<run>`. For your own analysis:
+A model's identity in results is its Hub id, with `+thinking` when reasoning is on
+(`Qwen/Qwen3.5-2B+thinking`). A failing generation is recorded with its error and the run continues.
+`runs/` is git-ignored; keep a run with `git add -f runs/<run>`. For your own analysis:
 
 ```python
 import pandas as pd
 
 predictions = pd.read_json("runs/<run>/predictions.jsonl", lines=True)
-predictions.groupby(["model", "condition"])["hits_at_1"].mean().unstack()
+predictions.groupby(["model", "condition"])[["hits_at_1", "hits_at_1_alias"]].mean().unstack()
 ```
 
 ## Benchmarks
 
-| Benchmark | Domain / KG | Question type | Subgraph |
-| --- | --- | --- | --- |
-| BioStrat-QA | medicine, PrimeKG | open (entity names), 1/2/3-hop stratified | reference path + distractors, 40 triples |
-| HiddenPathQA | Wikidata, 2–6 hops | open (entity name), converted from 5-option multiple choice ([docs](docs/hiddenpathqa-open-answer.md)) | gold path + distractors, 40 triples |
-| LatamQA-Cine | cinema, KGGen graph from Spanish Wikipedia | multiple choice, 4 options | triples extracted from the source article, 15–60 triples |
-| ChronoQG | temporal facts from CronKG (Wikidata) and EventKG, 1–3 hops | open (entity name), 25 questions per split (Cron/Event × single/multiple time constraints) | support facts with validity years + distractors, 40 triples |
+Only benchmarks with open answers (entity names) and released after the models are used by default.
+
+| Benchmark | Released | Domain / KG | Question type | Subgraph |
+| --- | --- | --- | --- | --- |
+| ChronoQG | 2026-07 (arXiv 2607.14770) | temporal facts from CronKG (Wikidata) and EventKG, 1–3 hops | open (entity name), 25 questions per split (Cron/Event × single/multiple time constraints) | support facts with validity years + distractors, 40 triples |
+| BioStrat-QA | 2026-08 (arXiv 2608.30556) | medicine, PrimeKG | open (entity names), 1/2/3-hop stratified | reference path + distractors, 40 triples |
+| HiddenPathQA | 2026-11-09 (arXiv 2611.11802) | Wikidata, 2–6 hops | open (entity name), converted from 5-option multiple choice ([docs](docs/hiddenpathqa-open-answer.md)) | gold path + distractors, 40 triples |
+| LatamQA-Cine | 2026-09 (arXiv 2609.18317) | cinema, KGGen graph from Spanish Wikipedia | multiple choice, 4 options; **off by default** | triples extracted from the source article, 15–60 triples |
 
 Temporal facts (ChronoQG) carry a validity time, which every format writes: a 4th element in the edge
 list (`from 1876 to 1878`), a phrase at the end of the sentence, `start` / `end` (or `time`) keys in JSON,
-and a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless facts render as before.
+a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`) and a 4th soft vector in `kg_embedding`.
+Timeless facts render as before.
+
+## Models
+
+| Model | Released | Thinking | Notes |
+| --- | --- | --- | --- |
+| `Qwen/Qwen3.5-0.8B` | 2026-03-02 | yes (off by default) | default |
+| `Qwen/Qwen3.5-2B` | 2026-03-02 | yes (off by default) | default |
+| `google/gemma-4-E2B-it` | 2026-04-02 | yes | default; 2.3B effective, 5.1B with per-layer embeddings |
+| `Qwen/Qwen3.5-4B`, `google/gemma-4-E4B-it` | 2026-03 / 04 | yes | larger options |
+| Qwen2.5, Llama 3.2, OLMo 2 (legacy defaults) | 2024–2025 | no | still in the catalog |
+
+Thinking is switched explicitly in the chat template (`enable_thinking`), so models that think by
+default are really off when `thinking: false`. Decoding stays greedy in both modes. The thinking text is
+stored apart from the answer and only the answer is scored; a reply cut off while thinking has no answer
+and counts as a parse failure (see `truncated_rate`).
 
 ## Layout
 
 ```text
 src/kg_format_benchmark/
-  models/        Triple, Condition, question types, formats (one module per format)
-  benchmarks/    one Benchmark per dataset (sources/), distractor sampling, download, JSONL files
-  prompts/       prompt wording (templates.py) and build_prompt(question, condition)
-  scoring/       normalization, open-answer and multiple-choice scoring
-  llm/           LLM backends (Hugging Face transformers), device selection
-  pipeline/      run configs, runner, run folders (records, manifest, logs), summaries
+  models/        Triple, Condition, triple ordering, question types, formats (one module per format)
+  benchmarks/    one Benchmark per dataset (sources/), distractor sampling, download, JSONL files, slice building
+  prompts/       prompt wording (templates.py) and build_prompt(question, condition, order)
+  scoring/       normalization, open-answer (with aliases) and multiple-choice scoring
+  aliases/       answer aliases from Wikidata and their files
+  kge/           TransE, the soft-prompt encoder, its training and saved artifacts
+  llm/           LLM backend (Hugging Face transformers), model catalog, thinking split, soft-prompt decoding, devices
+  pipeline/      run configs, runner, run folders (records, manifest, logs), summaries, KG embedding training
   cli/           command-line arguments (parser.py) and what each command does (commands.py)
   main.py        entry point: parse the command line, call the command's handler
-configs/         experiment presets: smoke, pilot, full
-docs/            project notes, e.g. the migration from the proof of concept
+configs/         experiment presets: smoke, pilot, reasoning, ordering, full; kge (training)
+docs/            project notes: migration from the proof of concept, second phase, HiddenPathQA conversion
 legacy/          the proof of concept (reference only)
 ```
 

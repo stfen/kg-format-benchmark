@@ -7,6 +7,8 @@ from kg_format_benchmark.pipeline.run_dir import RunDirectory
 
 GROUP_COLUMNS = ["benchmark", "model", "condition"]
 KEY_COLUMNS = ["benchmark", "question_id", "model", "condition"]
+ALIAS_COLUMN_FALLBACKS = {"hits_at_1_alias": "hits_at_1", "f1_alias": "f1"}
+GRID_METRICS = {"hits_at_1": "Hits@1", "hits_at_1_alias": "Hits@1 with answer aliases"}
 
 
 def predictions_frame(run_dir: RunDirectory) -> pd.DataFrame:
@@ -27,18 +29,25 @@ def summarize(run_dir: RunDirectory) -> pd.DataFrame:
     frame = predictions_frame(run_dir)
     if frame.empty:
         return frame
-    model_order = [model.name for model in run_dir.read_config().models]
+    model_order = [model.key for model in run_dir.read_config().models]
     frame["model"] = pd.Categorical(frame["model"], categories=model_order, ordered=True)
     frame["failed"] = frame["error"].notna()
     frame["parse_failure"] = frame["parsed"].map(len) == 0
+    for column, fallback in ALIAS_COLUMN_FALLBACKS.items():  # runs written before alias scores existed
+        if column not in frame:
+            frame[column] = frame[fallback]
+    frame["reasoning_tokens"] = pd.to_numeric(frame.get("reasoning_tokens", pd.Series(index=frame.index)), errors="coerce")
     errors = frame.groupby(GROUP_COLUMNS, observed=True)["failed"].sum()
     successful = frame[~frame["failed"]]
     metrics = successful.groupby(GROUP_COLUMNS, observed=True).agg(
         n=("question_id", "count"),
         hits_at_1=("hits_at_1", "mean"),
+        hits_at_1_alias=("hits_at_1_alias", "mean"),
         f1=("f1", "mean"),
+        f1_alias=("f1_alias", "mean"),
         prompt_tokens=("prompt_tokens", "mean"),
         completion_tokens=("completion_tokens", "mean"),
+        reasoning_tokens=("reasoning_tokens", "mean"),
         seconds=("seconds", "mean"),
         parse_failure_rate=("parse_failure", "mean"),
         truncated_rate=("hit_max_new_tokens", "mean"),
@@ -59,7 +68,7 @@ def write_summary(run_dir: RunDirectory) -> pd.DataFrame:
 
 
 def summary_markdown(run_dir: RunDirectory, table: pd.DataFrame) -> str:
-    """A readable report: run facts, a Hits@1 grid (models x conditions) per benchmark, and the full table."""
+    """A readable report: run facts, Hits@1 grids (models x conditions; strict and with aliases) per benchmark, all metrics."""
     config = run_dir.read_config()
     manifest = run_dir.read_manifest()
     lines = [f"# {run_dir.name}", ""]
@@ -67,23 +76,25 @@ def summary_markdown(run_dir: RunDirectory, table: pd.DataFrame) -> str:
         lines += [config.description, ""]
     git = (manifest.get("environment") or {}).get("git") or {}
     lines += [
-        f"- status: {manifest.get('status', 'unknown')}, started {manifest.get('started_at')}, "
-        f"finished {manifest.get('finished_at')}",
+        (f"- status: {manifest.get('status', 'unknown')}, started {manifest.get('started_at')}, "
+         f"finished {manifest.get('finished_at')}"),
         f"- git: {git.get('commit', 'unknown')}{' (uncommitted changes)' if git.get('dirty') else ''}",
-        f"- decoding: greedy, max_new_tokens={config.generation.max_new_tokens}",
+        (f"- decoding: greedy, max_new_tokens={config.generation.max_new_tokens} "
+         f"(thinking: {config.generation.thinking_max_new_tokens}), triple order: {config.triple_order}"),
         "",
     ]
     if table.empty:
         return "\n".join([*lines, "No predictions yet.", ""])
     for benchmark, rows in table.groupby("benchmark", sort=False):
-        grid = rows.pivot(index="model", columns="condition", values="hits_at_1")
         sample_sizes = rows.groupby("model", observed=True)["n"].max()
-        lines += [f"## {benchmark}: Hits@1", ""]
-        lines += _markdown_table(
-            ["model", "n", *map(str, grid.columns)],
-            [[model, sample_sizes[model], *(f"{value:.2f}" for value in values)] for model, values in grid.iterrows()],
-        )
-        lines.append("")
+        for metric, title in GRID_METRICS.items():
+            grid = rows.pivot(index="model", columns="condition", values=metric)
+            lines += [f"## {benchmark}: {title}", ""]
+            lines += _markdown_table(
+                ["model", "n", *map(str, grid.columns)],
+                [[model, sample_sizes[model], *(f"{value:.2f}" for value in values)] for model, values in grid.iterrows()],
+            )
+            lines.append("")
     lines += ["## All metrics", ""]
     lines += _markdown_table(
         list(table.columns),

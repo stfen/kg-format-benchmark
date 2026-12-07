@@ -52,9 +52,11 @@ Only the serializer changes. Consequences for the code:
   template), `json` (grouped by subject), `turtle` (RDF, `ex:` IRIs). Candidates from the literature:
   YAML, JSON-LD, N-Triples, CSV/Markdown tables, adjacency lists, Cypher, paths
   (`A -r1-> B -r2-> C`), LLM/KG-to-text verbalization, graph images, KG embeddings / soft prompts
-  (white-box models + training only).
+  (white-box models + training only). **Implemented:** `kg_embedding` – TransE vectors through a
+  per-model encoder trained with the LLM frozen, spliced in as soft tokens (`kge/`, `kgfb train-kge`).
 - **Within-format factors**: entity naming (labels vs IDs vs pseudonyms), ordering/grouping, noise,
-  subgraph size. Note that grouping by subject (JSON/Turtle) also changes triple order – a confound.
+  subgraph size. Grouping by subject (JSON/Turtle) also changes triple order – a confound; the run
+  setting `triple_order: grouped_by_subject` gives every format the same grouped order.
 - **Metrics**: Hits@1 (first predicted answer is gold), answer-set F1, EM; for multiple choice the
   option letter is compared. Normalization: lowercase, punctuation and `_` → space, drop articles
   (so Turtle IRIs like `Hooker_s` match `Hooker's`).
@@ -72,16 +74,29 @@ Prefer benchmarks that ship pre-extracted subgraphs (no live SPARQL endpoint →
 | CWQ (RoG) | Freebase | HF `rmanluo/RoG-cwq` | entity list |
 | BioStrat-QA | medicine, PrimeKG | HF `kjh-0906/biostrat-qa` | entity list, 1/2/3-hop stratified |
 | HiddenPathQA | Wikidata, 2–6 hops | HF `suminJo/HiddenPathQA` (2 GB graphs file) | entity (open; converted from 5-option MC, see `docs/hiddenpathqa-open-answer.md`) |
-| LatamQA-Cine | KGGen graph from Spanish Wikipedia | GitHub `Payblito/KG_RAG-vs-Textual_RAG_LATAM_MCQ` | 4-option MC, Spanish |
+| LatamQA-Cine | KGGen graph from Spanish Wikipedia | GitHub `Payblito/KG_RAG-vs-Textual_RAG_LATAM_MCQ` | 4-option MC, Spanish; **disabled by default** |
 | ChronoQG | temporal facts, CronKG (Wikidata) + EventKG, 1–3 hops | anonymous repo `ChronoQG-AB85` (arXiv 2607.14770) | entity (open); facts carry validity years |
 
 Not for the first pass: GrailQA, QALD, LC-QuAD (need live endpoints). Caveat: audits report ~57%
-label correctness on popular KGQA datasets; answer aliases are not handled by string matching.
+label correctness on popular KGQA datasets.
+
+Second-phase rules (see `docs/second-phase.md`):
+
+- **No contamination:** a benchmark may only be paired with models released before it. Benchmarks
+  carry `released` dates, models are in `llm/catalog.py` (or `released:` in the config); the config
+  validator enforces this. Active set: ChronoQG (2026-07), BioStrat-QA (2026-08), HiddenPathQA (2026-11).
+- **Open answers only:** no multiple-choice (ABCD) benchmarks in experiments; LatamQA-Cine stays in
+  the code but is not built or run unless named.
+- **Answer aliases** from Wikidata (`data/aliases/*.json`, separate from slices) give a second score
+  (`hits_at_1_alias`, `f1_alias`) next to the strict one; never replace the strict score.
 
 ## Models
 
-Small open-weight instruct models run locally via HF `transformers` (legacy defaults:
-`Qwen/Qwen2.5-1.5B-Instruct`, `unsloth/Llama-3.2-1B-Instruct`, `allenai/OLMo-2-0425-1B-Instruct`).
+Small open-weight instruct models run locally via HF `transformers`. Defaults: `Qwen/Qwen3.5-0.8B`,
+`Qwen/Qwen3.5-2B`, `google/gemma-4-E2B-it`, each with thinking off and on (`thinking: true` in the
+config, `enable_thinking` in the chat template; the reasoning is stored apart and only the answer is
+scored). Legacy defaults (`Qwen/Qwen2.5-1.5B-Instruct`, `unsloth/Llama-3.2-1B-Instruct`,
+`allenai/OLMo-2-0425-1B-Instruct`) remain in the catalog.
 Load one model at a time and free memory between models. Some chat templates reject a system role –
 fall back to prepending it to the user message. Free APIs are a secondary, black-box-only option.
 
@@ -89,7 +104,7 @@ fall back to prepending it to the user message. Free APIs are a secondary, black
 
 ```
 src/kg_format_benchmark/   new implementation (uv project, Python 3.13); see README.md for layout and usage
-configs/                   experiment presets (YAML): smoke, pilot, full – run with `uv run kgfb run <config>`
+configs/                   experiment presets (YAML): smoke, pilot, reasoning, ordering, full – run with `uv run kgfb run <config>`; kge.yaml for `uv run kgfb train-kge`
 runs/                      run folders (git-ignored): config, manifest, prompts, predictions, summaries, log
 legacy/                    proof-of-concept code and exploration-phase outputs (reference only)
   prompt.md                original research brief for the exploration phase

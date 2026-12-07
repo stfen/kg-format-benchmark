@@ -2,7 +2,6 @@ import random
 
 import pytest
 
-from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.benchmarks.sources.biostrat import _stratify_by_hops
 from kg_format_benchmark.benchmarks.sources.chronoqg import (
     _split_counts,
@@ -19,6 +18,7 @@ from kg_format_benchmark.benchmarks.sources.hiddenpathqa import (
     path_entities,
 )
 from kg_format_benchmark.benchmarks.sources.latamqa import clean_text, cue_words
+from kg_format_benchmark.models.types import Triple
 
 
 def test_parse_path_multi_hop():
@@ -158,3 +158,19 @@ def test_question_entities_are_named_subgraph_entities_except_the_answer():
 
 def test_split_counts():
     assert _split_counts(10, 4) == [3, 3, 2, 2]
+
+
+def test_stratify_gives_the_remainder_to_the_lowest_hops_whatever_their_numbering():
+    rows = [{"num_hops": hops, "id": index} for index, hops in enumerate([2] * 5 + [3] * 5 + [4] * 5)]
+    picked = _stratify_by_hops(rows, 7, random.Random(0))
+    counts = {hops: sum(row["num_hops"] == hops for row in picked) for hops in (2, 3, 4)}
+    assert counts == {2: 3, 3: 2, 4: 2}
+
+
+def test_default_benchmarks_are_open_answer_and_newer_than_the_default_models():
+    from kg_format_benchmark.benchmarks import BENCHMARKS, DEFAULT_BENCHMARKS
+    from kg_format_benchmark.llm.catalog import DEFAULT_MODELS, KNOWN_MODELS
+
+    assert "LatamQA-Cine" not in DEFAULT_BENCHMARKS
+    newest_model = max(KNOWN_MODELS[name].released for name in DEFAULT_MODELS)
+    assert all(BENCHMARKS[name].released > newest_model for name in DEFAULT_BENCHMARKS)

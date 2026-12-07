@@ -12,7 +12,9 @@ from kg_format_benchmark.models.formats import (
     Turtle,
     relation_label,
 )
+from kg_format_benchmark.models.formats.turtle import local_name
 from kg_format_benchmark.models.formats.utils import time_fields, time_phrase
+from kg_format_benchmark.models.ordering import TripleOrder, order_triples
 from kg_format_benchmark.models.types import Triple
 
 TRIPLES = [
@@ -29,6 +31,8 @@ TRIPLES = [
         ("people.person.place_of_birth", "place of birth"),
         ("directed_by", "directed by"),
         ("sex or gender", "sex or gender"),
+        ("consideró a Mil nubes de paz... como un", "consideró a Mil nubes de paz... como un"),  # free text kept
+        ("dr. who", "dr. who"),
     ],
 )
 def test_relation_label(relation, label):
@@ -64,7 +68,28 @@ def test_turtle():
 
 
 def test_turtle_iri_of_punctuation_only_name():
-    assert "ex:_" in Turtle().render([Triple("?!", "r", "x")])
+    assert r"ex:\?\!" in Turtle().render([Triple("?!", "r", "x")])
+
+
+@pytest.mark.parametrize(
+    ("name", "local"),
+    [
+        ("Hooker's", r"Hooker\'s"),
+        ("Hooker s", "Hooker_s"),
+        ("snake_case", r"snake\_case"),
+        ("U.S.", r"U\.S\."),
+        ("Fausto Miño", "Fausto_Miño"),
+        ('say "hi"', "say_%22hi%22"),
+        ("", ""),
+    ],
+)
+def test_turtle_local_names(name, local):
+    assert local_name(name) == local
+
+
+def test_turtle_local_names_never_collide():
+    names = ["Hooker's", "Hooker s", "Hooker_s", "Hooker-s", "Hooker.s", "Hooker%s", "Hooker%25s", "Hooker\ts"]
+    assert len({local_name(name) for name in names}) == len(names)
 
 
 def test_turtle_custom_prefix():
@@ -130,8 +155,8 @@ def test_turtle_with_time():
     )
 
 
-def test_every_condition_except_no_kg_has_a_format():
-    assert set(FORMATS) == set(Condition) - {Condition.NO_KG}
+def test_every_text_condition_has_a_format():
+    assert set(FORMATS) == set(Condition) - {Condition.NO_KG, Condition.KG_EMBEDDING}
     assert all(FORMATS[condition].name is condition for condition in FORMATS)
 
 
@@ -152,3 +177,14 @@ def test_every_format_renders_every_fact(name):
 @pytest.mark.parametrize("name", FORMATS)
 def test_empty_subgraph(name):
     assert isinstance(FORMATS[name].render([]), str)
+
+
+def test_order_as_built_keeps_the_slice_order():
+    assert order_triples(TRIPLES, TripleOrder.AS_BUILT) == tuple(TRIPLES)
+
+
+def test_grouped_order_matches_the_grouping_of_json_and_turtle():
+    grouped = order_triples(TRIPLES, TripleOrder.GROUPED_BY_SUBJECT)
+    assert grouped == (TRIPLES[0], TRIPLES[2], TRIPLES[3], TRIPLES[1])
+    assert Json().render(grouped) == Json().render(TRIPLES)
+    assert Turtle().render(grouped) == Turtle().render(TRIPLES)
