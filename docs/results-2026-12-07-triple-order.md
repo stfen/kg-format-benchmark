@@ -118,6 +118,18 @@ under grouped. p = exact McNemar, uncorrected.
 - `as_built` is one specific shuffle (seed 0). A different shuffle might give a different `as_built`
   score, so part of the effect may be this shuffle rather than "shuffled order" in general.
 - Oracle subgraphs, as in the first run: the numbers measure reading, not retrieval.
+- Only strict Hits@1 is reported here. Alias scores are in the run's `summary.md`. Both runs use the
+  same `data/aliases/*.json` (built before either run), with the same coverage. Aliases do not affect
+  the order comparison:
+
+  | benchmark | questions with aliases | gained by aliases, as_built | gained by aliases, grouped |
+  | --- | --- | --- | --- |
+  | BioStrat-QA | 75 / 100 | 8 / 1500 | 8 / 1500 |
+  | ChronoQG | 49 / 100 | 5 / 1500 | 4 / 1500 |
+  | HiddenPathQA | 79 / 100 | 2 / 1500 | 2 / 1500 |
+
+  In both runs, 11 of the gains are in `no_kg`. The single difference is one `natural_language`
+  prediction of Qwen3.5-2B on ChronoQG, which unader grouping is already right in the strict score.
 - The two runs ran at different times on the same GPU and code version for prompts and scoring. The
   identical replies for JSON, Turtle and `no_kg` show that the setup was deterministic between them.
 

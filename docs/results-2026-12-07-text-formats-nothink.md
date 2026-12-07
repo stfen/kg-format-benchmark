@@ -80,7 +80,9 @@ The full table with F1, token counts and truncation rates is in the run's `summa
    `_`, so the IRI syntax alone is not what costs points.
 5. **Aliases change almost nothing.** Strict and alias Hits@1 differ by at most 0.06 (Gemma,
    `no_kg`, BioStrat-QA) and by 0.00–0.01 everywhere else. For these models and benchmarks,
-   surface-form mismatch is not a major source of false negatives.
+   surface-form mismatch is not a major source of false negatives. Coverage limits this conclusion
+   (see *Answer aliases: coverage and gains* below): on ChronoQG, half of the questions have no
+   aliases and cannot gain from them at all. Most of the few gains are in `no_kg`.
 6. **Cost differs a lot at equal facts.** Mean prompt tokens on ChronoQG (Qwen tokenizer):
 
    | no_kg | natural_language | edge_list | turtle | json |
@@ -94,6 +96,33 @@ The full table with F1, token counts and truncation rates is in the run's `summa
    Cardoso | Nilo Peçanha | …`, and `An Inconvenient Truth | Zooey Deschanel | …`. The first item is
    usually already wrong in these cases, so the limit is not what costs the points. The listing
    lowers F1, though.
+
+## Answer aliases: coverage and gains
+
+Aliases exist only for gold answers whose name matched a Wikidata label exactly (`kgfb aliases`).
+Every question of the three slices has exactly one gold answer.
+
+| benchmark | questions with aliases | aliases in total | aliases per covered question (mean / max) | predictions gained (strict 0 → alias 1) |
+| --- | --- | --- | --- | --- |
+| BioStrat-QA | 75 / 100 | 427 | 5.7 / 77 | 8 / 1500 |
+| ChronoQG | 49 / 100 | 117 | 2.4 / 12 | 5 / 1500 |
+| HiddenPathQA | 79 / 100 | 344 | 4.4 / 21 | 2 / 1500 |
+| **all** | **203 / 300** | **888** | 4.4 / 77 | **15 / 4500** |
+
+Where the 15 gained predictions are:
+
+| condition | gained | of which |
+| --- | --- | --- |
+| `no_kg` | 11 | Gemma 4 E2B on BioStrat-QA: 6; one each for the other model × benchmark cells |
+| `edge_list` | 1 | Qwen3.5-2B, BioStrat-QA |
+| `natural_language` | 1 | Qwen3.5-2B, ChronoQG |
+| `turtle` | 1 | Gemma 4 E2B, ChronoQG |
+| `json` | 0 | – |
+
+With the facts in the prompt, the models copy the answer's name from the context, so aliases almost
+never matter for the formats (3 of 3600 predictions). Without facts (`no_kg`) the models answer from
+memory and use other names more often. This is also the condition where Gemma's 0.17 → 0.23 on
+BioStrat-QA comes from.
 
 ## Caveats
 
