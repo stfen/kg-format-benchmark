@@ -124,6 +124,7 @@ The full table with F1, token counts and truncation rates is in the run's `summa
 ## Next steps
 
 1. Commit `pyproject.toml`, `uv.lock` and the configs, so the run's code state is reproducible.
-2. Run `configs/ordering.yaml` to separate format from triple order (RQ2).
+2. ~~Run `configs/ordering.yaml` to separate format from triple order (RQ2).~~ Done:
+   [results-2026-12-07-triple-order.md](results-2026-12-07-triple-order.md).
 3. Fix the thinking setup, then rerun with thinking.
 4. Train `kg_embedding` encoders (RQ3).

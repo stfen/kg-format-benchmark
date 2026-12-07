@@ -9,6 +9,7 @@ benchmarks:
   ChronoQG:
 
 models:
+  - Qwen/Qwen3.5-0.8B   # the model with the largest Turtle gap under as_built
   - Qwen/Qwen3.5-2B
   - google/gemma-4-E2B-it
 
