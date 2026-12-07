@@ -17,6 +17,16 @@ dependencies = [
 kg-format-benchmark = "kg_format_benchmark:main"
 kgfb = "kg_format_benchmark:main"
 
+# PyPI ships only CPU builds of torch for Windows; take the CUDA 13.2 build there (needs an NVIDIA
+# driver that supports CUDA 13.2). macOS and Linux keep the PyPI builds.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
 [build-system]
 requires = ["uv_build>=0.12.17,<0.13.0"]
 build-backend = "uv_build"
