@@ -45,7 +45,9 @@ def read_aliases(path: Path) -> dict[str, tuple[str, ...]]:
 
 def gold_answers(questions: Iterable[Question]) -> list[str]:
     """Every distinct gold answer of the open questions, in first-seen order."""
-    return list(dict.fromkeys(answer for question in questions if isinstance(question, OpenQuestion) for answer in question.answers))
+    return list(
+        dict.fromkeys(answer for question in questions if isinstance(question, OpenQuestion) for answer in question.answers)
+    )
 
 
 def question_aliases(question: Question, table: Mapping[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
@@ -58,9 +60,7 @@ def question_aliases(question: Question, table: Mapping[str, tuple[str, ...]]) -
     if not isinstance(question, OpenQuestion):
         return {}
     gold = {normalize(answer) for answer in question.answers}
-    other_entities = {
-        normalize(entity) for triple in question.subgraph for entity in (triple.head, triple.tail)
-    } - gold
+    other_entities = {normalize(entity) for triple in question.subgraph for entity in (triple.head, triple.tail)} - gold
     result: dict[str, tuple[str, ...]] = {}
     for answer in question.answers:
         own = normalize(answer)

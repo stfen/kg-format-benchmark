@@ -3,6 +3,7 @@ from typing import ClassVar
 
 from kg_format_benchmark.aliases import (
     AliasEntry,
+    WikidataClient,
     fetch_aliases,
     question_aliases,
     read_aliases,
@@ -13,7 +14,7 @@ from kg_format_benchmark.models.questions import OpenQuestion
 from kg_format_benchmark.models.types import Triple
 
 
-class FakeWikidata:
+class FakeWikidata(WikidataClient):
     """Answers search and entity requests from fixed data, like the Wikidata API would."""
 
     SEARCH: ClassVar[dict] = {
@@ -62,7 +63,9 @@ def test_alias_files_round_trip(tmp_path):
 
 def test_question_aliases_drop_names_of_other_subgraph_entities_and_short_ones():
     question = OpenQuestion(
-        id="q", text="?", q_entities=("A",),
+        id="q",
+        text="?",
+        q_entities=("A",),
         subgraph=(Triple("A", "capital", "Paris"), Triple("A", "near", "Lutetia")),
         answers=("Paris",),
     )

@@ -43,13 +43,14 @@ class WikidataClient:
 
     def get(self, **parameters: str | int) -> dict[str, Any]:
         """One API call, retried on rate limiting and server errors; raises on other HTTP errors."""
-        for attempt in range(MAX_ATTEMPTS):
-            response = self.session.get(API_URL, params={"format": "json", **parameters}, timeout=TIMEOUT_SECONDS)
-            if response.status_code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS - 1:
+        response = self._request(parameters)
+        for attempt in range(MAX_ATTEMPTS - 1):
+            if response.status_code not in RETRY_STATUSES:
                 break
             wait = _retry_after(response) or min(BACKOFF_SECONDS * 2**attempt, MAX_BACKOFF_SECONDS)
             print(f"Wikidata answered {response.status_code}; waiting {wait:.0f} s before retrying")
             time.sleep(wait)
+            response = self._request(parameters)
         response.raise_for_status()
         time.sleep(self.pause_seconds)
         return response.json()
@@ -77,6 +78,10 @@ class WikidataClient:
                 aliases = [alias["value"] for alias in entity.get("aliases", {}).get(LANGUAGE, [])]
                 names[qid] = tuple(dict.fromkeys([*([label] if label else []), *aliases]))
         return names
+
+    def _request(self, parameters: Mapping[str, str | int]) -> requests.Response:
+        """Send one API request, without retries or pause."""
+        return self.session.get(API_URL, params={"format": "json", **parameters}, timeout=TIMEOUT_SECONDS)
 
 
 def fetch_aliases(

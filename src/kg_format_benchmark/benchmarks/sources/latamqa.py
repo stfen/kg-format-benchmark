@@ -77,7 +77,7 @@ def _question(article: Any, triples: list[Triple], rng: random.Random) -> Multip
     choices = [article.answer, article.distractor1, article.distractor2, article.distractor3]  # correct one first
     if len(triples) > MAX_ARTICLE_TRIPLES:
         cue = cue_words(" ".join(map(str, [article.question, *choices])))
-        triples = sorted(triples, key=lambda triple: -len(cue_words(" ".join(triple)) & cue))[:MAX_ARTICLE_TRIPLES]
+        triples = sorted(triples, key=lambda triple: -len(cue_words(" ".join(triple[:3])) & cue))[:MAX_ARTICLE_TRIPLES]
     rng.shuffle(triples)
     order = rng.sample(range(len(choices)), len(choices))  # order[position] = index into `choices`
     return MultipleChoiceQuestion(

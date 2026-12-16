@@ -1,12 +1,11 @@
 # Every question of the three open-answer slices x three models with and without thinking x every
-# condition, KG embeddings included (train them first: configs/kge.yaml), with every available option.
+# condition, with every available option.
 # Try it first with: uv run kgfb run configs/full.yaml --limit 5
 name: full
 description: All open-answer slice questions, Qwen3.5 and Gemma 4 with and without thinking, all conditions.
 
 slices_dir: data/slices
 aliases_dir: data/aliases   # build with `uv run kgfb aliases`; without it alias scores equal strict scores
-kge_dir: data/kge
 
 benchmarks:
   BioStrat-QA:    # empty = every question of the slice
@@ -23,7 +22,7 @@ models:
   # a model not in llm/catalog.py needs its release date (contamination check):
   # - {name: org/new-model, alias: newmodel, released: 2026-05-01}
 
-conditions: [no_kg, edge_list, natural_language, json, turtle, kg_embedding]
+conditions: [no_kg, edge_list, natural_language, json, turtle]
 
 triple_order: as_built   # or grouped_by_subject: every format gets the subject-grouped order of JSON/Turtle
 

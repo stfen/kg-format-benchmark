@@ -2,15 +2,14 @@
 
 Does the way a knowledge graph is given to an LLM change how well it answers questions?
 For every benchmark question we build **one fixed subgraph** and give it to the model under several
-**conditions**: no facts at all (`no_kg`, closed-book baseline), the same triples written as an
-edge list, natural-language sentences, JSON or RDF Turtle, or the same triples as **KG embeddings**
-(TransE vectors projected into the model's input space, `kg_embedding`). Only the representation
-changes between conditions, so score differences come from the representation.
+**conditions**: no facts at all (`no_kg`, closed-book baseline), or the same triples written as an
+edge list, natural-language sentences, JSON or RDF Turtle. Only the representation changes between
+conditions, so score differences come from the representation.
 
 This is a rewrite of the proof of concept in `legacy/`; what changed, what was fixed and what is still
 open is in [docs/project-migration-from-poc.md](docs/project-migration-from-poc.md). The second phase
-(new models with and without reasoning, answer aliases, KG embeddings, contamination-free benchmarks,
-fixes) is described in [docs/second-phase.md](docs/second-phase.md).
+(new models with and without reasoning, answer aliases, contamination-free benchmarks, fixes) is
+described in [docs/second-phase.md](docs/second-phase.md).
 
 ## Prerequisites
 
@@ -92,16 +91,7 @@ replies are hundreds of tokens long, so try a few questions first:
 uv run kgfb run configs/reasoning.yaml --limit 5
 ```
 
-**8. KG embeddings.** The `kg_embedding` condition needs a trained encoder per model: build training
-slices (questions disjoint from the evaluation slices), then train TransE and the encoders (the LLM
-stays frozen; on a CPU this takes hours per model).
-
-```bash
-uv run kgfb slices --split train --num-questions 300
-uv run kgfb train-kge configs/kge.yaml
-```
-
-**9. Run the full experiment.** Every slice question × three models with and without thinking × all six
+**8. Run the full experiment.** Every slice question × three models with and without thinking × all five
 conditions. Try it on a few questions first; `--limit` keeps the config but caps the questions per
 benchmark (the run folder name gets `_limit5`).
 
@@ -117,16 +107,15 @@ produced. Continue it; finished generations are skipped and failed ones retried.
 uv run kgfb run --resume runs/<run>
 ```
 
-**10. Write your own experiment.** Copy a config and edit it (next section), then
+**9. Write your own experiment.** Copy a config and edit it (next section), then
 `uv run kgfb run configs/<yours>.yaml`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `uv run kgfb slices [--split eval\|train] [--num-questions 100] [--seed 0] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` (or `data/slices/train/*.jsonl`) |
+| `uv run kgfb slices [--num-questions 100] [--seed 0] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` |
 | `uv run kgfb aliases [--benchmarks ...]` | fetch answer aliases from Wikidata into `data/aliases/*.json` |
-| `uv run kgfb train-kge CONFIG [--retrain]` | train TransE and one KG embedding encoder per model into `data/kge/` |
 | `uv run kgfb run CONFIG [--limit N]` | run an experiment into a new run folder |
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
 | `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from `predictions.jsonl` |
@@ -136,8 +125,8 @@ uv run kgfb run --resume runs/<run>
 
 An experiment is a YAML file in `configs/`. Presets: `smoke.yaml` (sanity check), `pilot.yaml`
 (one question per benchmark), `reasoning.yaml` (thinking off vs on), `ordering.yaml` (every format in
-the subject-grouped order), `full.yaml` (everything, and every available option); `kge.yaml` is the
-KG embedding training config.
+the subject-grouped order), `full.yaml` (everything, and every available option),
+`full_text_nothink.yaml` (everything without thinking).
 
 ```yaml
 name: turtle-vs-json
@@ -155,7 +144,7 @@ models:
     alias: newmodel                                  # optional short name for the run folder
     released: 2026-05-01                             # required for models not in llm/catalog.py
 
-conditions: [no_kg, json, turtle]                    # or: all (every text condition); add kg_embedding explicitly
+conditions: [no_kg, json, turtle]                    # or: all
 
 triple_order: as_built                               # or grouped_by_subject (same order for every format)
 
@@ -170,7 +159,7 @@ output:
   run_name: "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
 ```
 
-Conditions: `no_kg`, `edge_list`, `natural_language`, `json`, `turtle`, `kg_embedding`. Run-name
+Conditions: `no_kg`, `edge_list`, `natural_language`, `json`, `turtle`. Run-name
 placeholders: `timestamp`, `name`, `benchmarks`, `questions`, `models`, `conditions`, `max_new_tokens`,
 `device`, `order`. Unknown keys, benchmarks, conditions, question ids or placeholders are rejected
 before anything runs, with every problem listed.
@@ -189,9 +178,9 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | File | Content |
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
-| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget, release date and KG embedding encoder (file, checksum, training losses); slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
-| `prompts.jsonl` | the exact prompt of every question × condition (`kg_embedding` prompts show the `<kg-embeddings>` placeholder the vectors replace) |
-| `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens (soft tokens included and counted separately), completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
+| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget and release date; slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
+| `prompts.jsonl` | the exact prompt of every question × condition |
+| `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
 | `summary.csv` | per benchmark × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, errors |
 | `summary.md` | the same as readable tables plus Hits@1 grids (models × conditions; strict and with aliases) per benchmark |
 | `run.log` | progress and per-generation details with timestamps, full tracebacks of failures |
@@ -220,8 +209,7 @@ Only benchmarks with open answers (entity names) and released after the models a
 
 Temporal facts (ChronoQG) carry a validity time, which every format writes: a 4th element in the edge
 list (`from 1876 to 1878`), a phrase at the end of the sentence, `start` / `end` (or `time`) keys in JSON,
-a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`) and a 4th soft vector in `kg_embedding`.
-Timeless facts render as before.
+a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless facts render as before.
 
 ## Models
 
@@ -247,12 +235,11 @@ src/kg_format_benchmark/
   prompts/       prompt wording (templates.py) and build_prompt(question, condition, order)
   scoring/       normalization, open-answer (with aliases) and multiple-choice scoring
   aliases/       answer aliases from Wikidata and their files
-  kge/           TransE, the soft-prompt encoder, its training and saved artifacts
-  llm/           LLM backend (Hugging Face transformers), model catalog, thinking split, soft-prompt decoding, devices
-  pipeline/      run configs, runner, run folders (records, manifest, logs), summaries, KG embedding training
+  llm/           LLM backend (Hugging Face transformers), model catalog, thinking split and budget forcing, devices
+  pipeline/      run configs, runner, run folders (records, manifest, logs), summaries
   cli/           command-line arguments (parser.py) and what each command does (commands.py)
   main.py        entry point: parse the command line, call the command's handler
-configs/         experiment presets: smoke, pilot, reasoning, ordering, full; kge (training)
+configs/         experiment presets: smoke, pilot, reasoning, ordering, full
 docs/            project notes: migration from the proof of concept, second phase, HiddenPathQA conversion
 legacy/          the proof of concept (reference only)
 ```
@@ -261,6 +248,11 @@ legacy/          the proof of concept (reference only)
 
 ```bash
 uv run pytest                 # tests; no model or data download needed
-uv run ruff check src tests   # lint
+uv run ruff check src tests   # lint (rules in pyproject.toml)
+uv run ruff format src tests  # format
+uv run pyright                # type check (standard mode, as Pylance)
 uv add <package>              # add a dependency (uv add --dev <package> for tools)
 ```
+
+The KG embedding condition (soft prompts from TransE vectors) and its training command were removed in
+phase 3; see [docs/second-phase.md](docs/second-phase.md).

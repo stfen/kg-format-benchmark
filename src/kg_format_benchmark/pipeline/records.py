@@ -31,6 +31,9 @@ class PredictionRecord:
     `hits_at_1_alias` / `f1_alias` also accept the aliases in `gold_aliases`. `reasoning` is the
     thinking of a reasoning model, kept apart from `reply`. On a generation error the scores are None
     and `error` is set.
+
+    Readers work on the raw JSON rows, so older prediction files with fields this class no longer has
+    (`soft_tokens` of the KG embedding condition, removed in phase 3) still summarize and show.
     """
 
     run: str
@@ -58,7 +61,6 @@ class PredictionRecord:
     reasoning_tokens: int | None = None
     thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model
     prompt_tokens: int | None = None
-    soft_tokens: int | None = None
     completion_tokens: int | None = None
     hit_max_new_tokens: bool | None = None
     seconds: float | None = None

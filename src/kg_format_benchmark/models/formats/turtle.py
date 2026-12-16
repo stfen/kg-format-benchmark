@@ -65,6 +65,6 @@ def _encode_character(character: str) -> str:
         return "_"
     if character in LOCAL_NAME_ESCAPES:
         return "\\" + character
-    if (character.isascii() and character.isalnum()) or (ord(character) >= FIRST_NON_ASCII_NAME_CHARACTER and character.isalnum()):
+    if character.isalnum() and (character.isascii() or ord(character) >= FIRST_NON_ASCII_NAME_CHARACTER):
         return character
     return "".join(f"%{byte:02X}" for byte in character.encode("utf-8"))

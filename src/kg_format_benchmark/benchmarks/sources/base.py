@@ -1,7 +1,7 @@
 """Base class and names of the supported KG benchmarks."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
@@ -34,6 +34,6 @@ class Benchmark(ABC):
     question_kind: ClassVar[QuestionKind]
 
     @abstractmethod
-    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[Question]:
+    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> Sequence[Question]:
         """Read the downloaded files from `raw_dir` and return a slice of up to `num_questions` questions."""
         raise NotImplementedError

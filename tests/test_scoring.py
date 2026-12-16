@@ -96,9 +96,7 @@ def test_score_multiple_choice_question():
 
 def test_parse_reports_what_the_scorer_read():
     open_question = OpenQuestion(id="q1", text="?", q_entities=(), subgraph=SUBGRAPH, answers=("Comedy",))
-    choice_question = MultipleChoiceQuestion(
-        id="q2", text="?", q_entities=(), subgraph=SUBGRAPH, options=OPTIONS, answer="B"
-    )
+    choice_question = MultipleChoiceQuestion(id="q2", text="?", q_entities=(), subgraph=SUBGRAPH, options=OPTIONS, answer="B")
     assert parse("ex:Comedy | Drama", open_question) == ("comedy", "drama")
     assert parse("", open_question) == ()
     assert parse("B) Marie Pasteur", choice_question) == ("B",)

@@ -23,9 +23,5 @@ def order_triples(triples: Sequence[Triple], order: TripleOrder) -> tuple[Triple
     """The triples in the requested order; grouping follows the first-seen order of subjects and relations."""
     if order is TripleOrder.AS_BUILT:
         return tuple(triples)
-    return tuple(
-        triple
-        for relations in group_by_subject(triples).values()
-        for facts in relations.values()
-        for triple in facts
-    )
+    grouped = group_by_subject(triples).values()
+    return tuple(triple for relations in grouped for facts in relations.values() for triple in facts)

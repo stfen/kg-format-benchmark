@@ -18,7 +18,8 @@ Proposed research questions (from the exploration phase, `legacy/reports/summary
 
 - **RQ1** Size of the format effect on KGQA with a fixed subgraph; is it consistent across models/sizes?
 - **RQ2** How do entity naming, triple order, subgraph size and noise interact with format?
-- **RQ3** With an equal training budget, does a KG-embedding prefix beat fine-tuned text?
+- **RQ3** With an equal training budget, does a KG-embedding prefix beat fine-tuned text? (Out of
+  scope since phase 3, which removed the KG embedding condition.)
 - **RQ4** Do published method rankings survive when formats are swapped?
 - **RQ5** (optional) Does the effect differ for head vs tail entities / memorized vs unseen facts?
 
@@ -52,8 +53,8 @@ Only the serializer changes. Consequences for the code:
   template), `json` (grouped by subject), `turtle` (RDF, `ex:` IRIs). Candidates from the literature:
   YAML, JSON-LD, N-Triples, CSV/Markdown tables, adjacency lists, Cypher, paths
   (`A -r1-> B -r2-> C`), LLM/KG-to-text verbalization, graph images, KG embeddings / soft prompts
-  (white-box models + training only). **Implemented:** `kg_embedding` – TransE vectors through a
-  per-model encoder trained with the LLM frozen, spliced in as soft tokens (`kge/`, `kgfb train-kge`).
+  (white-box models + training only). A KG embedding condition (TransE vectors through a trained
+  per-model encoder, spliced in as soft tokens) was built in phase 2 and removed in phase 3.
 - **Within-format factors**: entity naming (labels vs IDs vs pseudonyms), ordering/grouping, noise,
   subgraph size. Grouping by subject (JSON/Turtle) also changes triple order – a confound; the run
   setting `triple_order: grouped_by_subject` gives every format the same grouped order.
@@ -104,7 +105,7 @@ fall back to prepending it to the user message. Free APIs are a secondary, black
 
 ```
 src/kg_format_benchmark/   new implementation (uv project, Python 3.13); see README.md for layout and usage
-configs/                   experiment presets (YAML): smoke, pilot, reasoning, ordering, full – run with `uv run kgfb run <config>`; kge.yaml for `uv run kgfb train-kge`
+configs/                   experiment presets (YAML): smoke, pilot, reasoning, ordering, full – run with `uv run kgfb run <config>`
 runs/                      run folders (git-ignored): config, manifest, prompts, predictions, summaries, log
 legacy/                    proof-of-concept code and exploration-phase outputs (reference only)
   prompt.md                original research brief for the exploration phase
@@ -152,6 +153,8 @@ not code. The literature context (papers, numbers, taxonomy, protocol) lives in
   docstring saying what it does.
 - Environment and dependencies via **uv** (`uv add <pkg>`, `uv run ...`); entry point
   `kg-format-benchmark` → `kg_format_benchmark:main`.
+- Lint and types: `uv run ruff check src tests`, `uv run ruff format src tests` and `uv run pyright`
+  (standard mode, as Pylance) stay clean; the rules are in `pyproject.toml`.
 - Large datasets are downloaded on demand into a git-ignored data directory, never committed.
   Small derived artifacts (cached slices, summaries) may be committed for reproducibility.
 - Keep formats as small pure functions `list[Triple] -> str` registered by name, so adding a format

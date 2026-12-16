@@ -1,13 +1,31 @@
 """Aggregate a run's predictions into tables: `summary.csv` for analysis, `summary.md` for reading."""
 
+from typing import Any
+
 import pandas as pd
 
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.pipeline.config import RunConfig
 from kg_format_benchmark.pipeline.run_dir import RunDirectory
 
 GROUP_COLUMNS = ["benchmark", "model", "condition"]
 KEY_COLUMNS = ["benchmark", "question_id", "model", "condition"]
-ALIAS_COLUMN_FALLBACKS = {"hits_at_1_alias": "hits_at_1", "f1_alias": "f1"}
+ALIAS_COLUMN_FALLBACKS = {"hits_at_1_alias": "hits_at_1", "f1_alias": "f1"}  # runs from before answer aliases
+THINKING_COLUMNS = ("reasoning_tokens", "thinking_forced")  # runs from before thinking / budget forcing lack them
+METRICS = {  # summary column -> (prediction column, aggregation over the successful generations of a group)
+    "n": ("question_id", "count"),
+    "hits_at_1": ("hits_at_1", "mean"),
+    "hits_at_1_alias": ("hits_at_1_alias", "mean"),
+    "f1": ("f1", "mean"),
+    "f1_alias": ("f1_alias", "mean"),
+    "prompt_tokens": ("prompt_tokens", "mean"),
+    "completion_tokens": ("completion_tokens", "mean"),
+    "reasoning_tokens": ("reasoning_tokens", "mean"),
+    "seconds": ("seconds", "mean"),
+    "parse_failure_rate": ("parse_failure", "mean"),
+    "truncated_rate": ("hit_max_new_tokens", "mean"),
+    "thinking_forced_rate": ("thinking_forced", "mean"),
+}
 GRID_METRICS = {"hits_at_1": "Hits@1", "hits_at_1_alias": "Hits@1 with answer aliases"}
 
 
@@ -33,28 +51,9 @@ def summarize(run_dir: RunDirectory) -> pd.DataFrame:
     frame["model"] = pd.Categorical(frame["model"], categories=model_order, ordered=True)
     frame["failed"] = frame["error"].notna()
     frame["parse_failure"] = frame["parsed"].map(len) == 0
-    for column, fallback in ALIAS_COLUMN_FALLBACKS.items():  # runs written before alias scores existed
-        if column not in frame:
-            frame[column] = frame[fallback]
-    frame["reasoning_tokens"] = pd.to_numeric(frame.get("reasoning_tokens", pd.Series(index=frame.index)), errors="coerce")
-    # runs written before budget forcing have no thinking_forced column
-    frame["thinking_forced"] = pd.to_numeric(frame.get("thinking_forced", pd.Series(index=frame.index)), errors="coerce")
+    frame = _with_columns_of_older_runs(frame)
     errors = frame.groupby(GROUP_COLUMNS, observed=True)["failed"].sum()
-    successful = frame[~frame["failed"]]
-    metrics = successful.groupby(GROUP_COLUMNS, observed=True).agg(
-        n=("question_id", "count"),
-        hits_at_1=("hits_at_1", "mean"),
-        hits_at_1_alias=("hits_at_1_alias", "mean"),
-        f1=("f1", "mean"),
-        f1_alias=("f1_alias", "mean"),
-        prompt_tokens=("prompt_tokens", "mean"),
-        completion_tokens=("completion_tokens", "mean"),
-        reasoning_tokens=("reasoning_tokens", "mean"),
-        seconds=("seconds", "mean"),
-        parse_failure_rate=("parse_failure", "mean"),
-        truncated_rate=("hit_max_new_tokens", "mean"),
-        thinking_forced_rate=("thinking_forced", "mean"),
-    )
+    metrics = frame[~frame["failed"]].groupby(GROUP_COLUMNS, observed=True).agg(**METRICS)
     # every group stays in the table, also when all of its generations failed (n = 0, metrics empty)
     table = metrics.reindex(errors.index)
     table["n"] = table["n"].fillna(0).astype(int)
@@ -73,38 +72,63 @@ def write_summary(run_dir: RunDirectory) -> pd.DataFrame:
 def summary_markdown(run_dir: RunDirectory, table: pd.DataFrame) -> str:
     """A readable report: run facts, Hits@1 grids (models x conditions; strict and with aliases) per benchmark, all metrics."""
     config = run_dir.read_config()
-    manifest = run_dir.read_manifest()
     lines = [f"# {run_dir.name}", ""]
     if config.description:
         lines += [config.description, ""]
-    git = (manifest.get("environment") or {}).get("git") or {}
-    lines += [
-        (f"- status: {manifest.get('status', 'unknown')}, started {manifest.get('started_at')}, "
-         f"finished {manifest.get('finished_at')}"),
-        f"- git: {git.get('commit', 'unknown')}{' (uncommitted changes)' if git.get('dirty') else ''}",
-        (f"- decoding: greedy, max_new_tokens={config.generation.max_new_tokens} "
-         f"(thinking: at most {config.generation.thinking_max_new_tokens} tokens, then the answer is forced), "
-         f"triple order: {config.triple_order}"),
-        "",
-    ]
+    lines += [*_run_facts(config, run_dir.read_manifest()), ""]
     if table.empty:
         return "\n".join([*lines, "No predictions yet.", ""])
     for benchmark, rows in table.groupby("benchmark", sort=False):
-        sample_sizes = rows.groupby("model", observed=True)["n"].max()
-        for metric, title in GRID_METRICS.items():
-            grid = rows.pivot(index="model", columns="condition", values=metric)
-            lines += [f"## {benchmark}: {title}", ""]
-            lines += _markdown_table(
-                ["model", "n", *map(str, grid.columns)],
-                [[model, sample_sizes[model], *(f"{value:.2f}" for value in values)] for model, values in grid.iterrows()],
-            )
-            lines.append("")
+        lines += _hits_grids(str(benchmark), rows)
     lines += ["## All metrics", ""]
     lines += _markdown_table(
         list(table.columns),
         [[_format_cell(value) for value in row] for row in table.itertuples(index=False)],
     )
     return "\n".join([*lines, ""])
+
+
+def _run_facts(config: RunConfig, manifest: dict[str, Any]) -> list[str]:
+    """Bullet lines on the run: status and times, git commit, decoding settings and triple order."""
+    git = (manifest.get("environment") or {}).get("git") or {}
+    generation = config.generation
+    return [
+        (
+            f"- status: {manifest.get('status', 'unknown')}, started {manifest.get('started_at')}, "
+            f"finished {manifest.get('finished_at')}"
+        ),
+        f"- git: {git.get('commit', 'unknown')}{' (uncommitted changes)' if git.get('dirty') else ''}",
+        (
+            f"- decoding: greedy, max_new_tokens={generation.max_new_tokens} "
+            f"(thinking: at most {generation.thinking_max_new_tokens} tokens, then the answer is forced), "
+            f"triple order: {config.triple_order}"
+        ),
+    ]
+
+
+def _hits_grids(benchmark: str, rows: pd.DataFrame) -> list[str]:
+    """One models x conditions table per metric in `GRID_METRICS`, for the summary rows of one benchmark."""
+    sample_sizes = rows.groupby("model", observed=True)["n"].max().to_dict()
+    lines: list[str] = []
+    for metric, title in GRID_METRICS.items():
+        grid = rows.pivot(index="model", columns="condition", values=metric)
+        lines += [f"## {benchmark}: {title}", ""]
+        lines += _markdown_table(
+            ["model", "n", *map(str, grid.columns)],
+            [[model, sample_sizes[model], *(f"{value:.2f}" for value in values)] for model, values in grid.iterrows()],
+        )
+        lines.append("")
+    return lines
+
+
+def _with_columns_of_older_runs(frame: pd.DataFrame) -> pd.DataFrame:
+    """Add the columns older runs do not have: alias scores equal to the strict ones, empty thinking columns."""
+    for column, fallback in ALIAS_COLUMN_FALLBACKS.items():
+        if column not in frame:
+            frame[column] = frame[fallback]
+    for column in THINKING_COLUMNS:
+        frame[column] = pd.to_numeric(frame.get(column, pd.Series(index=frame.index)), errors="coerce")
+    return frame
 
 
 def _markdown_table(header: list[str], rows: list[list]) -> list[str]:

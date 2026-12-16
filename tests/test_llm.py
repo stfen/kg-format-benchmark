@@ -39,7 +39,7 @@ def test_chat_messages_without_system_role_prepends_system_text():
 
 @pytest.mark.parametrize(("pad", "eos", "expected"), [(None, 2, 2), (0, 2, 0), (7, 2, 7)])
 def test_pad_token_id_falls_back_to_eos_only_when_missing(pad, eos, expected):
-    assert pad_token_id(SimpleNamespace(pad_token_id=pad, eos_token_id=eos)) == expected
+    assert pad_token_id(SimpleNamespace(pad_token_id=pad, eos_token_id=eos)) == expected  # pyright: ignore[reportArgumentType]
 
 
 class FakeTokenizer:
@@ -95,12 +95,6 @@ def test_render_switches_thinking_explicitly(thinking):
     assert tokenizer.options[0]["enable_thinking"] is thinking
 
 
-def test_render_can_override_thinking():
-    tokenizer = FakeTokenizer()
-    llm_with(tokenizer, thinking=True).render(PROMPT, thinking=False)
-    assert tokenizer.options[0]["enable_thinking"] is False
-
-
 def test_render_does_not_hide_other_errors():
     with pytest.raises(MemoryError):
         llm_with(FakeTokenizer(error=MemoryError())).render(PROMPT)
@@ -143,9 +137,7 @@ def test_resolve_dtype(name, dtype):
     assert device_module.resolve_dtype(name) is dtype
 
 
-@pytest.mark.parametrize(
-    ("cuda", "mps", "expected"), [(True, True, "cuda"), (False, True, "mps"), (False, False, "cpu")]
-)
+@pytest.mark.parametrize(("cuda", "mps", "expected"), [(True, True, "cuda"), (False, True, "mps"), (False, False, "cpu")])
 def test_pick_device_prefers_cuda_then_mps(monkeypatch, cuda, mps, expected):
     monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: mps)

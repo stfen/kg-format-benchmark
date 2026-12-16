@@ -1,8 +1,8 @@
 # Every question of the three open-answer slices x three models without thinking x every
-# text condition (no KG embeddings, so no training needed); full.yaml adds kg_embedding.
+# condition; full.yaml adds the thinking models.
 # Try it first with: uv run kgfb run configs/full_text_nothink.yaml --limit 5
 name: full_text_nothink
-description: All open-answer slice questions, Qwen3.5 and Gemma 4 without thinking, every text condition (no KG embeddings).
+description: All open-answer slice questions, Qwen3.5 and Gemma 4 without thinking, every text condition.
 
 slices_dir: data/slices
 aliases_dir: data/aliases   # build with `uv run kgfb aliases`; without it alias scores equal strict scores
