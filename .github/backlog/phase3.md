@@ -1,0 +1,345 @@
+# Phase 3 backlog
+
+The scrum master works from this file ([agent](../agents/scrum-master.agent.md)). Workers get one card each
+([worker](../agents/kgfb-worker.agent.md), [verbalizer](../agents/verbalizer.agent.md)).
+Status values: `todo` · `in-progress` · `review` · `waiting-human` · `done` · `blocked`.
+
+## Goals
+
+1. Clean up the branch: refactor the new code against `main` until `ruff` and Pylance/pyright pass and the code
+   reads as cleanly as `main`. Remove everything about KG embeddings.
+2. Add new models: Gemma 4 E4B and a comparable Qwen.
+3. Reasoning up to 4k tokens, with a loop guard. Runs must stop and resume over several nights on several
+   RTX 4070 Ti stations.
+4. Real natural language instead of the naive `head relation tail.` template.
+5. Measure noise (distractors), and run experiments without noise and with noise set as a ratio of the gold
+   evidence size.
+6. 3 subgraph seeds for confidence intervals.
+7. Ablation: remove part of the gold evidence and see whether the model still answers, from its own knowledge or by
+   copying an entity from the context.
+
+## Evidence collected before planning (2026-12-16)
+
+Source: `runs/2026-12-07_2207_reasoning_qwen0.8b_…_limit100`, Qwen3.5-0.8B with thinking, budget 512, greedy,
+CUDA. It has 1000 predictions (BioStrat-QA and HiddenPathQA, 5 conditions × 200 each; ChronoQG not reached).
+
+| Finding | Number |
+| --- | --- |
+| Thinking hit the 512 budget (forced) | **1000/1000 (100%)**. 512 is far too small. |
+| Exact loop within 512 tokens (the tail is ≥3 back-to-back copies of one block, period ≤256, span ≥24 tokens) | 221/1000 (22%) |
+| Loop period | 1–8: 3 · 9–32: 162 · >32: 56. Typically the model re-lists the same triples. |
+| Loops per condition (of 200) | turtle 72 · edge_list 52 · natural_language 45 · no_kg 35 · json 17. **The loop rate depends on the format, so it is a result in its own right.** |
+| Hits@1, looping vs not looping | 0.217 vs 0.264 |
+| Throughput | **15.7 tokens/s**, median 33 s per generation (HF `generate`, batch 1, prompt ≈700 tokens) |
+
+Model facts (HF API): `Qwen/Qwen3.5-4B` has 4.66B parameters and was created 2026-02-27. `google/gemma-4-E4B-it` has
+8.0B parameters (per-layer embeddings included) and was created 2026-03-02. In bf16, E4B is about 16 GB, which is
+**more than the 12 GB of an RTX 4070 Ti**. Newer Qwen models are unusable: Qwen3.6 exists only as 27B / 35B-A3B, and
+Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so it fails the contamination rule.
+
+## Decisions (made by the scrum master; the user can override)
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| D1 | KG embeddings are removed completely: `kge/`, soft prompts, `train-kge`, `kgfb slices --split train`, `kge_dir`, the `kg_embedding` condition, their docs and tests. Readers still accept old prediction files that contain extra fields (`soft_tokens`). | User decision. |
+| D2 | Models: Qwen3.5 0.8B / 2B / **4B** and Gemma 4 E2B / **E4B**, each with thinking off and on (10 model configs). Gemma E4B runs in bf16 with its per-layer embedding table on the CPU if that fits 12 GB and gives the same greedy output (T02). Otherwise it uses the official QAT checkpoint `google/gemma-4-E4B-it-qat-w4a16-ct` (2026-06-05), recorded as a separate model. | The comparable pair is about 4–5B effective, all models are older than every benchmark, and they fit the GPU. |
+| D3 | Thinking budget is 4096 tokens. The loop guard is on. When a loop is detected, thinking is cut after the first copy of the loop, then the existing budget-forcing note and closing delimiter are appended and the model answers. This is the same path as hitting the budget, only earlier. Every prediction records `thinking_stop` (`closed` / `budget` / `loop`). The guard parameters start at the values from the evidence above and are frozen after the T11 pilot. | Under greedy decoding the guard does not change a single token of a trace that does not loop. Repetition is self-reinforcing (Xu et al. 2022, "Learning to Break the Loop"), so a trace that has repeated a block 3 times almost never recovers. Every loop caught at about 400 tokens saves about 3.7k tokens out of 4096. The loop rate per format becomes a reported metric. Rejected alternatives: `repetition_penalty` and `no_repeat_ngram_size` change every token, including answers and entity names. Sampling would break the greedy rule. |
+| D4 | Seeds: the question sample stays fixed (the same 100 question ids per benchmark as the current slices). **Subgraph seeds {0, 1, 2}** choose the distractors and the triple order. Decoding stays greedy. Confidence comes from the spread over seeds plus a bootstrap over questions. | The format effect must not depend on one random subgraph. Greedy decoding keeps the model as the only deterministic component. |
+| D5 | Noise means distractor triples. Main grid: `fill_to_40` (as in phase 2). Noise experiment: `ratio` r ∈ {0, 0.5, 1, 2, 4, 8} × \|evidence\|. Distractor sets are nested (a higher r only adds triples), and the relative order of triples is the same at every level. | Changing the noise level is then the only change. Nested sets make the curves monotone in what the model sees. |
+| D6 | Ablation variants: `drop_answer_hop` (evidence triples that contain a gold answer), `drop_first_hop` (evidence triples that contain a topic entity), `drop_one_random` (one evidence triple, seeded), `drop_all_evidence` (only distractors remain; this is not the same as `no_kg`). Ablation runs on top of `fill_to_40`. Same prompt as the main grid. Replies are classified as `gold` / `context_entity` (wrong, but named in the given facts) / `outside` (wrong, not in the facts) / `empty`, and each record gets `answer_in_context`. | This separates "answers from its own knowledge" from "copies from the context". `no_kg` is the parametric baseline. |
+| D7 | `natural_language` = one fluent sentence per triple from reviewed per-relation templates (verbalizer agent), in the given triple order, with entity names verbatim. The old template stays as the condition `natural_language_naive`. | It composes over seeds, noise and ablation, and it can be checked (every fact present, nothing added). There are ~420 relations against ~30k triples. |
+| D8 | Runs: one model per station per night (the model is loaded once). Within a model, the order is round-robin over benchmarks, question by question, with all variants × conditions of a question together. A partial night therefore still gives complete paired blocks. `--until` stops cleanly before the deadline. Identical prompts are generated once per model. | Night-time, multi-station operation. Paired statistics need complete blocks. |
+| D9 | Lint: a ruff rule set agreed in T01 plus pyright `standard` (Pylance uses pyright) in `pyproject.toml`. Both are clean on `src` and `tests`. | User decision ("ruff and Pylance"). |
+
+## Open questions for the user (the scrum master asks before the dependent card starts)
+
+- **O1** (before T05 and T03): which OS do the stations run: Linux, Windows, or WSL2? vLLM needs Linux or WSL2.
+  Night scripts: cron vs Task Scheduler.
+- **O2** (before T03): how do run folders get from the stations to one place: a shared drive, rsync/scp, a cloud
+  folder?
+- **O3** (before T09): should the ablation also have an arm with "answer `unknown` if the facts do not contain the
+  answer"? That is a different prompt, so it would be its own experiment.
+- **O4** (before T01 merges): untracked files on the branch: `pipeline/` (an old script that imports a module
+  `main` that does not exist, plus PoC results), `docs/benchmarks.md`, `docs/pipeline-and-results.md` (Polish notes).
+  Keep, move or delete them? T01 does not touch them.
+- **O5** (optional): a larger pair (Gemma 4 12B from 2026-05-23, Qwen3.5-9B) would need 4-bit on 12 GB. It is not
+  planned.
+
+## Compute budget (order of magnitude; T05 and T11 replace it with measurements)
+
+Main grid with thinking: 300 questions × 5 context conditions × 3 seeds × 5 models, plus `no_kg` once per model, is
+about 24k generations of up to 4096 thinking tokens. At 15.7 tokens/s that is **~600–1000 GPU hours**. Three stations
+for 9 hours a night give 27 GPU hours per night, so it would take **4–5 weeks**. The same grid without thinking is about
+10 GPU hours. That is why T05 (throughput) is a gate before long runs, and T09 orders the experiments:
+
+1. P1: main grid, no thinking, 3 seeds, 5 models.
+2. P2: main grid, thinking, seed 0.
+3. P3: noise (no thinking), seed 0, then seeds 1–2.
+4. P4: ablation (no thinking), seed 0, plus thinking for one Qwen and one Gemma.
+5. P5: main grid, thinking, seeds 1–2.
+
+## Interface contract (cards running in parallel build against it)
+
+```text
+Work-unit key        (benchmark, question_id, variant, model, condition)
+Variant id           built only by models/variants.py: Variant.id
+                     "s{seed}" + (".n{noise}" unless noise == fill_to_40) + (".a-{ablation}" unless ablation == none)
+                     e.g. s0 · s1.n2 · s0.n0 · s2.a-drop_answer_hop
+Variant              Variant(seed: int, noise: str, ablation: str)       noise: "fill_to_40" | "r{ratio}"
+materialize          materialize(question, variant) -> tuple[Triple, ...]   pure, deterministic, in models/variants.py
+build_prompt         build_prompt(question, condition, order, triples)      the triples come from materialize
+RunConfig            config.variants() -> list[Variant]                      cartesian product of the subgraph: section
+Config               subgraph: {seeds: [0], noise: [fill_to_40], ablation: [none]}   (defaults shown)
+PredictionRecord +   T06: variant, subgraph_seed, noise, ablation, evidence_triples, distractor_triples,
+                          subgraph_sha256, answer_in_context
+                     T04: thinking_stop, loop_period, loop_start_token, reasoning_tokens_generated
+                     T03: station, session, reused_from
+Readers              summary/show/analyze accept records without these fields (old runs)
+```
+
+## Waves and merge order
+
+| Wave | Cards (parallel) | Merge order |
+| --- | --- | --- |
+| 0 | T01 (alone in the code) · T08a (data only) | T01, then T08a |
+| 1 | T02 · T04 · T06 · T03 | T02 → T04 → T06 → T03 |
+| 2 | T05 · T07 · T08b · T10 | T05 → T08b → T07 → T10 |
+| 3 | T09 → T11 (human) → T12 | – |
+
+---
+
+## T01: Clean up the branch, refactor, remove KGE
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** – · **Owns:** everything (runs alone)
+- **Brief:** `main` is the style reference. Clean up the code this branch adds or changes against it
+  (`git diff main...HEAD`), so that it reads as cleanly as `main`. Remove everything about KG embeddings (D1):
+  `src/kg_format_benchmark/kge/`, `llm/soft_prompt.py`, `pipeline/kge_training.py`, `configs/kge.yaml`,
+  `tests/test_kge.py`, `Condition.KG_EMBEDDING`, `Prompt.soft_facts` and the `<kg-embeddings>` placeholder,
+  `Generation.soft_tokens`, `PredictionRecord.soft_tokens`, `kge_dir`, the encoder parts of `runner.py` and the
+  manifest, `HuggingFaceLLM._generate_soft`, `soft_inputs`, `_encode_facts`, the `model`/`tokenizer` properties
+  that only training needs, `cli train-kge`, `slices --split train`, and `build_training_slices` /
+  `training_slice_path`. Also remove the KGE parts of the README, `CLAUDE.md` and `docs/second-phase.md` (add a
+  short "removed in phase 3" note). Then refactor for readability: shorter functions, building the manifest and
+  model settings out of `_run_model`, no inline dict soup, no comments that restate the code. Add a ruff rule set to
+  `pyproject.toml` (start from `E, F, I, UP, B, SIM, RUF`; choose `line-length` so that `main`'s code needs almost no
+  changes) and `[tool.pyright] typeCheckingMode = "standard"` (add `pyright` as a dev dependency with
+  `uv add --dev pyright`). Fix every finding in `src` and `tests`. Do not change behaviour beyond the removal. Do not
+  touch the untracked `pipeline/`, `docs/benchmarks.md` or `docs/pipeline-and-results.md` (O4).
+- **Acceptance:** `grep -ri "kge\|soft_prompt\|kg_embedding\|soft_tokens" src tests configs README.md` finds only
+  the compatibility note. The DoD is green. `uv run kgfb run configs/smoke.yaml --limit 1` still works with
+  `no_kg` + `json`, or the worker states that no GPU or model was available. The report lists every file removed and
+  the diff size against `main` before and after.
+
+## T02: New models, Qwen3.5-4B and Gemma 4 E4B
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/catalog.py`, `llm/device.py`,
+  model loading in `llm/huggingface.py`, `pipeline/naming.py` (aliases), `configs/` model lists, `tests/test_llm.py`
+- **Brief:** Make `Qwen/Qwen3.5-4B` and `google/gemma-4-E4B-it` first-class models (D2): run-folder aliases
+  `qwen4b` / `gemma4b`, thinking on and off, and the release dates checked against the HF API (`createdAt`) and the
+  model cards. Update `GEMMA4_RELEASE` if the official date differs. The target GPU is an RTX 4070 Ti with 12 GB. Qwen
+  4B in bf16 is about 9.3 GB and should fit, but measure the peak memory at a context of 4.8k tokens. Gemma E4B in bf16
+  is about 16 GB and does not fit. Add an optional `device_map`-based offload that keeps the per-layer embedding table
+  (`embed_tokens_per_layer`, or whatever it is called in transformers' Gemma 4) on the CPU and the rest on the GPU.
+  Turn it on per model with `offload: per_layer_embeddings` in the config and record it in the manifest. Verify
+  greedy equivalence: 20 fixed no-thinking prompts with and without offload, compared on a machine that can run both
+  (CPU reference). If offload does not work, document the QAT checkpoint fallback (D2) as a separate catalog entry.
+  Make `dtype: bfloat16` the effective default on CUDA.
+- **Acceptance:** catalog entries and the contamination check pass for all 5 models. A unit test covers the offload
+  device map (built as a pure function, no download). The README Models table is updated. The report gives peak VRAM
+  and tokens/s per model, or "not measured: no GPU", which leaves this item for T11.
+
+## T03: Run architecture for nights on several stations
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 (rebase onto T06 before merge) · **Owns:**
+  `pipeline/runner.py`, `pipeline/run_dir.py`, `pipeline/manifest.py`, new `pipeline/schedule.py` and
+  `pipeline/merge.py`, `cli/`, `scripts/`, `configs/reasoning_*.yaml` (to consolidate), `tests/test_pipeline.py`,
+  `tests/test_cli.py`
+- **Brief:** Make runs safe to stop and resume across nights and stations (D8). It must have:
+  1. `kgfb run CONFIG --run-dir PATH`, which is idempotent: it starts the run, or resumes it if `PATH` exists with
+     the same `config_hash` (refuse on a mismatch).
+  2. `--models KEY…` to run a subset (one model per station) and `--shard K/N` (a stable hash of the work-unit key).
+  3. `--until HH:MM` / `--max-hours H`: before each unit, stop if `now + 1.5 × mean unit seconds` would pass the
+     deadline. The status becomes `paused` and the exit code is 0. SIGINT/SIGTERM (CTRL_BREAK on Windows) finish the
+     current unit, then pause. A second signal aborts.
+  4. Durable appends: `flush` + `os.fsync` per record. On resume, a truncated last line is dropped and logged.
+     A `run.lock` file holds host and pid, with stale-lock detection.
+  5. Work order: model, then round-robin over benchmarks, then question, then (variant × condition), using
+     `config.variants()` from the contract.
+  6. Prompt dedupe: a unit whose rendered prompt was already generated for that model reuses the reply and gets
+     `reused_from`. This covers `no_kg` across seeds, noise levels and ablations.
+  7. Canary: at the start of each session, 8 fixed no-thinking prompts per model are compared with `canary.jsonl`
+     (written by the first session). A mismatch is logged and stored in the manifest, which catches drift across
+     stations.
+  8. Each session appended to the manifest: host, GPU name and VRAM, driver, CUDA, torch and transformers versions,
+     git commit, start, stop, reason, units done.
+  9. `kgfb status RUN_DIR`: done/total per model and benchmark, and the ETA.
+  10. `kgfb merge OUT RUN_DIR…`: checks for the same `config_hash` and slice hashes, takes the union by key, reports
+      duplicates whose replies differ, and writes the summary.
+  11. A CUDA OOM empties the cache and retries once, then writes an error record.
+  12. Thin night wrappers `scripts/night.sh` (cron) and `scripts/night.ps1` (Task Scheduler), with an install example
+      in the README. They replace `scripts/run_reasoning.sh` and `configs/reasoning_<model>.yaml`.
+  Keep the runner readable: scheduling, durability and merging each go in their own module.
+- **Acceptance:** with a fake LLM, the tests show that start, pause at the deadline, resume and finish give the same
+  `predictions.jsonl` as one uninterrupted run (same keys, same order of rows within a session). The tests cover a
+  truncated last line, a lock conflict, shard disjointness and union, a merge conflict report, and dedupe. The README
+  has a "Night runs" section. The DoD is green.
+
+## T04: 4k thinking and the loop guard
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/thinking.py`, `llm/reasoning.py`,
+  new `llm/loops.py`, the generation path in `llm/huggingface.py`, thinking fields in `pipeline/records.py`, the
+  `generation:` section of `pipeline/config.py`, the loop columns in `pipeline/summary.py`, `tests/test_thinking.py`,
+  new `tests/test_loops.py`
+- **Brief:** Implement D3. `DEFAULT_THINKING_BUDGET = 4096` and update the configs and README.
+  `llm/loops.py: find_loop(token_ids, *, min_repeats=3, max_period=256, min_span=24) -> Loop | None` is a pure
+  function. A loop is a tail made of at least `min_repeats` back-to-back copies of one block of length `period` with
+  `period × repeats ≥ min_span`. It returns the start of the first copy, the period and the number of repeats. Add a
+  `transformers.StoppingCriteria` that checks it every 8 steps on the last `max_period × min_repeats` ids and works
+  per row of a batch (T05 may batch). In the thinking phase, a detected loop cuts the ids to `start + period`, then
+  `FORCED_END_NOTE` and the closing delimiter are appended and the model answers, exactly as at the budget.
+  Records: `thinking_stop`, `loop_period`, `loop_start_token`, `reasoning_tokens` (kept) and
+  `reasoning_tokens_generated` (decoded). Config: `generation.loop_guard: {enabled, min_repeats, max_period,
+  min_span}`, recorded in the manifest. The summary gets a `loop_rate` and a `thinking_stop` breakdown per condition.
+  Add `kgfb loops RUN_DIR [--min-repeats …]`, which replays `find_loop` on stored reasoning (re-tokenized with the
+  model's tokenizer) and prints detections and tokens saved per condition, to tune the guard on old runs. The answer
+  phase keeps 48 tokens and no guard.
+- **Acceptance:** unit tests cover: no false positive on non-repeating text and on legitimate lists of distinct
+  triples; period-1 and period-31 loops are detected; `min_span` is respected; with a fake `complete`, a trace that
+  does not loop is bit-identical with the guard on or off; a looping trace is cut and answered.
+  `kgfb loops` on the run from the evidence above reports about 22% detections at the default settings. The DoD is
+  green.
+
+## T05: Throughput gate
+
+- **Status:** todo · **Agent:** kgfb-worker, plus a human for GPU measurements · **Depends:** T02, T04 (O1 answered)
+  · **Owns:** new `llm/` backend modules, `generation.backend` / `generation.batch_size` in config, new
+  `scripts/bench_throughput.py`, `pyproject.toml` optional dependency group
+- **Brief:** 15.7 tokens/s makes the thinking grid infeasible (see Compute budget). On one RTX 4070 Ti, measure
+  tokens/s and peak VRAM for all 5 models with a 700-token prompt and a 4096-token completion:
+  (a) the current backend;
+  (b) HF with the fast kernels for Qwen3.5's linear-attention layers (`flash-linear-attention`, `causal-conv1d`),
+      if transformers logs that it falls back to the slow path;
+  (c) HF batched `generate` with left padding, batch sizes 4/8/16, batches grouped by prompt length, with the loop
+      guard per row;
+  (d) vLLM (Linux or WSL2) with prefix caching. The loop guard runs as a chunked check every 256 tokens, cutting at
+      the detected position.
+  Equivalence against (a): exact match of greedy no-thinking replies on 200 slice prompts, the Hits@1 difference,
+  and for 30 thinking traces the first token where they diverge. Implement the fastest option that has an exact
+  match ≥97% and no Hits@1 difference beyond ±1 point, behind `generation.backend` (default unchanged until the
+  pilot). The same backend and batch policy must be used for every condition and model of a campaign.
+- **Acceptance:** `scripts/bench_throughput.py` reproduces the table. The table and the chosen backend go into the
+  card outcome and `docs/phase3.md`. The new backend passes the existing LLM tests with a fake model. The DoD is
+  green.
+
+## T06: Slices v2: evidence, seeds, noise and ablation variants
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `benchmarks/**`, `models/questions/**`,
+  `models/types.py`, new `models/variants.py`, `prompts/builder.py`, the `subgraph:` section and `variants()` in
+  `pipeline/config.py`, the variant fields in `pipeline/records.py`, `data/slices/*.jsonl` (rebuilt),
+  `tests/test_distractors.py`, `tests/test_slice_*.py`, new `tests/test_variants.py`
+- **Brief:** Implement D4–D6 and the interface contract.
+  1. Separate seeds: `--question-seed` (default 0) picks the questions, and the question ids must equal the current
+     `data/slices/*.jsonl`. Distractor sampling no longer shares that RNG.
+  2. Slice schema v2 (`"schema": 2`; reading a v1 slice fails with a clear message). Each question stores `evidence`
+     (unique and in the source order) and a `distractor_pool`: up to 200 distractor-safe candidates, nearby ones
+     first (they touch an evidence entity), then a fallback sample from the benchmark pool drawn with the question
+     seed. The `(head, relation)` / `(relation, tail)` safety rule is applied once. This merges the two subgraph
+     builders.
+  3. `materialize(question, Variant)`: a seeded ranking of the pool (nearby first, each part shuffled with
+     `Random(f"{question.id}|{seed}")`). Then the noise level: `fill_to_40` takes `max(0, 40 − |E|)`, and `r{ratio}`
+     takes `round(ratio × |E|)` from the top of the ranking, so higher levels are supersets. Then the ablation: drop
+     the evidence triples that contain a gold answer, a topic entity, one seeded random evidence triple, or all of
+     them. Then the order: sort by `sha256(f"{seed}|{question.id}|{triple}")`, which keeps the relative order the
+     same across levels and ablations. Distractors are never cut to make room. Evidence beyond 40 triples stays.
+  4. Records get the variant fields from the contract, including `answer_in_context` (a gold answer or alias appears
+     as a head or tail in the materialized triples).
+  5. `prompts/builder.py` takes the materialized triples. Prompt wording does not change.
+  6. Rebuild the three open-answer slices. Report the pool sizes and how many questions could not reach `r8` (pool
+     too small).
+- **Acceptance:** property tests: nested noise levels, order stability, safety of every pool triple, ablation removes
+  exactly the specified triples, `materialize` is deterministic, and different seeds give different distractors on
+  real slices. Question ids are unchanged. The README "Experiments" section documents `subgraph:`. The DoD is green.
+
+## T07: Noise audit (measurement)
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T06 · **Owns:** new `analysis/noise.py`,
+  `kgfb noise-audit` in `cli/` (small, additive), `docs/noise-audit.md`
+- **Brief:** Measure how much noise the current setup adds, per benchmark and per hop count: \|E\|, \|D\| and the
+  noise share \|D\|/\|S\| at `fill_to_40`; the share of nearby vs fallback distractors; distractors that name a gold
+  answer or a topic entity; how often distractor relations also appear in the evidence; and the token share of the
+  noise in the prompt per format (with each model's tokenizer, or one reference tokenizer if downloads are not
+  allowed). Compare with the native subgraphs the benchmarks ship (HiddenPathQA graphs, RoG-style `graph` fields
+  where available): how noisy is the benchmark's own context? Close with a short recommendation on whether the D5
+  levels cover the realistic range.
+- **Acceptance:** `uv run kgfb noise-audit` regenerates the tables in `docs/noise-audit.md` deterministically. The DoD
+  is green.
+
+## T08a: Natural-language templates (data)
+
+- **Status:** todo · **Agent:** verbalizer · **Depends:** – · **Owns:** `data/verbalization/*.yaml`
+- **Brief:** Follow the verbalizer agent's procedure for every relation in the current `data/slices` of
+  BioStrat-QA, HiddenPathQA and ChronoQG (about 420 relations), including temporal variants for ChronoQG.
+- **Acceptance:** 0 relations without a template. Every template inserts `{head}` and `{tail}` once and verbatim.
+  The self-review counts are reported (100 sentences per benchmark, 0 `wrong`).
+
+## T08b: `natural_language` condition from templates
+
+- **Status:** todo · **Agent:** kgfb-worker (asks the verbalizer to fill coverage gaps) · **Depends:** T01, T06,
+  T08a · **Owns:** `models/formats/natural_language.py`, new `models/formats/natural_language_naive.py`,
+  `models/conditions.py`, `models/formats/__init__.py`, `prompts/` (passing the benchmark to the format),
+  `kgfb verbalization check` in `cli/`, `tests/test_formats.py`
+- **Brief:** Implement D7. `natural_language` renders each triple with its benchmark's template, in the given order,
+  joined by spaces. The renderer stays a pure function of `(triples, templates)`. The old renderer becomes
+  `natural_language_naive`. `kgfb verbalization check` runs over every triple that any variant can produce (evidence
+  plus the whole `distractor_pool`) and fails on a missing relation, a missing placeholder or a name that is not
+  verbatim. Re-run the verbalizer for the relations that only appear in the v2 pools. A missing template at run time
+  is a config validation error, never a silent fallback.
+- **Acceptance:** check reports 0 problems on all three benchmarks. Golden tests cover a plain and a temporal triple
+  per benchmark. Edge list, JSON and Turtle output is unchanged (snapshot). The DoD is green.
+
+## T09: Experiment plan and configs
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (O3 answered) · **Owns:**
+  `configs/` (one folder `configs/phase3/`; old presets reduced to smoke, pilot, full), `docs/phase3.md` (plan part)
+- **Brief:** Write `configs/phase3/{pilot,main,main_thinking,noise,ablation}.yaml` with the priorities from the
+  Compute budget section. Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
+  Use the T05 numbers and `--dry-run` (or `kgfb status` on an empty run) to estimate GPU hours per config. Write a
+  station schedule (which model on which station, how many nights) into `docs/phase3.md`, with copy-paste night
+  commands.
+- **Acceptance:** every config validates (contamination check, all variants, all conditions). The estimates and the
+  schedule are in the docs. The DoD is green.
+
+## T10: Analysis and statistics
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T03, T06 · **Owns:** new `analysis/` package (except
+  `noise.py`), `kgfb analyze` in `cli/`, `pyproject.toml` (`statsmodels` if needed), new `tests/test_analysis.py`
+- **Brief:** `kgfb analyze RUN_DIR… --out reports/<name>` writes CSV and Markdown:
+  - Hits@1 and F1 (strict and alias) per benchmark × model × condition: the mean over seeds, the spread across seeds,
+    and a 95% CI from a cluster bootstrap over questions (2000 resamples, seed 0).
+  - Paired tests against a reference format: exact McNemar per seed, Cochran's Q across formats, Holm correction.
+  - A mixed-effects logistic model `hit ~ condition * model + (1 | question) + (1 | seed)`, or GEE if mixed effects
+    do not converge, with the choice stated.
+  - Rank stability (RQ4): Kendall's τ of the model rankings across formats and seeds.
+  - Noise curves (Hits@1 against r per format) and the ablation reply classes from D6. Replies are classified from
+    the records plus `materialize`, as a pure function `classify_reply`.
+  - Loop rate and `thinking_stop` per format, and Hits@1 at equal prompt-token budget.
+  Everything must be recomputable from `predictions.jsonl` and the slices alone.
+- **Acceptance:** unit tests on small synthetic records with known answers (a McNemar value checked by hand,
+  bootstrap determinism, the classification cases). The DoD is green.
+
+## T11: Pilot on the stations (human)
+
+- **Status:** todo · **Agent:** human (prepared by the scrum master) · **Depends:** T09, T10
+- **Brief:** One night: `configs/phase3/pilot.yaml` (10 questions per benchmark, all 10 model configs, seed 0, main
+  conditions) on two stations, with the canary compared across them. Measure: the rate at which thinking closes on
+  its own at 4k, the loop rate, mean tokens, seconds per unit, OOMs, and equal canaries. The scrum master then freezes
+  the loop-guard parameters and the backend, updates the Compute budget, and starts P1.
+- **Acceptance:** a pilot report in `docs/phase3.md`, frozen parameters in the configs, and the user's go for P1.
+
+## T12: Final documentation
+
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T11 · **Owns:** `README.md`, `CLAUDE.md`, `docs/phase3.md`
+- **Brief:** Bring the README (models, conditions, `subgraph:`, night runs, analyze), `CLAUDE.md` (formats list,
+  models, KGE removed, run architecture) and `docs/phase3.md` (what changed and why, in the style of
+  `docs/second-phase.md`) up to date. Remove statements that are no longer true.
+- **Acceptance:** every command in the README works on a fresh clone (smoke level). The DoD is green.
