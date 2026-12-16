@@ -1,0 +1,987 @@
+# Natural-language templates for HiddenPathQA (Wikidata), one per relation (card T08a, decision D7).
+# {head} and {tail} are replaced verbatim by the triple's head and tail; nothing else is changed.
+# Triples follow Wikidata's (subject, property, value) direction, checked against the `examples`.
+# A name that ends with a period (e.g. "Washington, D.C.") gives ".." at the end of the sentence; names stay verbatim.
+# `examples` are real triples from data/slices/HiddenPathQA.jsonl (head | relation | tail) that were rendered and read.
+
+"academic degree":
+  template: "{head} held the academic degree {tail}."
+  examples: ["Carl Linnaeus | academic degree | Doctor of Medicine"]
+"active ingredient in":
+  template: "{head} is an active ingredient in {tail}."
+  examples: ["thyrotropin alfa | active ingredient in | Thyrogen", "nimodipine | active ingredient in | Nymalize"]
+"affiliation":
+  template: "{head} is affiliated with {tail}."
+  examples: ["WikiProject PCC Wikidata Pilot/Smithsonian Libraries African Ethnic Groups | affiliation | Smithsonian Libraries and Archives", "CIMT-DT | affiliation | TVA"]
+"afflicts":
+  template: "{head} afflicts {tail}."
+  examples: ["smallpox | afflicts | human", "HIV infection | afflicts | Homo sapiens"]
+"allegiance":
+  template: "{head} has allegiance to {tail}."
+  examples: ["George V | allegiance | United Kingdom", "His Majesty's Naval Service | allegiance | Charles III"]
+"anatomical location":
+  template: "{head} has the anatomical location {tail}."
+  examples: ["thyroid cancer | anatomical location | thyroid gland", "breast cancer | anatomical location | female breast"]
+"anthem":
+  template: "{tail} is the anthem of {head}."
+  examples: ["Edward VIII | anthem | God Save the King", "Kingdom of Great Britain | anthem | God Save the King"]
+"antiparticle":
+  template: "{tail} is the antiparticle of {head}."
+  examples: ["quark or lepton | antiparticle | antiquark or antilepton", "antiquark | antiparticle | quark"]
+"appears in the heritage monument list":
+  template: "{head} appears in the heritage monument list {tail}."
+  examples: ["Gardens of Charlottenburg Palace | appears in the heritage monument list | Cultural heritage monuments in Berlin-Charlottenburg"]
+"applies to jurisdiction":
+  template: "{head} applies to the jurisdiction of {tail}."
+  examples: ["Registered association (eingetragener Verein) | applies to jurisdiction | Germany", "Coat of arms of Germany | applies to jurisdiction | Germany"]
+"appointed by":
+  template: "{head} is appointed by {tail}."
+  examples: ["Minister of Justice | appointed by | Governor-General of New Zealand"]
+"architect":
+  template: "{tail} is an architect of {head}."
+  examples: ["The Met | architect | WOHA", "Metropolitan Opera House | architect | J. Cleaveland Cady"]
+"architectural style":
+  template: "{head} has the architectural style {tail}."
+  examples: ["Ambassador Bridge | architectural style | Art Deco"]
+"archives at":
+  template: "The archives of {head} are held at {tail}."
+  examples: ["Hamburg | archives at | State Archives of the Free and Hanseatic City of Hamburg", "Alaska | archives at | Alaska State Archives"]
+"arterial supply":
+  template: "{tail} supplies arterial blood to {head}."
+  examples: ["foot | arterial supply | dorsalis pedis artery", "tongue | arterial supply | lingual artery"]
+"aspect ratio (w:h)":
+  template: "{head} has the aspect ratio (w:h) {tail}."
+  examples: ["flag of Brazil | aspect ratio (w:h) | 10:7"]
+"athletics program":
+  template: "{tail} is an athletics program of {head}."
+  examples: ["McGill University | athletics program | McGill Redbirds and Martlets", "McGill University | athletics program | McGill Martlets"]
+"attested in":
+  template: "{head} is attested in {tail}."
+  examples: ["Jacqueline | attested in | frequency of first names in the Netherlands, 2010", "Henrietta | attested in | list of the most frequent given names at birth in Rotterdam (1811–1913)"]
+"author":
+  template: "{tail} is an author of {head}."
+  examples: ["The World Encyclopedia of Flags | author | Alfred Znamierowski", "Otto's encyclopedia | author | group of authors"]
+"authority":
+  template: "{tail} is an authority of {head}."
+  examples: ["Organisation internationale de la Francophonie | authority | Secretary-General of the Organisation internationale de la Francophonie", "Organisation internationale de la Francophonie | authority | Sommet de la francophonie"]
+"award received":
+  template: "{head} received {tail}."
+  examples: ["Alexander Graham Bell | award received | National Inventors Hall of Fame", "Champollion Museum | award received | musée de France"]
+"based on":
+  template: "{head} is based on {tail}."
+  examples: ["Brockhaus and Efron Encyclopedic Dictionary | based on | Meyers Konversations-Lexikon", "Wikipedia:Vital articles/Level/4 | based on | Wikipedia:Vital articles"]
+"basic form of government":
+  template: "{head} has the basic form of government {tail}."
+  examples: ["Kingdom of France | basic form of government | absolute monarchy"]
+"basionym of":
+  template: "{head} is the basionym of {tail}."
+  examples: ["Cereus dybowskii | basionym of | Espostoopsis dybowskii", "Mammillaria fissurata | basionym of | Ariocarpus fissuratus"]
+"biological process":
+  template: "{head} is involved in the biological process {tail}."
+  examples: ["Phosphoinositide-3-kinase regulatory subunit 1 | biological process | extrinsic apoptotic signaling pathway via death domain receptors", "estrogen receptor 1 | biological process | chromatin remodeling"]
+"candidacy in election":
+  template: "{head} was a candidate in {tail}."
+  examples: ["Adolf Hitler | candidacy in election | 1936 German parliamentary election and referendum"]
+"capital":
+  template: "{tail} is the capital of {head}."
+  examples: ["Quebec | capital | Quebec City", "Témiscamingue | capital | Ville-Marie"]
+"capital of":
+  template: "{head} is the capital of {tail}."
+  examples: ["Hamburg | capital of | Bouches-de-l'Elbe", "Ville-Marie | capital of | Témiscamingue"]
+"catalog":
+  template: "{head} is listed in the catalog {tail}."
+  examples: ["amantadine hydrochloride | catalog | CAS COVID-19 Anti-Viral Candidate Compounds", "metisazone | catalog | CAS COVID-19 Anti-Viral Candidate Compounds"]
+"cause of death":
+  template: "The cause of death of {head} was {tail}."
+  examples: ["Alexander Graham Bell | cause of death | diabetes", "Paul of Greece | cause of death | stomach cancer"]
+"cell component":
+  template: "{head} is located in the cell component {tail}."
+  examples: ["estrogen receptor 1 | cell component | nucleus", "F-box and leucine-rich repeat protein 22 | cell component | Z discdkac"]
+"central bank":
+  template: "{tail} is the central bank of {head}."
+  examples: ["Canada | central bank | Bank of Canada"]
+"characteristic of":
+  template: "{head} is a characteristic of {tail}."
+  examples: ["heritability | characteristic of | heredity", "definition | characteristic of | word or phrase"]
+"child":
+  template: "{head} is a parent of {tail}."
+  examples: ["Marjorie Frances Blair | child | Lucy P. Dakin", "Richard Walmesley Blair | child | George Orwell"]
+"child organization or unit":
+  template: "{tail} is a child organization or unit of {head}."
+  examples: ["Saxony State Archives | child organization or unit | Library branch of the Saxony State Archives in Chemnitz", "McGill University | child organization or unit | McGill University School of Information Studies"]
+"chromosome":
+  template: "{head} is located on {tail}."
+  examples: ["PIK3R1 | chromosome | human chromosome 5", "TSHR | chromosome | human chromosome 14"]
+"cites appendix":
+  template: "{head} is listed in {tail}."
+  examples: ["Espostoopsis dybowskii | cites appendix | Appendix II of CITES", "Ariocarpus | cites appendix | Appendix I of CITES"]
+"cnc film rating (france)":
+  template: "{head} has the CNC film rating (France) {tail}."
+  examples: ["Artemisia | cnc film rating (france) | no age restriction"]
+"coat of arms":
+  template: "{tail} is the coat of arms of {head}."
+  examples: ["Quebec | coat of arms | coat of arms of Quebec", "Kingdom of Great Britain | coat of arms | Royal coat of arms of Great Britain"]
+"code of nomenclature":
+  template: "{head} is governed by the code of nomenclature {tail}."
+  examples: ["Cichlidae | code of nomenclature | International Code of Zoological Nomenclature", "Galaxiidae | code of nomenclature | International Code of Zoological Nomenclature"]
+"coextensive with":
+  template: "{head} is coextensive with {tail}."
+  examples: ["France | coextensive with | France"]
+"collection items at":
+  template: "{head} has collection items at {tail}."
+  examples: ["Carl Linnaeus | collection items at | Natural History Museum"]
+"color":
+  template: "{head} has the color {tail}."
+  examples: ["flag of Montreal | color | red"]
+"composer":
+  template: "{tail} is the composer of {head}."
+  examples: ["Firmament | composer | Maclaine Diemer"]
+"connects with":
+  template: "{head} connects with {tail}."
+  examples: ["Eisengasse | connects with | Schifflände"]
+"contains":
+  template: "{head} contains {tail}."
+  examples: ["financial record | contains | economic information"]
+"contains settlement":
+  template: "{head} contains the settlement {tail}."
+  examples: ["Athens Municipality | contains settlement | Athens"]
+"contains the administrative territorial entity":
+  template: "{head} contains the administrative territorial entity {tail}."
+  examples: ["Berkshire | contains the administrative territorial entity | Windsor and Maidenhead", "Metro Vancouver Regional District | contains the administrative territorial entity | Bowen Island"]
+"contains the statistical territorial entity":
+  template: "{head} contains the statistical territorial entity {tail}."
+  examples: ["United States | contains the statistical territorial entity | United States Minor Outlying Islands"]
+"continent":
+  template: "{head} is on the continent {tail}."
+  examples: ["Weimar Republic | continent | Europe", "Hamburg | continent | Europe"]
+"contributed to creative work":
+  template: "{head} contributed to the creative work {tail}."
+  examples: ["Leslie Stephen | contributed to creative work | Popular Science", "Mary, Queen of Scots | contributed to creative work | Femmes-Poëtes de la France"]
+"copyright license":
+  template: "{head} has the copyright license {tail}."
+  examples: ["Metropolitan Museum of Art Tagging Vocabulary | copyright license | Creative Commons CC0 License"]
+"copyright status":
+  template: "{head} has the copyright status {tail}."
+  examples: ["Metropolitan Museum of Art Tagging Vocabulary | copyright status | copyrighted, dedicated to the public domain by copyright holder", "Flora Sinensis | copyright status | public domain"]
+"copyright status as a creator":
+  template: "{head} has the copyright status as a creator {tail}."
+  examples: ["Jean-François Champollion | copyright status as a creator | copyrights on works have expired", "Mary, Queen of Scots | copyright status as a creator | copyrights on works have expired"]
+"country":
+  template: "{head} is in the country {tail}."
+  examples: ["WikiProject PCC Wikidata Pilot/University of Washington | country | United States", "Aerial Experiment Association | country | Canada"]
+"country of citizenship":
+  template: "{head} is a citizen of {tail}."
+  examples: ["George Orwell | country of citizenship | United Kingdom of Great Britain and Ireland", "Richard Blair | country of citizenship | United Kingdom"]
+"country of origin":
+  template: "{head} has the country of origin {tail}."
+  examples: ["Brockhaus and Efron Encyclopedic Dictionary | country of origin | Russian Empire", "Date | country of origin | Sweden"]
+"creator":
+  template: "{tail} is a creator of {head}."
+  examples: ["Portrait of a man | creator | Jacopo Tintoretto", "Govdirectory | creator | Albin Larsson"]
+"criterion used":
+  template: "{head} uses the criterion {tail}."
+  examples: ["breast cancer | criterion used | transforming growth factor"]
+"crosses":
+  template: "{head} crosses {tail}."
+  examples: ["Ambassador Bridge | crosses | Detroit River"]
+"culture":
+  template: "{tail} is the culture of {head}."
+  examples: ["Italy | culture | culture of Italy"]
+"currency":
+  template: "{head} uses the currency {tail}."
+  examples: ["British Columbia | currency | Canadian dollar", "German Confederation | currency | Reichsthaler"]
+"dedicated to":
+  template: "{head} is dedicated to {tail}."
+  examples: ["Champollion Museum | dedicated to | Jean-François Champollion", "Champollion Museum | dedicated to | Jacques-Joseph Champollion"]
+"demographics of topic":
+  template: "{tail} covers the demographics of {head}."
+  examples: ["Washington, D.C. | demographics of topic | demographics of Washington, D.C.", "Michigan | demographics of topic | demographics of Michigan"]
+"depicted by":
+  template: "{head} is depicted by {tail}."
+  examples: ["male | depicted by | Portrait of a man", "Anne of Great Britain | depicted by | Queen Anne; William, Duke of Gloucester"]
+"depicts":
+  template: "{head} depicts {tail}."
+  examples: ["Queen Anne; William, Duke of Gloucester | depicts | Anne of Great Britain", "Queen Anne (1665–1714) in Garter Robes | depicts | Anne of Great Britain"]
+"depositary":
+  template: "{tail} is the depositary of {head}."
+  examples: ["CITES | depositary | Swiss Federal Council"]
+"development of anatomical structure":
+  template: "{tail} is the development of {head}."
+  examples: ["cell | development of anatomical structure | cell development"]
+"diplomatic relation":
+  template: "{head} has diplomatic relations with {tail}."
+  examples: ["New Zealand | diplomatic relation | Taiwan"]
+"director / manager":
+  template: "{tail} is the director or manager of {head}."
+  examples: ["International Atomic Energy Agency | director / manager | Rafael Grossi"]
+"disease transmission process":
+  template: "{head} has the disease transmission process {tail}."
+  examples: ["gonorrhea | disease transmission process | sexually transmitted infection"]
+"disjoint union of":
+  template: "{head} is a disjoint union of {tail}."
+  examples: ["mother | disjoint union of | list of values as qualifiers", "fixed-order class | disjoint union of | list of values as qualifiers"]
+"doctoral advisor":
+  template: "{tail} is the doctoral advisor of {head}."
+  examples: ["Jean-François Champollion | doctoral advisor | Antoine Isaac Silvestre de Sacy"]
+"doctoral student":
+  template: "{tail} is a doctoral student of {head}."
+  examples: ["Antoine Isaac Silvestre de Sacy | doctoral student | Jean-François Champollion"]
+"documentation files at":
+  template: "Documentation files about {head} are held at {tail}."
+  examples: ["Mary, Queen of Scots | documentation files at | SAPA Foundation, Swiss Archive of the Performing Arts"]
+"does not have characteristic":
+  template: "{head} does not have the characteristic {tail}."
+  examples: ["hypothetical entity | does not have characteristic | verification"]
+"does not have part":
+  template: "{head} does not have {tail} as a part."
+  examples: ["baryonic matter | does not have part | antimatter", "ordinary matter | does not have part | antiquark"]
+"drainage basin":
+  template: "{head} is in the drainage basin {tail}."
+  examples: ["Germany | drainage basin | Weser Basin"]
+"drug or therapy used for treatment":
+  template: "{tail} is a drug or therapy used to treat {head}."
+  examples: ["smallpox | drug or therapy used for treatment | tecovirimat", "major depressive disorder | drug or therapy used for treatment | selective serotonin reuptake inhibitor"]
+"economy of topic":
+  template: "{tail} covers the economy of {head}."
+  examples: ["Ukraine | economy of topic | economy of Ukraine", "Vancouver | economy of topic | economy of Vancouver"]
+"edition or translation of":
+  template: "{head} is an edition or translation of {tail}."
+  examples: ["Wikipedia language edition | edition or translation of | Wikipedia", "Encyclopædia Britannica Tenth Edition | edition or translation of | Encyclopædia Britannica"]
+"editor":
+  template: "{tail} is an editor of {head}."
+  examples: ["History of Ming | editor | Zhang Tingyu", "International Code of Botanical Nomenclature (Tokyo Code) | editor | Richard Piers Trehane"]
+"educated at":
+  template: "{head} was educated at {tail}."
+  examples: ["Alexander Graham Bell | educated at | Royal High School, Bath", "Yoshua Bengio | educated at | McGill University"]
+"electrical plug type":
+  template: "{head} uses the electrical plug type {tail}."
+  examples: ["Madagascar | electrical plug type | AC power plugs and sockets: British and related types"]
+"eligible recipient":
+  template: "{tail} is an eligible recipient of {head}."
+  examples: ["Albert Medal | eligible recipient | person"]
+"emergency phone number":
+  template: "{head} has the emergency phone number {tail}."
+  examples: ["Italy | emergency phone number | 113"]
+"employer":
+  template: "{head} was employed by {tail}."
+  examples: ["Alexander Graham Bell | employer | Smithsonian Institution", "Jürgen von Beckerath | employer | University of Münster"]
+"encoded by":
+  template: "{head} is encoded by {tail}."
+  examples: ["Phosphoinositide-3-kinase regulatory subunit 1 | encoded by | PIK3R1", "Thyroid stimulating hormone receptor | encoded by | TSHR"]
+"encodes":
+  template: "{head} encodes {tail}."
+  examples: ["lhcgr | encodes | Luteinizing hormone/choriogonadotropin receptor", "tshr | encodes | Thyroid stimulating hormone receptor"]
+"endemic to":
+  template: "{head} is endemic to {tail}."
+  examples: ["Scinax eurydice | endemic to | Brazil"]
+"executive body":
+  template: "{tail} is the executive body of {head}."
+  examples: ["Fuchien | executive body | Fujian Provincial Government"]
+"expressed in":
+  template: "{head} is expressed in {tail}."
+  examples: ["ESR1 | expressed in | ectocervix", "Fbxl22 | expressed in | tongue"]
+"fabrication method":
+  template: "{head} has the fabrication method {tail}."
+  examples: ["open data | fabrication method | open data project"]
+"facet of":
+  template: "{head} is a facet of {tail}."
+  examples: ["edit | facet of | editing", "MediaWiki project namespace | facet of | MediaWiki data model"]
+"family":
+  template: "{head} belongs to the family {tail}."
+  examples: ["Ahmose-Nefertari | family | Eighteenth Dynasty of Egypt", "Charlotte Jemima FitzRoy | family | House of Stuart"]
+"family name":
+  template: "{head} has the family name {tail}."
+  examples: ["Richard Blair | family name | Blair", "Charles Darnley | family name | Darnley"]
+"family name identical to this given name":
+  template: "{tail} is a family name identical to the given name {head}."
+  examples: ["Henry | family name identical to this given name | Henry"]
+"father":
+  template: "{tail} is the father of {head}."
+  examples: ["Marjorie Frances Blair | father | Richard Walmesley Blair", "Jane Frances Dakin | father | Humphrey Burns Dakin"]
+"feast day":
+  template: "{head} has the feast day {tail}."
+  examples: ["Charles I of England | feast day | January 30"]
+"field of this occupation":
+  template: "{head} is an occupation in the field of {tail}."
+  examples: ["egyptologist | field of this occupation | Egyptology", "scientist | field of this occupation | science"]
+"field of work":
+  template: "{head} has the field of work {tail}."
+  examples: ["Artemisia Gentileschi | field of work | painting", "Internet Dictionary of Polish Surnames | field of work | family name"]
+"flag":
+  template: "{tail} is the flag of {head}."
+  examples: ["Washington, D.C. | flag | flag of Washington, D.C.", "British Columbia | flag | flag of British Columbia"]
+"followed by":
+  template: "{head} is followed by {tail}."
+  examples: ["Fire | followed by | Metal", "Aerial Experiment Association | followed by | Canadian Aerodrome Company"]
+"follows":
+  template: "{head} follows {tail}."
+  examples: ["Canadian Aerodrome Company | follows | Aerial Experiment Association", "High Renaissance | follows | Early Renaissance"]
+"form of creative work":
+  template: "{head} has the form of creative work {tail}."
+  examples: ["The New Student's Reference Work | form of creative work | encyclopedia", "Conversations-Lexikon mit vorzüglicher Rücksicht auf die gegenwärtigen Zeiten | form of creative work | encyclopedia"]
+"found in taxon":
+  template: "{head} is found in the taxon {tail}."
+  examples: ["PIK3R1 | found in taxon | Homo sapiens", "Thyroid stimulating hormone receptor | found in taxon | Homo sapiens"]
+"foundational text":
+  template: "{tail} is a foundational text of {head}."
+  examples: ["British Columbia | foundational text | British Columbia Act, 1866", "United States Food and Drug Administration | foundational text | Federal Food, Drug, and Cosmetic Act"]
+"founded by":
+  template: "{head} was founded by {tail}."
+  examples: ["Aerial Experiment Association | founded by | Alexander Graham Bell", "Blue Ant Media | founded by | Michael MacMillan"]
+"founder":
+  template: "{tail} is a founder of {head}."
+  examples: ["Aerial Experiment Association | founder | Mabel Gardiner Hubbard", "Metropolitan Museum of Art | founder | John Taylor Johnston"]
+"gait":
+  template: "{head} has the gait {tail}."
+  examples: ["Homo sapiens | gait | human gait"]
+"genetic association":
+  template: "{head} has a genetic association with {tail}."
+  examples: ["PIK3R1 | genetic association | SHORT syndrome", "SHORT syndrome | genetic association | PIK3R1"]
+  notes: "Stored in both directions (GBA | genetic association | Gaucher's disease, breast cancer | genetic association | CCDC88C); the wording is symmetric."
+"genre":
+  template: "{head} has the genre {tail}."
+  examples: ["Lällekönig | genre | Percent for Art", "Otto's encyclopedia | genre | encyclopedia"]
+"gens":
+  template: "{head} belongs to the gens {tail}."
+  examples: ["Claudius | gens | Claudia gens"]
+"geography of topic":
+  template: "{tail} covers the geography of {head}."
+  examples: ["Washington, D.C. | geography of topic | geography of Washington, D.C.", "food | geography of topic | geography of food"]
+"given name":
+  template: "{head} has the given name {tail}."
+  examples: ["Jane Frances Dakin | given name | Jane", "Marjorie Frances Blair | given name | Marjorie"]
+"given name version for other gender":
+  template: "{tail} is the version of the given name {head} for the other gender."
+  examples: ["Henrique | given name version for other gender | Henriqueta", "Galileo | given name version for other gender | Galilea"]
+"godparent":
+  template: "{tail} is a godparent of {head}."
+  examples: ["James VI and I | godparent | Elizabeth I of England", "Louise, Princess Royal | godparent | Frederick William, Elector of Hesse"]
+"grammatical option indicates":
+  template: "{head} indicates {tail}."
+  examples: ["imperative | grammatical option indicates | command", "interrogative | grammatical option indicates | question"]
+"grants":
+  template: "{head} grants {tail}."
+  examples: ["Royal Society | grants | awards of the Royal Society (London)"]
+"hair color":
+  template: "{head} has the hair color {tail}."
+  examples: ["Bram Stoker | hair color | red hair"]
+"handedness":
+  template: "{head} has the handedness {tail}."
+  examples: ["Aristotle | handedness | left-handedness"]
+"hardiness of plant":
+  template: "{head} has the plant hardiness {tail}."
+  examples: ["Cydonia oblonga | hardiness of plant | 5"]
+"has active ingredient":
+  template: "{head} has the active ingredient {tail}."
+  examples: ["Thyrogen | has active ingredient | thyrotropin alfa", "Dopram | has active ingredient | doxapram"]
+"has basionym":
+  template: "{head} has the basionym {tail}."
+  examples: ["Ariocarpus fissuratus | has basionym | Mammillaria fissurata"]
+"has cabinet":
+  template: "{head} has the cabinet {tail}."
+  examples: ["Quebec | has cabinet | Executive Council of Quebec", "Ontario | has cabinet | Executive Council of Ontario"]
+"has cause":
+  template: "{head} is caused by {tail}."
+  examples: ["activity | has cause | being", "pattern in nature | has cause | auto-organisation"]
+"has characteristic":
+  template: "{head} has the characteristic {tail}."
+  examples: ["male and female | has characteristic | gender binary", "human | has characteristic | self-consciousness"]
+"has contributing factor":
+  template: "{tail} is a contributing factor to {head}."
+  examples: ["information | has contributing factor | accuracy and precision", "clinical finding | has contributing factor | clinical sign"]
+"has edition or translation":
+  template: "{head} has the edition or translation {tail}."
+  examples: ["Meyers Konversations-Lexikon | has edition or translation | Meyers Konversations-Lexikon, 5. Auflage", "Open GLAM Survey | has edition or translation | Open GLAM Survey, version of 27 June 2023"]
+"has effect":
+  template: "{head} has the effect {tail}."
+  examples: ["copyrighted | has effect | copyright", "scientist | has effect | scientific viewpoint"]
+"has fruit type":
+  template: "{head} has the fruit type {tail}."
+  examples: ["Apiaceae | has fruit type | achene", "Cydonia oblonga | has fruit type | pome"]
+"has goal":
+  template: "{head} has the goal {tail}."
+  examples: ["decomposition | has goal | extensibility"]
+"has grammatical case":
+  template: "{head} has the grammatical case {tail}."
+  examples: ["Armenian | has grammatical case | dative case"]
+"has grammatical gender":
+  template: "{head} has the grammatical gender {tail}."
+  examples: ["English | has grammatical gender | neuter"]
+"has grammatical mood":
+  template: "{head} has the grammatical mood {tail}."
+  examples: ["German | has grammatical mood | imperative", "English | has grammatical mood | indicative"]
+"has grammatical number":
+  template: "{head} has the grammatical number {tail}."
+  examples: ["Russian | has grammatical number | plural"]
+"has grammatical person":
+  template: "{head} has the grammatical person {tail}."
+  examples: ["Proto-Germanic | has grammatical person | first-person singular", "Finnish | has grammatical person | first-person singular"]
+"has immediate cause":
+  template: "{head} has the immediate cause {tail}."
+  examples: ["delay | has immediate cause | delaying", "World War I | has immediate cause | assassination of Archduke Franz Ferdinand"]
+"has list":
+  template: "{tail} is a list related to {head}."
+  examples: ["scientist | has list | lists of scientists", "academic rank | has list | list of academic ranks"]
+"has paradigm class":
+  template: "{head} has the paradigm class {tail}."
+  examples: ["Finnish | has paradigm class | Kotus type 42", "Finnish | has paradigm class | Kotus type 10"]
+"has part(s)":
+  template: "{head} has {tail} as a part."
+  examples: ["connector gender | has part(s) | male connector", "list of lists of people by occupation | has part(s) | list of piano makers"]
+"has part(s) of the class":
+  template: "{head} has parts of the class {tail}."
+  examples: ["editing | has part(s) of the class | edit", "Washington, D.C. | has part(s) of the class | neighborhood of Washington, D.C."]
+"has tense":
+  template: "{head} has the tense {tail}."
+  examples: ["Russian | has tense | past tense", "Proto-Germanic | has tense | past tense"]
+"has use":
+  template: "{head} has the use {tail}."
+  examples: ["command | has use | control", "thyrotropin alfa | has use | medication"]
+"has works in the collection":
+  template: "{head} has works in the collection of {tail}."
+  examples: ["Princess Victoria Melita of Saxe-Coburg and Gotha | has works in the collection | Fine Arts Museums of San Francisco"]
+"head of government":
+  template: "{tail} is the head of government of {head}."
+  examples: ["Washington, D.C. | head of government | Muriel Bowser", "German Democratic Republic | head of government | Otto Grotewohl"]
+"headquarters location":
+  template: "{head} is headquartered in {tail}."
+  examples: ["Smithsonian Institution | headquarters location | Washington, D.C.", "Michigan | headquarters location | East Lansing"]
+"health specialty":
+  template: "{head} belongs to the health specialty {tail}."
+  examples: ["SHORT syndrome | health specialty | academic discipline", "inherited blood coagulation disease | health specialty | hematology"]
+"heritage designation":
+  template: "{head} has the heritage designation {tail}."
+  examples: ["Champollion Museum | heritage designation | Maisons des Illustres", "Memorial interallié de Cointe | heritage designation | protected heritage property in Wallonia"]
+"highest judicial authority":
+  template: "{tail} is the highest judicial authority of {head}."
+  examples: ["United States | highest judicial authority | Supreme Court of the United States", "Alaska | highest judicial authority | Alaska Supreme Court"]
+"highest point":
+  template: "{tail} is the highest point of {head}."
+  examples: ["Washington, D.C. | highest point | Fort Reno Park"]
+"historic county":
+  template: "{head} is in the historic county {tail}."
+  examples: ["Marlborough College | historic county | Wiltshire"]
+"history of topic":
+  template: "{tail} covers the history of {head}."
+  examples: ["science | history of topic | history of science", "social science | history of topic | history of the social sciences"]
+"home venue":
+  template: "{tail} is the home venue of {head}."
+  examples: ["McGill Redbirds soccer | home venue | Percival Molson Memorial Stadium"]
+"honorific prefix":
+  template: "{head} has the honorific prefix {tail}."
+  examples: ["Anne of Great Britain | honorific prefix | Royal Highness", "Prince Leopold, Duke of Albany | honorific prefix | Royal Highness"]
+"indigenous to":
+  template: "{head} is indigenous to {tail}."
+  examples: ["deity's enemies | indigenous to | Jewish people", "French Canadian culture | indigenous to | French"]
+"industry":
+  template: "{head} is in the industry {tail}."
+  examples: ["online service | industry | Internet industry", "Blue Ant Media | industry | mass media"]
+"inhibitor of":
+  template: "{head} is an inhibitor of {tail}."
+  examples: ["aromatase inhibitors | inhibitor of | cytochrome P450 family 19 subfamily A member 1"]
+"innervated by":
+  template: "{head} is innervated by {tail}."
+  examples: ["tongue | innervated by | glossopharyngeal nerve", "tongue | innervated by | hypoglossal nerve"]
+"instance of":
+  template: "{head} is an instance of {tail}."
+  examples: ["type of risk | instance of | metaclass", "Jane Frances Dakin | instance of | human"]
+"intended public":
+  template: "{head} has the intended public {tail}."
+  examples: ["girls' high school | intended public | girl"]
+"interaction":
+  template: "{head} experiences the interaction {tail}."
+  examples: ["quark or lepton | interaction | gravity", "antilepton | interaction | gravity"]
+"interested in":
+  template: "{head} is interested in {tail}."
+  examples: ["language regulator | interested in | language", "Society Publishers' Coalition | interested in | learned society"]
+"is a list of":
+  template: "{head} is a list of {tail}."
+  examples: ["WikiProject Directory | is a list of | WikiProject", "list of films in the public domain in the United States | is a list of | film"]
+"is metaclass for":
+  template: "{head} is a metaclass for {tail}."
+  examples: ["group or class of living things | is metaclass for | organism", "nutrient group | is metaclass for | nutrient"]
+"is the study of":
+  template: "{head} is the study of {tail}."
+  examples: ["global change biology | is the study of | ecosphere", "Egyptology | is the study of | Egyptian mythology"]
+"item operated":
+  template: "{head} operates {tail}."
+  examples: ["Wikidata editor | item operated | Wikidata", "natural person | item operated | sole proprietorship"]
+"items classified":
+  template: "{head} classifies {tail}."
+  examples: ["chemical classification | items classified | chemistry", "structural class of chemical entities | items classified | chemical entity"]
+"iucn conservation status":
+  template: "{head} has the IUCN conservation status {tail}."
+  examples: ["Indonesian speckled carpetshark | iucn conservation status | Near Threatened", "Scinax eurydice | iucn conservation status | Least Concern"]
+"language of work or name":
+  template: "{head} has the language of work or name {tail}."
+  examples: ["Great Soviet Encyclopedia. Volume 39, 1938 | language of work or name | Russian", "Andrin | language of work or name | Romansh"]
+"language regulatory body":
+  template: "{tail} is the language regulatory body of {head}."
+  examples: ["Finnish | language regulatory body | Finnish Language Office", "German | language regulatory body | Leibniz Institute for the German Language"]
+"language used":
+  template: "{head} uses the language {tail}."
+  examples: ["Empire of Brazil | language used | Portuguese", "A.Side TV | language used | English"]
+"languages spoken, written or signed":
+  template: "{head} speaks, writes or signs {tail}."
+  examples: ["Livilla | languages spoken, written or signed | Latin", "Artaxerxes II | languages spoken, written or signed | Old Persian"]
+"league or competition":
+  template: "{head} plays in the league or competition {tail}."
+  examples: ["Vancouver Royals | league or competition | North American Soccer League"]
+"legal form":
+  template: "{head} has the legal form {tail}."
+  examples: ["Bibliographisches Institut Leipzig | legal form | joint-stock company", "International Association of Universities | legal form | association under the French law of 1901"]
+"legal status (medicine)":
+  template: "{head} has the legal status (medicine) {tail}."
+  examples: ["nilutamide | legal status (medicine) | boxed warning"]
+"legislated by":
+  template: "{head} is legislated by {tail}."
+  examples: ["Canadian federal act of Parliament | legislated by | Parliament of Canada"]
+"legislative body":
+  template: "{tail} is the legislative body of {head}."
+  examples: ["Vancouver | legislative body | Vancouver City Council", "Ottawa | legislative body | Ottawa City Council"]
+"less than":
+  template: "{head} is less than {tail}."
+  examples: ["hyphen | less than | dash"]
+"linguistic typology":
+  template: "{head} has the linguistic typology {tail}."
+  examples: ["French | linguistic typology | fusional language"]
+"list of monuments":
+  template: "{tail} is a list of monuments of {head}."
+  examples: ["Quebec | list of monuments | list of historic places in Quebec", "Quebec | list of monuments | list of cultural heritage items in Quebec"]
+"livertox likelihood score":
+  template: "{head} has the LiverTox likelihood score {tail}."
+  examples: ["nilutamide | livertox likelihood score | LiverTox toxicity likelihood category C"]
+"located in or next to body of water":
+  template: "{head} is located in or next to the body of water {tail}."
+  examples: ["lighthouse | located in or next to body of water | ocean", "Pittsburgh | located in or next to body of water | Ohio River"]
+"located in the administrative territorial entity":
+  template: "{head} is located in the administrative territorial entity {tail}."
+  examples: ["WikiProject PCC Wikidata Pilot/University of Washington | located in the administrative territorial entity | Seattle", "National Capital Parks-East | located in the administrative territorial entity | Washington, D.C."]
+"located in the present-day administrative territorial entity":
+  template: "{head} is located in the present-day administrative territorial entity {tail}."
+  examples: ["German Democratic Republic | located in the present-day administrative territorial entity | Germany"]
+"located in the statistical territorial entity":
+  template: "{head} is located in the statistical territorial entity {tail}."
+  examples: ["East Lansing | located in the statistical territorial entity | Lansing–East Lansing metropolitan area"]
+"located in time zone":
+  template: "{head} is located in the time zone {tail}."
+  examples: ["East Lansing | located in time zone | Eastern Time Zone", "Mount Everest | located in time zone | Nepal Standard Time"]
+"located in/on physical feature":
+  template: "{head} is located in or on the physical feature {tail}."
+  examples: ["Canada | located in/on physical feature | North America", "Ancient Rome | located in/on physical feature | Mediterranean Basin"]
+"located on street":
+  template: "{head} is located on the street {tail}."
+  examples: ["Lällekönig | located on street | Schifflände", "St. Patrick's Cathedral | located on street | Fifth Avenue"]
+"location":
+  template: "{head} is located in {tail}."
+  examples: ["neighborhood of Washington, D.C. | location | Washington, D.C.", "economy of Washington, D.C. | location | Washington, D.C."]
+"lowest point":
+  template: "{tail} is a lowest point of {head}."
+  examples: ["British Columbia | lowest point | Pacific Ocean", "Alaska | lowest point | Pacific Ocean"]
+  notes: "'a lowest point' because a head can have several (Alaska | lowest point | Arctic Ocean, Alaska | lowest point | Pacific Ocean)."
+"made from material":
+  template: "{head} is made from the material {tail}."
+  examples: ["Mount Kenya | made from material | syenite"]
+"main food source":
+  template: "{tail} is the main food source of {head}."
+  examples: ["human | main food source | human food"]
+"main regulatory text":
+  template: "{tail} is the main regulatory text of {head}."
+  examples: ["Mexico | main regulatory text | Political Constitution of Mexico", "National Archives of Japan | main regulatory text | National Archives Act"]
+"main subject":
+  template: "{head} has the main subject {tail}."
+  examples: ["WikiProject Mathematics | main subject | mathematics", "World History Encyclopedia | main subject | human history"]
+"maintained by":
+  template: "{head} is maintained by {tail}."
+  examples: ["Metropolitan Museum of Art Tagging Vocabulary | maintained by | Metropolitan Museum of Art", "Open Culture / GLAM Glossary | maintained by | Creative Commons Corporation"]
+"manner of death":
+  template: "The manner of death of {head} was {tail}."
+  examples: ["James VI and I | manner of death | natural causes", "Sophia of Prussia | manner of death | natural causes"]
+"medical condition":
+  template: "{head} has the medical condition {tail}."
+  examples: ["James VI and I | medical condition | gout", "Artaxerxes I | medical condition | neurofibromatoses"]
+"medical condition treated":
+  template: "{head} treats the medical condition {tail}."
+  examples: ["thyrotropin alfa | medical condition treated | thyroid carcinoma", "antiviral agent | medical condition treated | viral infectious disease"]
+"medical examination":
+  template: "{tail} is a medical examination for {head}."
+  examples: ["Alzheimer's disease | medical examination | neurological diagnostic techniques", "HIV infection | medical examination | blood test"]
+"member of":
+  template: "{head} is a member of {tail}."
+  examples: ["Alexander Graham Bell | member of | National Academy of Sciences", "James II of England | member of | Royal Society"]
+"member of political party":
+  template: "{head} was a member of the political party {tail}."
+  examples: ["Prince Hubertus of Saxe-Coburg and Gotha | member of political party | Nazi Party", "Manuel Montt Lehuedé | member of political party | Liberal Party"]
+"military branch":
+  template: "{head} served in the military branch {tail}."
+  examples: ["Henry FitzRoy, 1st Duke of Grafton | military branch | British Army", "Archibald Douglas, 1st Earl of Ormond | military branch | British Army"]
+"military, police or special rank":
+  template: "{head} held the military, police or special rank {tail}."
+  examples: ["Max Montgelas | military, police or special rank | general", "Heinz Pollay | military, police or special rank | colonel"]
+"mode of inheritance":
+  template: "{head} has the mode of inheritance {tail}."
+  examples: ["hemophilia B | mode of inheritance | X-linked recessive"]
+"mode of reproduction":
+  template: "{head} has the mode of reproduction {tail}."
+  examples: ["Actinopterygii | mode of reproduction | oviparity"]
+"model item":
+  template: "{tail} is a model item for {head}."
+  examples: ["third-order class | model item | computer model series", "variable-order class | model item | entity"]
+"molecular function":
+  template: "{head} has the molecular function {tail}."
+  examples: ["Kinesin family member 11 | molecular function | microtubule motor activity", "kinesin complex | molecular function | microtubule motor activity"]
+"mother":
+  template: "{tail} is the mother of {head}."
+  examples: ["Jane Frances Dakin | mother | Marjorie Frances Blair", "Ahmose-Nefertari | mother | Ahhotep I"]
+"motto":
+  template: "{head} has the motto {tail}."
+  examples: ["Alaska | motto | North to the Future"]
+"mouth of the watercourse":
+  template: "{head} flows into {tail}."
+  examples: ["Klehini River | mouth of the watercourse | Chilkat River"]
+"movement":
+  template: "{head} belongs to the movement {tail}."
+  examples: ["Leonardo da Vinci | movement | High Renaissance", "Leonardo da Vinci | movement | Renaissance"]
+"muscle insertion":
+  template: "{head} inserts into {tail}."
+  examples: ["inferior longitudinal muscle of tongue | muscle insertion | tongue"]
+"named after":
+  template: "{head} is named after {tail}."
+  examples: ["Champollion Museum | named after | Jean-François Champollion", "Leopold | named after | Prince Leopold, Duke of Albany"]
+"named by":
+  template: "{head} was named by {tail}."
+  examples: ["taxon | named by | Adolf Meyer-Abich"]
+"native language":
+  template: "{head} has the native language {tail}."
+  examples: ["George Orwell | native language | British English", "Adelbert von Keller | native language | German"]
+"natural product of taxon":
+  template: "{head} is a natural product of the taxon {tail}."
+  examples: ["date | natural product of taxon | Phoenix dactylifera", "date juice | natural product of taxon | Phoenix dactylifera"]
+"natureserve conservation status":
+  template: "{head} has the NatureServe conservation status {tail}."
+  examples: ["Amblystegium serpens | natureserve conservation status | secure", "Ariocarpus fissuratus | natureserve conservation status | apparently secure"]
+"next higher rank":
+  template: "{tail} is the next higher rank above {head}."
+  examples: ["Near Threatened | next higher rank | Vulnerable", "hamlet | next higher rank | village"]
+"next lower rank":
+  template: "{tail} is the next lower rank below {head}."
+  examples: ["million city | next lower rank | large city", "Vulnerable | next lower rank | Near Threatened"]
+"noble title":
+  template: "{head} held the noble title {tail}."
+  examples: ["Ahmose-Sitkamose | noble title | queen", "Ahmose I | noble title | pharaoh"]
+"nomen gentilicium":
+  template: "{head} has the nomen gentilicium {tail}."
+  examples: ["Claudius | nomen gentilicium | Claudius"]
+"notable work":
+  template: "{tail} is a notable work of {head}."
+  examples: ["Armenian Encyclopedia Publishing House | notable work | Armenian Concise Encyclopedia"]
+"notation":
+  template: "{head} has the notation {tail}."
+  examples: ["left | notation | minus sign"]
+"nztcs conservation status":
+  template: "{head} has the NZTCS conservation status {tail}."
+  examples: ["Amblystegium serpens | nztcs conservation status | not threatened"]
+"occupant":
+  template: "{tail} is an occupant of {head}."
+  examples: ["Percival Molson Memorial Stadium | occupant | McGill Redbirds soccer", "York Cottage | occupant | George V"]
+"occupation":
+  template: "{head} has the occupation {tail}."
+  examples: ["Richard Blair | occupation | engineer", "George Orwell | occupation | writer"]
+"office held by head of government":
+  template: "{tail} is the office held by the head of government of {head}."
+  examples: ["Washington, D.C. | office held by head of government | Mayor of the District of Columbia", "East Lansing | office held by head of government | Mayor of East Lansing, Michigan"]
+"office held by head of state":
+  template: "{tail} is the office held by the head of state of {head}."
+  examples: ["Canada | office held by head of state | monarch of Canada"]
+"official language":
+  template: "{tail} is an official language of {head}."
+  examples: ["United Kingdom of Great Britain and Ireland | official language | English", "International Atomic Energy Agency | official language | Spanish"]
+"official observer status in organization":
+  template: "{head} has official observer status in {tail}."
+  examples: ["United Nations Institute for Training and Research | official observer status in organization | International Organization for Migration"]
+"official symbol":
+  template: "{tail} is an official symbol of {head}."
+  examples: ["Quebec | official symbol | fleur-de-lis", "Alaska | official symbol | Willow Grouse"]
+"open data portal":
+  template: "{tail} is the open data portal of {head}."
+  examples: ["British Columbia | open data portal | B.C. Government Open data portal", "Vancouver | open data portal | City of Vancouver public data"]
+"operating area":
+  template: "{head} has the operating area {tail}."
+  examples: ["Répertoire du patrimoine culturel du Québec | operating area | Quebec"]
+"operator":
+  template: "{tail} is the operator of {head}."
+  examples: ["Internet Dictionary of Polish Surnames | operator | Institute of the Polish Language", "Elginfield Observatory | operator | Western University"]
+"opposite of":
+  template: "{head} is the opposite of {tail}."
+  examples: ["genetic disease | opposite of | environmental disease", "feminine | opposite of | non-feminine"]
+"order of battle":
+  template: "{tail} is an order of battle of {head}."
+  examples: ["World War II | order of battle | Order of battle of RAF Coastal Command"]
+"organisation tax status":
+  template: "{head} has the organisation tax status {tail}."
+  examples: ["Upper Canada College | organisation tax status | charitable organization in Canada"]
+"orientation":
+  template: "{head} has the orientation {tail}."
+  examples: ["quadruped heraldic | orientation | left"]
+"ortholog":
+  template: "{head} is an ortholog of {tail}."
+  examples: ["tshr | ortholog | TSHR", "TSHR | ortholog | tshr"]
+"owned by":
+  template: "{head} is owned by {tail}."
+  examples: ["Detroit Olympia | owned by | Detroit", "Detroit City Hall | owned by | Detroit"]
+"owner of":
+  template: "{head} is the owner of {tail}."
+  examples: ["Detroit | owner of | Detroit Olympia", "Vancouver | owner of | Pacific Coliseum"]
+"parent organization or unit":
+  template: "{tail} is the parent organization or unit of {head}."
+  examples: ["International Atomic Energy Agency | parent organization or unit | United Nations", "Leibniz Institute for the German Language | parent organization or unit | Leibniz Association"]
+"parent taxon":
+  template: "{tail} is a parent taxon of {head}."
+  examples: ["Esox | parent taxon | Esocidae", "Esocidae | parent taxon | Esociformes"]
+  notes: "Direction checked: Galaxias postvectis | parent taxon | Galaxias (the tail is the parent). 'a parent taxon' because a taxon can have several (Odobenidae | parent taxon | Caniformia, Odobenidae | parent taxon | Pinnipedia)."
+"part of":
+  template: "{head} is part of {tail}."
+  examples: ["ethnopolitics | part of | political science", "species | part of | subgenus"]
+"partially coincident with":
+  template: "{head} is partially coincident with {tail}."
+  examples: ["order | partially coincident with | order", "group or class of living things | partially coincident with | type of living thing"]
+"participant":
+  template: "{tail} is a participant in {head}."
+  examples: ["World War II | participant | Allies of World War II"]
+"participant in":
+  template: "{head} is a participant in {tail}."
+  examples: ["Edward VII | participant in | wedding of Prince George, Duke of York, and Princess Mary of Teck"]
+"participated in conflict":
+  template: "{head} participated in the conflict {tail}."
+  examples: ["Paul of Greece | participated in conflict | World War II", "Mary, Princess Royal and Countess of Harewood | participated in conflict | World War II"]
+"partnership with":
+  template: "{head} has a partnership with {tail}."
+  examples: ["Association of Commonwealth Universities | partnership with | UNESCO", "McGill University | partnership with | Mila"]
+"permanent duplicated item":
+  template: "{head} is a permanent duplicate of {tail}."
+  examples: ["United States | permanent duplicated item | USA (United States of America)", "gout attack | permanent duplicated item | gout"]
+"physically interacts with":
+  template: "{head} physically interacts with {tail}."
+  examples: ["omipalisib | physically interacts with | Phosphoinositide-3-kinase regulatory subunit 1", "thyrotropin alfa | physically interacts with | Thyroid stimulating hormone receptor"]
+"place of birth":
+  template: "{head} was born in {tail}."
+  examples: ["Anne of Great Britain | place of birth | St James's Palace", "Gustav Seyffarth | place of birth | Uebigau-Wahrenbrück"]
+"place of burial":
+  template: "{head} was buried at {tail}."
+  examples: ["Ahmose I | place of burial | Dra' Abu el-Naga", "Augustus | place of burial | Mausoleum of Augustus"]
+"place of death":
+  template: "{head} died in {tail}."
+  examples: ["Gardiner Greene Hubbard | place of death | Washington, D.C.", "Alexander Graham Bell | place of death | Beinn Bhreagh"]
+"place of publication":
+  template: "{head} was published in {tail}."
+  examples: ["1922 Encyclopædia Britannica | place of publication | New York City", "Encyclopædia Britannica 11th edition | place of publication | New York City"]
+"political ideology":
+  template: "{head} has the political ideology {tail}."
+  examples: ["Charles Edward Stuart | political ideology | Jacobitism"]
+"position held":
+  template: "{head} held the position {tail}."
+  examples: ["Ahmose I | position held | pharaoh", "Ahmose-Nefertari | position held | God's Wife of Amun"]
+"position held by head of the organization":
+  template: "{tail} is the position held by the head of {head}."
+  examples: ["German Bundestag | position held by head of the organization | President of the Bundestag", "family | position held by head of the organization | family head"]
+"position holder":
+  template: "{tail} holds the position {head}."
+  examples: ["monarchy of Canada | position holder | Charles III", "Mayor of London | position holder | Sadiq Khan"]
+"practiced by":
+  template: "{head} is practiced by {tail}."
+  examples: ["social science | practiced by | social scientist", "conservation science | practiced by | conservation scientist"]
+"pregnancy category":
+  template: "{head} has the pregnancy category {tail}."
+  examples: ["linaclotide | pregnancy category | US pregnancy category C"]
+"prerequisite":
+  template: "{tail} is a prerequisite for {head}."
+  examples: ["copyrighted | prerequisite | threshold of originality", "Roman consul | prerequisite | praetor"]
+"present in work":
+  template: "{head} is present in the work {tail}."
+  examples: ["Cain's wife | present in work | Genesis 4"]
+"product or material produced":
+  template: "{head} produces {tail}."
+  examples: ["computer programming | product or material produced | computer program", "Blue Ant Media | product or material produced | broadcasting"]
+"publisher":
+  template: "{tail} is a publisher of {head}."
+  examples: ["Dictionnaire des biens communs | publisher | Presses universitaires de France", "International Code of Botanical Nomenclature (Vienna Code) | publisher | Koeltz Scientific Books"]
+"railway traffic side":
+  template: "{head} has the railway traffic side {tail}."
+  examples: ["Pakistan | railway traffic side | left"]
+"ratified by":
+  template: "{head} is ratified by {tail}."
+  examples: ["CITES | ratified by | Uganda"]
+"recommended unit of measurement":
+  template: "{tail} is the recommended unit of measurement for {head}."
+  examples: ["catalytic activity | recommended unit of measurement | katal"]
+"rector":
+  template: "{tail} is the rector of {head}."
+  examples: ["McGill University | rector | Deep Saini"]
+"relative":
+  template: "{tail} is a relative of {head}."
+  examples: ["Claudius | relative | Nero", "Artaxerxes I | relative | Hieramenes"]
+"religion or worldview":
+  template: "{head} has the religion or worldview {tail}."
+  examples: ["James II of England | religion or worldview | Catholic Church", "Artaxerxes I | religion or worldview | Zoroastrianism"]
+"replaced by":
+  template: "{head} was replaced by {tail}."
+  examples: ["Lower Risk | replaced by | Least Concern", "Central Fraser Valley Regional District | replaced by | Metro Vancouver Regional District"]
+"replaces":
+  template: "{head} replaces {tail}."
+  examples: ["Metro Vancouver Regional District | replaces | Central Fraser Valley Regional District", "Vancouver | replaces | Granville"]
+"represents":
+  template: "{head} represents {tail}."
+  examples: ["McGill Redbirds and Martlets | represents | McGill University", "McGill Redbirds football | represents | McGill University"]
+"research subject recruitment status":
+  template: "{head} has the research subject recruitment status {tail}."
+  examples: ["Screening of Gonococcal and Chlamydial Infections in the Third Trimester | research subject recruitment status | completed"]
+"residence":
+  template: "{head} has the residence {tail}."
+  examples: ["Louise, Princess Royal | residence | Portman Square", "Louise, Princess Royal | residence | Mar Lodge"]
+"risk factor":
+  template: "{tail} is a risk factor for {head}."
+  examples: ["cancer | risk factor | smoking"]
+"route of administration":
+  template: "{head} has the route of administration {tail}."
+  examples: ["bupropion | route of administration | inhalation administration", "bupropion | route of administration | oral administration"]
+"safety classification and labelling":
+  template: "{head} has the safety classification and labelling {tail}."
+  examples: ["acetyl chloride | safety classification and labelling | NFPA 704: Standard System for the Identification of the Hazards of Materials for Emergency Response"]
+"sex or gender":
+  template: "{head} has the sex or gender {tail}."
+  examples: ["Marjorie Frances Blair | sex or gender | female", "James II of England | sex or gender | male"]
+"shares border with":
+  template: "{head} shares a border with {tail}."
+  examples: ["Washington, D.C. | shares border with | Prince George's County", "Saalekreis | shares border with | Nordsachsen"]
+"sibling":
+  template: "{head} is a sibling of {tail}."
+  examples: ["Marjorie Frances Blair | sibling | George Orwell", "Richard Walmesley Blair | sibling | Dawson Blair"]
+"significant drug interaction":
+  template: "{head} has a significant drug interaction with {tail}."
+  examples: ["ropinirol | significant drug interaction | (RS)-sulpiride", "ropinirol | significant drug interaction | risperidone"]
+"significant event":
+  template: "{tail} is a significant event for {head}."
+  examples: ["Jean-François Champollion | significant event | decipherment of ancient Egyptian scripts", "Vancouver | significant event | 2010 Winter Olympics"]
+"significant person":
+  template: "{tail} is a significant person for {head}."
+  examples: ["species | significant person | Aristotle", "trace fossil classification | significant person | Adolf Seilacher"]
+"significant place":
+  template: "{tail} is a significant place for {head}."
+  examples: ["Chicago urban area | significant place | Chicago"]
+"social classification":
+  template: "{head} has the social classification {tail}."
+  examples: ["Charles Edward, Duke of Saxe-Coburg and Gotha | social classification | royalty", "James VI and I | social classification | royalty"]
+"species kept":
+  template: "{head} keeps the species {tail}."
+  examples: ["Vancouver Aquarium | species kept | Sebastidae", "Vancouver Aquarium | species kept | Phoca vitulina"]
+"spouse":
+  template: "{head} is a spouse of {tail}."
+  examples: ["Marjorie Frances Blair | spouse | Humphrey Burns Dakin", "Wilfred Morgan | spouse | Jane Frances Dakin"]
+"stereoisomer of":
+  template: "{head} is a stereoisomer of {tail}."
+  examples: ["afegostat | stereoisomer of | 5-epi-Isofagomine", "D-galacto-isofagomine | stereoisomer of | afegostat"]
+"stock exchange":
+  template: "{head} is listed on the stock exchange {tail}."
+  examples: ["Kahoot! | stock exchange | Oslo Stock Exchange", "TVA Group | stock exchange | Toronto Stock Exchange"]
+"strand orientation":
+  template: "{head} has the strand orientation {tail}."
+  examples: ["GRIN2B | strand orientation | reverse strand", "APP | strand orientation | reverse strand"]
+"structural engineer":
+  template: "{tail} is the structural engineer of {head}."
+  examples: ["Ambassador Bridge | structural engineer | McClintic-Marshall Company"]
+"student":
+  template: "{tail} is a student of {head}."
+  examples: ["Gustav Weigand | student | Stoyan Romanski"]
+"student of":
+  template: "{head} is a student of {tail}."
+  examples: ["George V | student of | John Neale Dalton"]
+"studied by":
+  template: "{head} is studied by {tail}."
+  examples: ["profession | studied by | sociology of professions", "past | studied by | historical science"]
+"study type":
+  template: "{head} has the study type {tail}."
+  examples: ["Screening of Gonococcal and Chlamydial Infections in the Third Trimester | study type | observational study"]
+"subclass of":
+  template: "{head} is a subclass of {tail}."
+  examples: ["Dutch | subclass of | Low Franconian", "taxon | subclass of | group or class of living things"]
+"subject has role":
+  template: "{head} has the role {tail}."
+  examples: ["amantadine hydrochloride | subject has role | developmental toxicant", "entity | subject has role | counting unit"]
+"symptoms and signs":
+  template: "{head} has the symptom or sign {tail}."
+  examples: ["Alzheimer's disease | symptoms and signs | changes in mood and personality", "gonorrhea | symptoms and signs | pain"]
+"taxon range":
+  template: "{head} has the taxon range {tail}."
+  examples: ["Scinax eurydice | taxon range | Brazil", "Pimpinella anisum | taxon range | Xinjiang"]
+"taxon rank":
+  template: "{head} has the taxon rank {tail}."
+  examples: ["Esox | taxon rank | genus", "Esox americanus | taxon rank | species"]
+"taxon synonym":
+  template: "{head} has the taxon synonym {tail}."
+  examples: ["Apiaceae | taxon synonym | Umbelliferae", "Cyprinoidei | taxon synonym | Cyprinoidea"]
+"taxon synonym of":
+  template: "{head} is a taxon synonym of {tail}."
+  examples: ["Umbelliferae | taxon synonym of | Apiaceae", "Cyprinoidea | taxon synonym of | Cyprinoidei"]
+"taxonomic type":
+  template: "{head} has the taxonomic type {tail}."
+  examples: ["Apiaceae | taxonomic type | Apium", "Exobasidium | taxonomic type | Exobasidium vaccinii"]
+"temporal range start":
+  template: "The temporal range of {head} starts in {tail}."
+  examples: ["Hylidae | temporal range start | Paleocene", "Apiales | temporal range start | Early Cretaceous"]
+"territory overlaps":
+  template: "The territory of {head} overlaps {tail}."
+  examples: ["Detroit | territory overlaps | Detroit urban area"]
+"this taxon is source of":
+  template: "{head} is a source of {tail}."
+  examples: ["Phoenix dactylifera | this taxon is source of | date juice", "Phoenix dactylifera | this taxon is source of | date"]
+"time period":
+  template: "{head} belongs to the time period {tail}."
+  examples: ["Ahmose I | time period | Eighteenth Dynasty of Egypt", "Ahmose I | time period | New Kingdom of Egypt"]
+"topic's main wikimedia portal":
+  template: "{tail} is the main Wikimedia portal for {head}."
+  examples: ["chemistry | topic's main wikimedia portal | Portal:Chemistry", "Basel | topic's main wikimedia portal | Portal:Basel"]
+"tributary":
+  template: "{tail} is a tributary of {head}."
+  examples: ["Chilkat River | tributary | Klehini River"]
+"twinned administrative body":
+  template: "{head} is twinned with {tail}."
+  examples: ["Vancouver | twinned administrative body | Edinburgh"]
+"type locality (geology)":
+  template: "{head} has the type locality (geology) {tail}."
+  examples: ["Late Miocene | type locality (geology) | GSSP for the base of the Tortonian"]
+"unesco language status":
+  template: "{head} has the UNESCO language status {tail}."
+  examples: ["Finnish | unesco language status | 1 safe"]
+"union of":
+  template: "{head} is a union of {tail}."
+  examples: ["organization | union of | list of values as qualifiers", "food product | union of | list of values as qualifiers"]
+"unmarried partner":
+  template: "{head} is an unmarried partner of {tail}."
+  examples: ["Livilla | unmarried partner | Sejanus", "Cosmartidene | unmarried partner | Artaxerxes I"]
+"used by":
+  template: "{head} is used by {tail}."
+  examples: ["species | used by | conservation biology", "General of the Army | used by | United States Army"]
+"uses":
+  template: "{head} uses {tail}."
+  examples: ["written work | uses | writing system", "left-handedness | uses | left hand"]
+"uses capitalization for":
+  template: "{head} uses capitalization for {tail}."
+  examples: ["Finnish | uses capitalization for | proper noun"]
+"venous drainage":
+  template: "{head} has the venous drainage {tail}."
+  examples: ["tongue | venous drainage | lingual vein"]
+"wikimedia outline":
+  template: "{tail} is the Wikimedia outline of {head}."
+  examples: ["Washington, D.C. | wikimedia outline | outline of Washington, D.C.", "botany | wikimedia outline | outline of botany"]
+"wikimedia portal's main topic":
+  template: "{tail} is the main topic of the Wikimedia portal {head}."
+  examples: ["Portal:Abitibi-Témiscamingue | wikimedia portal's main topic | Abitibi-Témiscamingue", "Portal:Public transport | wikimedia portal's main topic | public transport"]
+"work location":
+  template: "{head} has the work location {tail}."
+  examples: ["Gustav Seyffarth | work location | Leipzig", "Hans Christian Gram | work location | Copenhagen"]
+"writing language":
+  template: "{head} has the writing language {tail}."
+  examples: ["Elizabeth Stuart, Queen of Bohemia | writing language | English", "Elizabeth Stuart, Queen of Bohemia | writing language | French"]
+"writing system":
+  template: "{head} uses the writing system {tail}."
+  examples: ["Louis-Ferdinand | writing system | Latin script", "Coburg | writing system | Latin script"]
