@@ -110,7 +110,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T01: Clean up the branch, refactor, remove KGE
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** – · **Owns:** everything (runs alone)
+- **Status:** in-progress · **Agent:** kgfb-worker · **Depends:** – · **Owns:** everything (runs alone)
 - **Brief:** `main` is the style reference. Clean up the code this branch adds or changes against it
   (`git diff main...HEAD`), so that it reads as cleanly as `main`. Remove everything about KG embeddings (D1):
   `src/kg_format_benchmark/kge/`, `llm/soft_prompt.py`, `pipeline/kge_training.py`, `configs/kge.yaml`,
@@ -276,7 +276,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T08a: Natural-language templates (data)
 
-- **Status:** todo · **Agent:** verbalizer · **Depends:** – · **Owns:** `data/verbalization/*.yaml`
+- **Status:** in-progress · **Agent:** verbalizer · **Depends:** – · **Owns:** `data/verbalization/*.yaml`
 - **Brief:** Follow the verbalizer agent's procedure for every relation in the current `data/slices` of
   BioStrat-QA, HiddenPathQA and ChronoQG (about 420 relations), including temporal variants for ChronoQG.
 - **Acceptance:** 0 relations without a template. Every template inserts `{head}` and `{tail}` once and verbatim.
