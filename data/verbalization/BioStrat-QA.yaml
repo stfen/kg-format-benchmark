@@ -1,0 +1,77 @@
+# Natural-language templates for BioStrat-QA (PrimeKG), one per relation (card T08a, decision D7).
+# {head} and {tail} are replaced verbatim by the triple's head and tail; nothing else is changed.
+# PrimeKG lists most edges in both directions (e.g. both 'Amoxicillin | indication | streptococcal pneumonia'
+# and 'letterer-Siwe disease | indication | Vinblastine' occur), so direction-bearing relations use a neutral
+# 'One of {head} and {tail} ... the other.' form; see `notes:`.
+# `examples` are real triples from data/slices/BioStrat-QA.jsonl (head | relation | tail) that were rendered and read.
+
+"associated with":
+  template: "{head} is associated with {tail}."
+  examples: ["Seizure | associated with | OPRK1", "Incoordination | associated with | CACNA2D2"]
+  notes: "PrimeKG edge stored in both directions (gene first or disease/phenotype first); the wording is symmetric."
+"carrier":
+  template: "One of {head} and {tail} is a carrier protein for the other."
+  examples: ["ALB | carrier | Levothyroxine", "1-Naphthylamine-5-sulfonic acid | carrier | TTR"]
+  notes: "PrimeKG drug-protein edge stored in both directions (ALB | carrier | Vinflunine, Fosphenytoin | carrier | SERPINA7); neutral form."
+"contraindication":
+  template: "One of {head} and {tail} is a drug contraindicated for the other."
+  examples: ["Benzoic acid | contraindication | intestinal obstruction", "Chlorpropamide | contraindication | X-linked intellectual disability with isolated growth hormone deficiency"]
+  notes: "Only drug-first in the current slice, but PrimeKG stores drug-disease edges in both directions (see indication); neutral form."
+"enzyme":
+  template: "One of {head} and {tail} is an enzyme acting on the other."
+  examples: ["Umifenovir | enzyme | CYP1A2", "Pseudoephedrine | enzyme | MAOA"]
+  notes: "PrimeKG drug-protein edge stored in both directions (Cyclophosphamide | enzyme | CYP2C18, BCHE | enzyme | Phosphorylisopropane); neutral form."
+"expression absent":
+  template: "One of {head} and {tail} is not expressed in the other."
+  examples: ["ACE | expression absent | cerebellar vermis", "SPATA16 | expression absent | nasal cavity epithelium"]
+  notes: "PrimeKG gene-anatomy edge stored in both directions (PROC | expression absent | biceps brachii, duodenum | expression absent | KCNJ6); neutral form."
+"expression present":
+  template: "One of {head} and {tail} is expressed in the other."
+  examples: ["ABCB1 | expression present | spinal cord", "pituitary gland | expression present | KCNJ6"]
+  notes: "PrimeKG gene-anatomy edge stored in both directions (SLCO2B1 | expression present | eye, heart | expression present | CYP2D6); neutral form."
+"indication":
+  template: "One of {head} and {tail} is a drug indicated for the other."
+  examples: ["Betamethasone | indication | neurodermatitis", "ovarian mucinous adenocarcinoma | indication | Gemcitabine"]
+  notes: "PrimeKG drug-disease edge stored in both directions (Amoxicillin | indication | streptococcal pneumonia, letterer-Siwe disease | indication | Vinblastine); neutral form."
+"interacts with":
+  template: "{head} interacts with {tail}."
+  examples: ["F2 | interacts with | extracellular exosome", "retina homeostasis | interacts with | PIGR"]
+  notes: "PrimeKG protein-GO term edge stored in both directions; the wording is symmetric."
+"linked to":
+  template: "{head} is linked to {tail}."
+  examples: ["Captan | linked to | rhinitis", "Chlorpyrifos | linked to | respiratory system disease"]
+  notes: "PrimeKG exposure-disease edge; the wording is symmetric."
+"off-label use":
+  template: "One of {head} and {tail} is a drug used off-label for the other."
+  examples: ["Letrozole | off-label use | malignant germ cell tumor of ovary", "Methyclothiazide | off-label use | central diabetes insipidus"]
+  notes: "Only drug-first in the current slice, but PrimeKG stores drug-disease edges in both directions (see indication); neutral form."
+"parent-child":
+  template: "One of {head} and {tail} is a subtype of the other."
+  examples: ["Norman-Roberts syndrome | parent-child | microlissencephaly", "deafness, autosomal dominant | parent-child | autosomal dominant nonsyndromic deafness"]
+  notes: "PrimeKG disease hierarchy edge stored in both directions (alopecia areata | parent-child | alopecia universalis has the parent first, familial partial lipodystrophy | parent-child | diabetes mellitus (disease) has the child first); neutral form."
+"phenotype absent":
+  template: "One of {head} and {tail} is a phenotype absent in the other."
+  examples: ["EMG abnormality | phenotype absent | complex spastic paraplegia", "Loss of ability to walk | phenotype absent | myofibrillar myopathy"]
+  notes: "PrimeKG disease-phenotype edge stored in both directions (renal tubular acidosis | phenotype absent | Hypercalciuria, Abnormality of the skeletal system | phenotype absent | ectodermal dysplasia); neutral form."
+"phenotype present":
+  template: "One of {head} and {tail} is a phenotype present in the other."
+  examples: ["Rotor syndrome | phenotype present | Jaundice", "corneal dystrophy | phenotype present | Progressive visual loss"]
+  notes: "PrimeKG disease-phenotype edge stored in both directions (pseudohypoaldosteronism | phenotype present | Renal salt wasting, Micrognathia | phenotype present | postaxial acrofacial dysostosis); neutral form."
+"ppi":
+  template: "{head} and {tail} have a protein-protein interaction."
+  examples: ["IRS1 | ppi | APP", "SMARCA5 | ppi | CDT1"]
+"side effect":
+  template: "One of {head} and {tail} is a side effect of the other."
+  examples: ["Pazopanib | side effect | Decreased liver function", "Spironolactone | side effect | Irregular menstruation"]
+  notes: "PrimeKG drug-phenotype edge stored in both directions (Lamivudine | side effect | Breast hypertrophy, Hypogonadism | side effect | Busulfan); neutral form."
+"synergistic interaction":
+  template: "{head} and {tail} have a synergistic interaction."
+  examples: ["Torasemide | synergistic interaction | Sirolimus", "Saquinavir | synergistic interaction | Vibrio cholerae CVD 103-HgR strain live antigen"]
+"target":
+  template: "One of {head} and {tail} is a target of the other."
+  examples: ["PPARA | target | Amiodarone", "PTGS2 | target | Prostaglandin G2"]
+  notes: "PrimeKG drug-protein edge stored in both directions (Glycyrrhizic acid | target | TNF, TNF | target | Pranlukast); neutral form."
+"transporter":
+  template: "One of {head} and {tail} is a transporter of the other."
+  examples: ["Cefotaxime | transporter | SLC22A7", "Sunitinib | transporter | ABCC4"]
+  notes: "PrimeKG drug-protein edge stored in both directions (Camptothecin | transporter | ABCB1, ABCB1 | transporter | Gemcitabine); neutral form."
