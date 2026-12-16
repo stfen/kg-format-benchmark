@@ -1,0 +1,603 @@
+{
+ "source": "wikidata",
+ "fetched_at": "2026-12-06T18:54:11+00:00",
+ "answers": {
+  "Abitibi-Témiscamingue": {
+   "qid": "Q321529",
+   "aliases": [
+    "Abitibi-Temiscamingue",
+    "Nord-Ouest"
+   ]
+  },
+  "Accipitridae": {
+   "qid": "Q25510",
+   "aliases": [
+    "Accipitrid",
+    "Accipitrids"
+   ]
+  },
+  "Actinopteri": {
+   "qid": "Q343460",
+   "aliases": []
+  },
+  "Ahmose-Nefertari": {
+   "qid": "Q239626",
+   "aliases": [
+    "Ahmose-Nefertiri"
+   ]
+  },
+  "Alzheimer's disease": {
+   "qid": "Q11081",
+   "aliases": [
+    "Alzheimer",
+    "Alzheimers",
+    "AD",
+    "Alzheimer disease",
+    "Alzheimer's dementia",
+    "Alzheimers dementia",
+    "Alzheimer disease, familial",
+    "Alzheimer dementia",
+    "Alzheimer's Disease",
+    "Alzheimers disease",
+    "Alzheimer’s Disease"
+   ]
+  },
+  "Anne Hamilton, 3rd Duchess of Hamilton": {
+   "qid": "Q529415",
+   "aliases": [
+    "Lady Anne Hamilton Duchess of Hamilton"
+   ]
+  },
+  "Apiales": {
+   "qid": "Q21138",
+   "aliases": []
+  },
+  "Arecaceae": {
+   "qid": "Q14080",
+   "aliases": [
+    "palm family",
+    "palm trees",
+    "palm tree family",
+    "palms"
+   ]
+  },
+  "Association of Commonwealth Universities": {
+   "qid": "Q593768",
+   "aliases": [
+    "The Association of Commonwealth Universities",
+    "ACU"
+   ]
+  },
+  "Blenniiformes": {
+   "qid": "Q60613116",
+   "aliases": []
+  },
+  "Brunner Syndrome": {
+   "qid": "Q4979092",
+   "aliases": [
+    "单胺氧化酶A缺乏症",
+    "Brunner综合征",
+    "monoamine oxidase A deficiency"
+   ]
+  },
+  "Bryopsida": {
+   "qid": "Q831482",
+   "aliases": []
+  },
+  "Cactaceae": {
+   "qid": "Q14560",
+   "aliases": [
+    "cactus family",
+    "cactus"
+   ]
+  },
+  "Caryophyllales": {
+   "qid": "Q21808",
+   "aliases": []
+  },
+  "Chaudière-Appalaches": {
+   "qid": "Q1068386",
+   "aliases": [
+    "Chaudiere-Appalaches‎",
+    "Chaudiere-Appalaches"
+   ]
+  },
+  "Chondrichthyes": {
+   "qid": "Q25371",
+   "aliases": [
+    "cartilaginous fishes",
+    "cartilaginous fish",
+    "chondrichthyan",
+    "chondrichthyans"
+   ]
+  },
+  "Claudius": {
+   "qid": "Q19869364",
+   "aliases": [
+    "Claudius (first name)",
+    "Claudius (given name)"
+   ]
+  },
+  "Egyptology": {
+   "qid": "Q145903",
+   "aliases": []
+  },
+  "Esocidae": {
+   "qid": "Q1987393",
+   "aliases": []
+  },
+  "Exobasidiales": {
+   "qid": "Q1538279",
+   "aliases": []
+  },
+  "France Brel": {
+   "qid": "Q89659374",
+   "aliases": []
+  },
+  "Gaucher's disease": {
+   "qid": "Q861645",
+   "aliases": [
+    "Gaucher disease",
+    "acid beta-glucosidase deficiency",
+    "glocucerebrosidase deficiency",
+    "glucosylceramide beta-glucosidase deficiency",
+    "kerasin thesaurismosis",
+    "lipoid histiocytosis (kerasin type)",
+    "lipoid histiocytosis",
+    "Glucocerebrosidase deficiency"
+   ]
+  },
+  "HIV infection": {
+   "qid": "Q18556697",
+   "aliases": [
+    "HIV-positive",
+    "HIV+",
+    "HIV infections",
+    "human immunodeficiency virus infectious disease"
+   ]
+  },
+  "Haplotaxida": {
+   "qid": "Q965468",
+   "aliases": []
+  },
+  "Hemiscylliidae": {
+   "qid": "Q805999",
+   "aliases": []
+  },
+  "Hylidae": {
+   "qid": "Q53696",
+   "aliases": [
+    "Tree frog",
+    "Hylid",
+    "hylid"
+   ]
+  },
+  "Juneau": {
+   "qid": "Q16871218",
+   "aliases": [
+    "Juneau (surname)"
+   ]
+  },
+  "Metro Vancouver Regional District": {
+   "qid": "Q1061069",
+   "aliases": [
+    "GVRD",
+    "MVRD",
+    "Greater Vancouver Regional District",
+    "Metro Vancouver"
+   ]
+  },
+  "Michael MacMillan": {
+   "qid": "Q121222920",
+   "aliases": [
+    "Michael Macmillan"
+   ]
+  },
+  "Nuclear Suppliers Group": {
+   "qid": "Q1480793",
+   "aliases": [
+    "NSG"
+   ]
+  },
+  "Odobenidae": {
+   "qid": "Q2292156",
+   "aliases": [
+    "Odobenid",
+    "Odobenids"
+   ]
+  },
+  "Osmeriformes": {
+   "qid": "Q568755",
+   "aliases": [
+    "osmeriformes"
+   ]
+  },
+  "Passeriformes": {
+   "qid": "Q25341",
+   "aliases": [
+    "passerines",
+    "Passeriform",
+    "Passeriforms",
+    "passerine",
+    "passerine bird",
+    "passerine birds",
+    "perching bird",
+    "perching birds"
+   ]
+  },
+  "Pimelodidae": {
+   "qid": "Q571944",
+   "aliases": []
+  },
+  "Pterocliformes": {
+   "qid": "Q14943631",
+   "aliases": []
+  },
+  "Quebec": {
+   "qid": "Q176",
+   "aliases": [
+    "Québec",
+    "QC",
+    "Province of Quebec",
+    "Quebec Province",
+    "PQ",
+    "P.Q."
+   ]
+  },
+  "Richard Blair": {
+   "qid": "Q31832272",
+   "aliases": [
+    "Richard Horatio Blair"
+   ]
+  },
+  "Rosaceae": {
+   "qid": "Q46299",
+   "aliases": [
+    "rose family"
+   ]
+  },
+  "Rosine Blanc": {
+   "qid": "Q109323695",
+   "aliases": []
+  },
+  "SHORT syndrome": {
+   "qid": "Q7390227",
+   "aliases": [
+    "Short Stature, Hyperextensibility, Hernia, Ocular Depression, Rieger Anomaly, and Teething Delay",
+    "SHORT SYNDROME",
+    "Rieger anomaly-partial lipodystrophy syndrome",
+    "Aarskog-Ose-Pande syndrome",
+    "Lipodystrophy, Partial, With Rieger Anomaly and Short Stature",
+    "Lipodystrophy-Rieger anomaly-diabetes syndrome"
+   ]
+  },
+  "Sapindales": {
+   "qid": "Q26316",
+   "aliases": []
+  },
+  "Sara del Campo": {
+   "qid": "Q7421828",
+   "aliases": [
+    "Sara del Campo Yávar"
+   ]
+  },
+  "Scolopacidae": {
+   "qid": "Q26626",
+   "aliases": [
+    "the sandpipers"
+   ]
+  },
+  "Smithsonian Institution": {
+   "qid": "Q131626",
+   "aliases": [
+    "The Smithsonian"
+   ]
+  },
+  "Spirurida": {
+   "qid": "Q17165",
+   "aliases": []
+  },
+  "TVA Group": {
+   "qid": "Q3117582",
+   "aliases": [
+    "Télé-Métropole"
+   ]
+  },
+  "Universities Canada": {
+   "qid": "Q1346473",
+   "aliases": [
+    "AUCC",
+    "Association of Universities and Colleges of Canada"
+   ]
+  },
+  "Vincenzo Galilei": {
+   "qid": "Q313765",
+   "aliases": []
+  },
+  "WHIM syndrome": {
+   "qid": "Q1258463",
+   "aliases": [
+    "WHIMS",
+    "warts, hypogammaglobulinemia, infections, and myelokathexis",
+    "warts-hypogammaglobulinemia-infections-myelokathexis syndrome",
+    "WHIM SYNDROME; WHIMS",
+    "Warts-infections-leukopenia-myelokatexis syndrome",
+    "WHIM SYNDROME",
+    "Warts, Hypogammaglobulinemia, Infections, and Myelokathexis Syndrome",
+    "WILM"
+   ]
+  },
+  "Wayne County": {
+   "qid": "Q195664",
+   "aliases": [
+    "Wayne County, Michigan",
+    "Wayne County, MI"
+   ]
+  },
+  "William Cornelius Van Horne": {
+   "qid": "Q472946",
+   "aliases": [
+    "Sir William Van Horne",
+    "Sir William Cornelius Van Horne",
+    "William Van Horne",
+    "sir w. van horne",
+    "sir william van horne",
+    "W.C. van Horne",
+    "William Cornelius van Horne"
+   ]
+  },
+  "aromatase excess syndrome": {
+   "qid": "Q4795508",
+   "aliases": [
+    "AEXS",
+    "familial hyperestrogenism",
+    "increased aromatase activity",
+    "hereditary prepubertal gynecomastia",
+    "Aromatase Activity, Increased",
+    "AROMATASE EXCESS SYNDROME; AEXS",
+    "Gynecomastia, Familial, Due to Increased Aromatase Activity",
+    "AROMATASE EXCESS SYNDROME",
+    "Gynecomastia, Hereditary",
+    "hyperestrogenism",
+    "familial gynecomastia"
+   ]
+  },
+  "breast cancer": {
+   "qid": "Q128581",
+   "aliases": [
+    "malignant neoplasm of breast",
+    "malignant tumor of the breast",
+    "mammary cancer",
+    "primary breast cancer",
+    "breast disorder"
+   ]
+  },
+  "congenital diarrhea 6": {
+   "qid": "Q28065585",
+   "aliases": [
+    "chronic diarrhea due to guanylate cyclase 2C overactivity",
+    "DIARRHEA 6; DIAR6",
+    "DIAR6",
+    "congenital diarrhea type 6",
+    "Diarrhea type 6",
+    "DIARRHEA 6"
+   ]
+  },
+  "congenital myasthenic syndrome 1B": {
+   "qid": "Q32139946",
+   "aliases": [
+    "MYASTHENIC SYNDROME, CONGENITAL, 1B, FAST-CHANNEL",
+    "CMS1B",
+    "congenital myasthenic syndrome type 1B",
+    "congenital myasthenic syndrome 1B, fast-channel",
+    "MYASTHENIC SYNDROME, CONGENITAL, 1B, FAST-CHANNEL; CMS1B"
+   ]
+  },
+  "cystic fibrosis": {
+   "qid": "Q178194",
+   "aliases": [
+    "CF",
+    "mucoviscidosis",
+    "CYSTIC FIBROSIS",
+    "CYSTIC FIBROSIS; CF"
+   ]
+  },
+  "dialectology": {
+   "qid": "Q146893",
+   "aliases": []
+  },
+  "enemy": {
+   "qid": "Q10484067",
+   "aliases": [
+    "Enemy"
+   ]
+  },
+  "first-person singular": {
+   "qid": "Q51929218",
+   "aliases": [
+    "I",
+    "first person singular",
+    "1st person singular"
+   ]
+  },
+  "gout": {
+   "qid": "Q133087",
+   "aliases": [
+    "gouty arthropathy",
+    "podagra",
+    "articular gout"
+   ]
+  },
+  "hemophilia": {
+   "qid": "Q134003",
+   "aliases": [
+    "haemophilia",
+    "Hemophilia (disorder)",
+    "Hemophilia NOS",
+    "hemophiliac",
+    "Haemophilia",
+    "obsolete hemophilia"
+   ]
+  },
+  "hemophilia B": {
+   "qid": "Q2562598",
+   "aliases": [
+    "haemophilia B",
+    "Congenital factor IX deficiency",
+    "Congenital factor IX disorder",
+    "Factor IX deficiency",
+    "Hemophilia B (disorder)",
+    "deficiency, functional factor IX",
+    "factor IX deficiency",
+    "Christmas disease"
+   ]
+  },
+  "hypogonadotropic hypogonadism 11 with or without anosmia": {
+   "qid": "Q30990003",
+   "aliases": [
+    "HYPOGONADOTROPIC HYPOGONADISM 11 WITH OR WITHOUT ANOSMIA; HH11",
+    "HH11",
+    "HYPOGONADOTROPIC HYPOGONADISM 11 WITH OR WITHOUT ANOSMIA"
+   ]
+  },
+  "hypothyroidism": {
+   "qid": "Q16501",
+   "aliases": [
+    "underactive thyroid",
+    "low thyroid",
+    "hypothyreosis",
+    "thyroid insufficiency"
+   ]
+  },
+  "lymphoblastic leukemia": {
+   "qid": "Q18553852",
+   "aliases": [
+    "lymphoid leukemia"
+   ]
+  },
+  "major depressive disorder": {
+   "qid": "Q42844",
+   "aliases": [
+    "recurrent depressive disorder",
+    "major depression",
+    "unipolar depression",
+    "MDD",
+    "recurrent major depression",
+    "single major depressive episode",
+    "recurrent major depression in complete remission",
+    "recurrent major depressive episodes",
+    "major depression disorder",
+    "clinical depression",
+    "depression"
+   ]
+  },
+  "microcephaly lymphoedema chorioretinal dysplasia": {
+   "qid": "Q6839330",
+   "aliases": [
+    "microcephaly with or without chorioretinopathy, lymphedema, or mental retardation",
+    "chorioretinal dysplasia-microcephaly-mental retardation syndrome",
+    "lymphedema and retinal folds with ficrocephaly and microphthalmos",
+    "microcephaly lymphedema chorioretinal dysplasia",
+    "microcephaly, lymphedema, chorioretinal dysplasia syndrome",
+    "lymphedema, microcephaly and chorioretinopathy syndrome",
+    "Cdmmr Syndrome",
+    "MLCRD",
+    "MICROCEPHALY WITH OR WITHOUT CHORIORETINOPATHY, LYMPHEDEMA, OR MENTAL RETARDATION; MCLMR",
+    "Lymphedema and Retinal Folds With Microcephaly and Microphthalmos",
+    "MCLMR",
+    "Microcephaly and Chorioretinopathy With or Without Mental Retardation, Autosomal Dominant",
+    "Mlcrd Syndrome",
+    "MICROCEPHALY WITH OR WITHOUT CHORIORETINOPATHY, LYMPHEDEMA, OR MENTAL RETARDATION",
+    "Lymphedema, Microcephaly, Chorioretinopathy Syndrome",
+    "Microcephaly-lymphedema-chorioretinopathy syndrome"
+   ]
+  },
+  "neurofibromatoses": {
+   "qid": "Q847605",
+   "aliases": [
+    "Acoustic neurofibromatosis",
+    "Neurofibromatosis 1",
+    "Recklinghausen's neurofibromatosis",
+    "central Neurofibromatosis",
+    "neurofibromatosis type 1",
+    "neurofibromatosis type 2",
+    "neurofibromatosis type 4",
+    "neurofibromatosis type IV",
+    "peripheral Neurofibromatosis",
+    "type IV neurofibromatosis of riccardi",
+    "von Reklinghausen disease",
+    "Neurofibromatosis type 4",
+    "Neurofibromatosis, NF",
+    "NF4",
+    "Nf 4",
+    "NEUROFIBROMATOSIS, TYPE IV, OF RICCARDI",
+    "NEUROFIBROMATOSIS, TYPE IV, OF RICCARDI; NF4",
+    "Neurofibromatosis, Atypical",
+    "Neurofibromatosis, Variant Form(S) of",
+    "Neurofibromatosis",
+    "neurofibromatosis"
+   ]
+  },
+  "porphyria": {
+   "qid": "Q271759",
+   "aliases": [
+    "porphyrias",
+    "disorder of porphyrin and hem metabolism",
+    "disorder of porphyrin metabolism",
+    "disorder of porphyrin and heme metabolism",
+    "hematoporphyria",
+    "porphyrinopathy"
+   ]
+  },
+  "prostate adenocarcinoma": {
+   "qid": "Q18555107",
+   "aliases": [
+    "Adenocarcinoma of Prostate",
+    "prostate gland adenocarcinoma",
+    "Adenocarcinoma of the Prostate",
+    "Prostate Adenocarcinoma"
+   ]
+  },
+  "prune belly syndrome": {
+   "qid": "Q250354",
+   "aliases": [
+    "abdominal muscle deficiency syndrome",
+    "Eagle-Barret syndrome",
+    "Obrisnksy syndrome",
+    "Eagle-Barrett Syndrome",
+    "PBS",
+    "Syndrome of Agenesis of Abdominal Muscles",
+    "Abdominal Muscles, Absence Of, With Urinary Tract Abnormality and Cryptorchidism",
+    "Triad syndrome",
+    "Obrinsky syndrome"
+   ]
+  },
+  "smallpox": {
+   "qid": "Q12214",
+   "aliases": [
+    "Red Plague",
+    "pox",
+    "speckled monster"
+   ]
+  },
+  "substance use disorder": {
+   "qid": "Q7632070",
+   "aliases": [
+    "drug use disorder",
+    "SUD",
+    "use disorder",
+    "substance-related disorder"
+   ]
+  },
+  "throat": {
+   "qid": "Q16364",
+   "aliases": []
+  },
+  "tongue": {
+   "qid": "Q37258562",
+   "aliases": [
+    "Tongue"
+   ]
+  }
+ }
+}

@@ -17,6 +17,14 @@ def dtype_for(device: str) -> torch.dtype:
     return torch.float32 if device == "cpu" else torch.float16
 
 
+DTYPES = {"float32": torch.float32, "bfloat16": torch.bfloat16, "float16": torch.float16}
+
+
+def resolve_dtype(name: str) -> torch.dtype | None:
+    """A configured precision by name; None for 'auto' (then `dtype_for(device)` decides)."""
+    return None if name == "auto" else DTYPES[name]
+
+
 def empty_cache(device: str) -> None:
     """Release memory the device's allocator keeps cached after a model is deleted."""
     if device == "cuda":

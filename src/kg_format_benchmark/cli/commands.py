@@ -5,6 +5,7 @@ import sys
 
 from pydantic import ValidationError
 
+from kg_format_benchmark.aliases import build_aliases
 from kg_format_benchmark.benchmarks.build import build_slices
 from kg_format_benchmark.pipeline import (
     RunDirectory,
@@ -19,6 +20,11 @@ from kg_format_benchmark.pipeline import (
 def slices_command(args: argparse.Namespace) -> None:
     """`kgfb slices`: download the benchmarks and build their question slices."""
     build_slices(args.benchmarks, args.num_questions, args.seed, args.data_dir)
+
+
+def aliases_command(args: argparse.Namespace) -> None:
+    """`kgfb aliases`: fetch answer aliases from Wikidata into `<aliases-dir>/<benchmark>.json`."""
+    build_aliases(args.benchmarks, args.slices_dir, args.aliases_dir)
 
 
 def run_command(args: argparse.Namespace) -> None:

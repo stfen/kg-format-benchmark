@@ -4,13 +4,14 @@ import json
 import random
 import re
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
-from kg_format_benchmark.models.questions import MultipleChoiceQuestion
+from kg_format_benchmark.models.questions import MultipleChoiceQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
 GITHUB_URL = "https://raw.githubusercontent.com/Payblito/KG_RAG-vs-Textual_RAG_LATAM_MCQ/main/DATA/SUBSETS_ES"
@@ -31,6 +32,8 @@ class LatamQACine(Benchmark):
         "latamqa/cine_articles.csv": f"{GITHUB_URL}/ARTICLES_SUBSETS_ES/cine_articles_es_disjoint.csv",
         "latamqa/cine_provenance.json": f"{GITHUB_URL}/GRAPHS/cine/provenance/cine_clustered_provenance.json",
     }
+    released = date(2026, 9, 1)  # arXiv 2609.18317
+    question_kind = QuestionKind.MULTIPLE_CHOICE
 
     def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[MultipleChoiceQuestion]:
         """Take shuffled articles in order and keep the first `num_questions` that have extracted triples."""
@@ -74,7 +77,7 @@ def _question(article: Any, triples: list[Triple], rng: random.Random) -> Multip
     choices = [article.answer, article.distractor1, article.distractor2, article.distractor3]  # correct one first
     if len(triples) > MAX_ARTICLE_TRIPLES:
         cue = cue_words(" ".join(map(str, [article.question, *choices])))
-        triples = sorted(triples, key=lambda triple: -len(cue_words(" ".join(triple)) & cue))[:MAX_ARTICLE_TRIPLES]
+        triples = sorted(triples, key=lambda triple: -len(cue_words(" ".join(triple[:3])) & cue))[:MAX_ARTICLE_TRIPLES]
     rng.shuffle(triples)
     order = rng.sample(range(len(choices)), len(choices))  # order[position] = index into `choices`
     return MultipleChoiceQuestion(

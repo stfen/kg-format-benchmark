@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.pipeline.config import RunConfig, dump_config, load_config
+from kg_format_benchmark.pipeline.config import RunConfig, dump_config, load_saved_config
 from kg_format_benchmark.pipeline.records import (
     PredictionKey,
     PredictionRecord,
@@ -54,7 +54,7 @@ class RunDirectory:
 
     def read_config(self) -> RunConfig:
         """Load the run's saved config."""
-        return load_config(self.file(self.CONFIG))
+        return load_saved_config(self.file(self.CONFIG))
 
     def write_manifest(self, manifest: dict[str, Any]) -> None:
         """Save the manifest (replaces the previous version)."""

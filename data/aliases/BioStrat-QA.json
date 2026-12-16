@@ -1,0 +1,863 @@
+{
+ "source": "wikidata",
+ "fetched_at": "2026-12-06T18:46:14+00:00",
+ "answers": {
+  "ACOT1": {
+   "qid": "Q18059361",
+   "aliases": [
+    "ACH2",
+    "CTE-1",
+    "LACH2",
+    "acyl-CoA thioesterase 1"
+   ]
+  },
+  "ACTG1": {
+   "qid": "Q17709277",
+   "aliases": [
+    "ACT",
+    "ACTG",
+    "BRWS2",
+    "DFNA20",
+    "DFNA26",
+    "HEL-176",
+    "actin gamma 1"
+   ]
+  },
+  "ALK-positive large B-cell lymphoma": {
+   "qid": null,
+   "aliases": []
+  },
+  "Abnormal corpus striatum morphology": {
+   "qid": "Q141816002",
+   "aliases": []
+  },
+  "Alitretinoin": {
+   "qid": "Q3611854",
+   "aliases": [
+    "alitretinoin",
+    "9-cis-retinoic acid",
+    "Panretin®",
+    "Toctino®",
+    "Panrexin",
+    "(2E,4E,6Z,8E)-3,7-dimethyl-9-(2,6,6-trimethyl-1-cyclohexen-1-yl)-2,4,6,8-nonatetraenoic acid",
+    "9-cis-Tretinoin",
+    "9(Z)-Retinoic acid",
+    "(7E,9Z,11E,13E)-retinoic acid",
+    "Effederm",
+    "A-Acido (argentina)",
+    "alpha-Vitaminsyre [denmark]",
+    "Epi-aberel",
+    "Tretinoine (french) (einecs)",
+    "trans-Vitamin a acid",
+    "Avitoin [norway]",
+    "All-trans-vitamin a acid",
+    "Aberel",
+    "Alitretinoin [usan]",
+    "Vesanoid",
+    "Renova",
+    "Tretinoinum [inn-latin]",
+    "Retinoic acid",
+    "Isotretinoin retinoate",
+    "Isotretinoin retinoic acid",
+    "Retinoate",
+    "Panretyn",
+    "All-trans-b-retinoate",
+    "Retin-a micro",
+    "Effederm [france]",
+    "Alitretinoin (usan)",
+    "Tretinoine [inn-french]",
+    "Tretinoin/all-trans retinoate",
+    "Trans-retinoate",
+    "Eudyna",
+    "Tretinoin (TN)",
+    "Acide retinoique (french) (DSL)",
+    "All-trans-b-retinoic acid",
+    "9-Retinoate",
+    "Aberela [norway]",
+    "Trans-retinoic acid",
+    "Retin a (TN)",
+    "Tretinoin/all-trans retinoic acid",
+    "Atragen",
+    "Tretinoin (jan/usp)",
+    "B-Retinoate",
+    "Retin-a",
+    "Dermairol",
+    "All-trans-beta-retinoate",
+    "Retinova",
+    "(2E,4E,6Z,8E)-3,7-dimethyl-9-(2,6,6-trimethylcyclohex-1-en-1-yl)nona-2,4,6,8-tetraenoic acid",
+    "Tretinoin",
+    "Panretin gel",
+    "Tretinoino [inn-spanish]",
+    "Tretinoin [usan:ban:inn]",
+    "Aknoten",
+    "Retin a",
+    "Retacnyl",
+    "Airol",
+    "Avita",
+    "Panretin (TN)",
+    "9-Retinoic acid",
+    "B-Retinoic acid",
+    "All-trans-beta-retinoic acid",
+    "alpha-Acido (argentina)",
+    "9-cis-Retinoate",
+    "15-Apo-beta-caroten-15-oic acid",
+    "Tretinoina [inn-spanish]",
+    "beta-Retinoate",
+    "15-Apo-beta-caroten-15-oate",
+    "All-trans- Vitamin A1 acid",
+    "Vesnaroid",
+    "beta-Retinoic acid",
+    "Tretinon",
+    "Alitretinoinum",
+    "Alitrétinoïne",
+    "Alitretinoína"
+   ]
+  },
+  "Aplasia/Hypoplasia of the eyebrow": {
+   "qid": null,
+   "aliases": []
+  },
+  "BTN3A2": {
+   "qid": "Q18036133",
+   "aliases": [
+    "BT3.2",
+    "BTF4",
+    "BTN3.2",
+    "CD277",
+    "butyrophilin subfamily 3 member A2"
+   ]
+  },
+  "CDT1": {
+   "qid": "Q18047065",
+   "aliases": [
+    "DUP",
+    "RIS2",
+    "chromatin licensing and DNA replication factor 1"
+   ]
+  },
+  "COMT": {
+   "qid": null,
+   "aliases": []
+  },
+  "CYP3A7": {
+   "qid": "Q17911660",
+   "aliases": [
+    "CP37",
+    "CYPIIIA7",
+    "P-450(HFL33)",
+    "P-450111A7",
+    "P450-HFLA",
+    "cytochrome P450 family 3 subfamily A member 7",
+    "P450HLp2"
+   ]
+  },
+  "Cerebral ischemia": {
+   "qid": "Q71946343",
+   "aliases": []
+  },
+  "DNM1L": {
+   "qid": "Q18034992",
+   "aliases": [
+    "DLP1",
+    "DRP1",
+    "DVLP",
+    "DYMPLE",
+    "EMPF",
+    "HDYNIV",
+    "dynamin 1-like",
+    "dynamin 1 like",
+    "EMPF1",
+    "OPA5"
+   ]
+  },
+  "Dulaglutide": {
+   "qid": "Q21011228",
+   "aliases": [
+    "dulaglutide"
+   ]
+  },
+  "Dyspareunia": {
+   "qid": "Q120395",
+   "aliases": [
+    "dyspareunia"
+   ]
+  },
+  "Enlarged cisterna magna": {
+   "qid": null,
+   "aliases": []
+  },
+  "Excessive daytime somnolence": {
+   "qid": "Q70238200",
+   "aliases": []
+  },
+  "Failure to thrive": {
+   "qid": "Q1497481",
+   "aliases": [
+    "failure to thrive",
+    "decreased growth rate",
+    "Pediatric failure to thrive"
+   ]
+  },
+  "Fluticasone furoate": {
+   "qid": "Q2166700",
+   "aliases": [
+    "fluticasone furoate"
+   ]
+  },
+  "GLIS3": {
+   "qid": "Q18052870",
+   "aliases": [
+    "ZNF515",
+    "GLIS family zinc finger 3",
+    "NDH"
+   ]
+  },
+  "Golgi disassembly": {
+   "qid": "Q21106798",
+   "aliases": []
+  },
+  "HCAR2": {
+   "qid": "Q18055221",
+   "aliases": [
+    "GPR109A",
+    "HCA2",
+    "HM74a",
+    "HM74b",
+    "NIACR1",
+    "PUMAG",
+    "Puma-g",
+    "Niacin receptor 1",
+    "hydroxycarboxylic acid receptor 2"
+   ]
+  },
+  "HOXD4": {
+   "qid": "Q18027213",
+   "aliases": [
+    "HHO.C13",
+    "HOX-5.1",
+    "HOX4",
+    "HOX4B",
+    "Hox-4.2",
+    "homeobox D4"
+   ]
+  },
+  "HRH1": {
+   "qid": "Q14877161",
+   "aliases": [
+    "H1-R",
+    "H1R",
+    "HH1R",
+    "hisH1",
+    "histamine receptor H1"
+   ]
+  },
+  "Hereditary nonpolyposis colorectal carcinoma": {
+   "qid": "Q141815606",
+   "aliases": []
+  },
+  "Hirsutism": {
+   "qid": "Q1620594",
+   "aliases": [
+    "hirsutism",
+    "bearded lady"
+   ]
+  },
+  "IKBKB": {
+   "qid": "Q15311524",
+   "aliases": [
+    "IKK-beta",
+    "IKK2",
+    "IKKB",
+    "IMD15",
+    "NFKBIKB",
+    "inhibitor of kappa light polypeptide gene enhancer in B-cells, kinase beta",
+    "inhibitor of nuclear factor kappa B kinase subunit beta",
+    "IMD15A",
+    "IMD15B"
+   ]
+  },
+  "IL6ST": {
+   "qid": "Q14907597",
+   "aliases": [
+    "CD130",
+    "CDW130",
+    "GP130",
+    "IL-6RB",
+    "interleukin 6 signal transducer"
+   ]
+  },
+  "Inflammatory abnormality of the skin": {
+   "qid": null,
+   "aliases": []
+  },
+  "Intellectual disability": {
+   "qid": "Q183560",
+   "aliases": [
+    "intellectual disability",
+    "mental retardation",
+    "intellectual developmental disability",
+    "ID",
+    "IDD",
+    "general learning disability",
+    "syndromic intellectual disability",
+    "slowness",
+    "IQ under 70",
+    "intelligence quotient under 70",
+    "Intellectual Disabilities",
+    "rare intellectual disability",
+    "disorder of intellectual development"
+   ]
+  },
+  "Laryngeal stridor": {
+   "qid": "Q58792463",
+   "aliases": [
+    "Laryngeal Stridor"
+   ]
+  },
+  "Loss of consciousness": {
+   "qid": null,
+   "aliases": []
+  },
+  "MAOA": {
+   "qid": "Q14888415",
+   "aliases": [
+    "MAO-A",
+    "monoamine oxidase A",
+    "BRNRS"
+   ]
+  },
+  "MDFI": {
+   "qid": "Q6715136",
+   "aliases": [
+    "MyoD family inhibitor",
+    "I-MF",
+    "I-mfa"
+   ]
+  },
+  "MECP2": {
+   "qid": "Q18028997",
+   "aliases": [
+    "AUTSX3",
+    "MRX16",
+    "MRX79",
+    "MRXS13",
+    "MRXSL",
+    "PPMX",
+    "RS",
+    "RTS",
+    "RTT",
+    "methyl-CpG binding protein 2"
+   ]
+  },
+  "MIR96": {
+   "qid": "Q18058185",
+   "aliases": [
+    "DFNA50",
+    "MIRN96",
+    "hsa-mir-96",
+    "miR-96",
+    "miRNA96",
+    "microRNA 96"
+   ]
+  },
+  "Mania": {
+   "qid": "Q18324352",
+   "aliases": [
+    "Mania (surname)"
+   ]
+  },
+  "Meclizine": {
+   "qid": "Q386441",
+   "aliases": [
+    "(RS)-meclizine",
+    "meclozine"
+   ]
+  },
+  "Medazepam": {
+   "qid": "Q572796",
+   "aliases": [
+    "medazepam"
+   ]
+  },
+  "Micrognathia": {
+   "qid": "Q76499174",
+   "aliases": [
+    "MICROGNATHIA"
+   ]
+  },
+  "Muscle weakness": {
+   "qid": "Q270421",
+   "aliases": [
+    "muscle weakness",
+    "myasthenia"
+   ]
+  },
+  "Nadroparin": {
+   "qid": null,
+   "aliases": []
+  },
+  "Narrow naris": {
+   "qid": null,
+   "aliases": []
+  },
+  "Nausea": {
+   "qid": "Q186889",
+   "aliases": [
+    "nausea"
+   ]
+  },
+  "PEX3": {
+   "qid": "Q18032991",
+   "aliases": [
+    "PBD10A",
+    "TRG18",
+    "peroxisomal biogenesis factor 3",
+    "PBD10B"
+   ]
+  },
+  "Pain": {
+   "qid": "Q37486727",
+   "aliases": []
+  },
+  "Paresthesia": {
+   "qid": "Q769220",
+   "aliases": [
+    "paresthesia",
+    "paraesthesia"
+   ]
+  },
+  "Polyneuropathy": {
+   "qid": "Q1502312",
+   "aliases": [
+    "polyneuropathy",
+    "Polyneuropathy (disorder)",
+    "Polyneuropathy unspecified",
+    "Polyneuropathy unspecified (disorder)",
+    "Polyneuropathy, unspecified (disorder)",
+    "symmetrical polyneuropathy",
+    "Polyneuropathies"
+   ]
+  },
+  "Prednisolone": {
+   "qid": "Q11426176",
+   "aliases": [
+    "prednisolone",
+    "DELTA.1-Cortisol",
+    "Orapred®",
+    "Pediapred®",
+    "1,4-pregnadiene-11beta,17alpha,21-triol-3,20-dione",
+    "1,4-pregnadiene-3,20-dione-11beta,17alpha,21-triol",
+    "3,20-dioxo-11beta,17alpha,21-trihydroxy-1,4-pregnadiene",
+    "metacortandralone",
+    "Delta(1)-dehydrocortisol",
+    "Delta(1)-hydrocortisone",
+    "Delta(1)-dehydrohydrocortisone",
+    "hydroretrocortine",
+    "(11beta)-11,17,21-trihydroxypregna-1,4-diene-3,20-dione",
+    "delta-dehydrohydrocortisone",
+    "delta(1)-Dehydrocortisol",
+    "delta(1)-Hydrocortisone",
+    "1,4-Pregnadiene-3,20-dione-11beta,17alpha,21-triol",
+    "PRDL",
+    "Prednisolona",
+    "3,20-dioxo-11beta,17alpha,21-Trihydroxy-1,4-pregnadiene",
+    "Hydroretrocortine",
+    "delta-hydrocortisone",
+    "delta(1)-Dehydrohydrocortisone",
+    "(11beta)-11,17,21-Trihydroxypregna-1,4-diene-3,20-dione",
+    "Metacortandralone",
+    "Prednisolonum",
+    "1,4-Pregnadiene-11beta,17alpha,21-triol-3,20-dione",
+    "delta-dehydrocortisol",
+    "IMS904"
+   ]
+  },
+  "Progressive visual loss": {
+   "qid": null,
+   "aliases": []
+  },
+  "REN": {
+   "qid": "Q37100651",
+   "aliases": [
+    "Ren"
+   ]
+  },
+  "Rifampicin": {
+   "qid": "Q422652",
+   "aliases": [
+    "rifampicin",
+    "BA-41166E",
+    "BA-411661E",
+    "L-5103",
+    "3-(((4-Methyl-1-piperazinyl)imino)methyl)rifamycin sv",
+    "RFP",
+    "L-5103-LEPETIT",
+    "rifampin",
+    "3-(((4-Methyl-1-piperazinyl)imino)methyl)rifamycin SV"
+   ]
+  },
+  "SLC22A3": {
+   "qid": "Q18031583",
+   "aliases": [
+    "EMT",
+    "EMTH",
+    "OCT3",
+    "solute carrier family 22 member 3"
+   ]
+  },
+  "SLC2A5": {
+   "qid": "Q18031527",
+   "aliases": [
+    "GLUT-5",
+    "GLUT5",
+    "solute carrier family 2 member 5"
+   ]
+  },
+  "SLC36A1": {
+   "qid": "Q18053318",
+   "aliases": [
+    "Dct1",
+    "LYAAT1",
+    "PAT1",
+    "TRAMD3",
+    "solute carrier family 36 member 1"
+   ]
+  },
+  "SLC6A14": {
+   "qid": "Q18036435",
+   "aliases": [
+    "BMIQ11",
+    "solute carrier family 6 member 14"
+   ]
+  },
+  "SOX4": {
+   "qid": "Q18031651",
+   "aliases": [
+    "EVI16",
+    "SRY-box 4",
+    "SRY-box transcription factor 4",
+    "CSS10"
+   ]
+  },
+  "Status epilepticus": {
+   "qid": "Q980709",
+   "aliases": [
+    "status epilepticus",
+    "SE",
+    "petit mal status epilepticus",
+    "complex partial status epilepticus",
+    "tonic-clonic status epilepticus"
+   ]
+  },
+  "TTPA": {
+   "qid": "Q18032221",
+   "aliases": [
+    "ATTP",
+    "AVED",
+    "TTP1",
+    "alphaTTP",
+    "tocopherol (alpha) transfer protein",
+    "alpha tocopherol transfer protein"
+   ]
+  },
+  "Tenofovir alafenamide": {
+   "qid": "Q22075912",
+   "aliases": [
+    "tenofovir alafenamide",
+    "GS-7340",
+    "TAF",
+    "GS 7340"
+   ]
+  },
+  "UGT2B7": {
+   "qid": "Q14907739",
+   "aliases": [
+    "UDPGT 2B9",
+    "UDPGT2B7",
+    "UDPGTH2",
+    "UGT2B9",
+    "UDP glucuronosyltransferase family 2 member B7",
+    "UDPGT 2B7",
+    "UDPGTh-2"
+   ]
+  },
+  "Variolin B": {
+   "qid": null,
+   "aliases": []
+  },
+  "Visual impairment": {
+   "qid": "Q737460",
+   "aliases": [
+    "visual impairment",
+    "vision impairment",
+    "impaired vision",
+    "visual impairments",
+    "visual disability",
+    "visual disabilities",
+    "VI",
+    "VIP",
+    "vision loss"
+   ]
+  },
+  "ZNF408": {
+   "qid": "Q18046356",
+   "aliases": [
+    "EVR6",
+    "RP72",
+    "zinc finger protein 408"
+   ]
+  },
+  "ankylosing spondylitis": {
+   "qid": "Q52849",
+   "aliases": [
+    "Bechterew's disease",
+    "Marie-Strümpell disease",
+    "Bekhterev syndrome",
+    "Bekhterev's disease",
+    "Marie-Strumpell disease",
+    "Spondylarthritis ankylopoietica",
+    "ankylosing spondylarthritis",
+    "ankylosing spondylarthritides",
+    "Spondylitis, Ankylosing",
+    "AS"
+   ]
+  },
+  "atopic conjunctivitis": {
+   "qid": null,
+   "aliases": []
+  },
+  "balanitis xerotica obliterans": {
+   "qid": "Q4850044",
+   "aliases": [
+    "Balanitis xerotica obliterans (disorder)",
+    "Lichen sclerosus et atrophicus of glans penis AND prepuce (disorder) [Ambiguous]",
+    "Penile Lichen Sclerosus",
+    "Lichen Sclerosus of the Penis",
+    "Lichen Sclerosus of Penis"
+   ]
+  },
+  "bipolar disorder": {
+   "qid": "Q131755",
+   "aliases": [
+    "manic depression",
+    "BPAD",
+    "BD",
+    "bipolar illness",
+    "bipolar disease",
+    "bipolar affective disorder"
+   ]
+  },
+  "bone cancer": {
+   "qid": "Q18554919",
+   "aliases": [
+    "malignant bone neoplasm",
+    "malignant bone tumour",
+    "malignant osseous tumor",
+    "malignant neoplasm of bone",
+    "CA - bone cancer"
+   ]
+  },
+  "cell junction assembly": {
+   "qid": "Q14864173",
+   "aliases": [
+    "GO:0034329"
+   ]
+  },
+  "common cold": {
+   "qid": "Q12125",
+   "aliases": [
+    "rhinopharyngitis",
+    "acute coryza",
+    "colders",
+    "head cold",
+    "acute rhinitis",
+    "rhino-sinusitis",
+    "acute viral rhinopharyngitis",
+    "nasopharyngitis, acute",
+    "acute nasopharyngitis",
+    "Nasopharyngitis - acute",
+    "acute nasopharyngitis [common cold]",
+    "nasopharyngitis12",
+    "cold"
+   ]
+  },
+  "conjunctivitis": {
+   "qid": "Q167844",
+   "aliases": [
+    "pinkeye",
+    "pink eye",
+    "madras eye",
+    "conjunctivaitis",
+    "conjunctiva inflammation"
+   ]
+  },
+  "deficiency anemia": {
+   "qid": "Q7070519",
+   "aliases": [
+    "Unspecified deficiency anemia",
+    "deficiency anemias (disorder)",
+    "deficiency anemias NOS (disorder)",
+    "deficiency anemias",
+    "rare deficiency anemia"
+   ]
+  },
+  "differentiated thyroid carcinoma": {
+   "qid": "Q56013722",
+   "aliases": [
+    "Well Differentiated Thyroid Carcinoma",
+    "Differentiated Thyroid Gland Cancer",
+    "Well-differentiated thyroid carcinoma",
+    "Well-Differentiated Thyroid Cancer",
+    "Differentiated Thyroid Gland Carcinoma",
+    "Thyroid Gland Differentiated Carcinoma",
+    "Thyroid Gland Well Differentiated Carcinoma",
+    "Differentiated Thyroid Carcinoma",
+    "Papillary or follicular thyroid carcinoma",
+    "Differentiated Thyroid Cancer",
+    "Well Differentiated Thyroid Gland Carcinoma",
+    "differentiated thyroid gland carcinoma"
+   ]
+  },
+  "dyspepsia": {
+   "qid": "Q141099741",
+   "aliases": [
+    "Dyspepsia"
+   ]
+  },
+  "familial hyperlipidemia": {
+   "qid": "Q18554145",
+   "aliases": [
+    "familial hyperlipoproteinemia",
+    "familial hyperlipemia",
+    "familial hyperlipidaemia"
+   ]
+  },
+  "familial papillary or follicular thyroid carcinoma": {
+   "qid": "Q56014051",
+   "aliases": [
+    "FNMTC",
+    "Familial Nonmedullary Thyroid Gland Carcinoma",
+    "Familial pure nonmedullary thyroid carcinoma"
+   ]
+  },
+  "glucocorticoid resistance": {
+   "qid": "Q11798714",
+   "aliases": [
+    "GLUCOCORTICOID RESISTANCE, GENERALIZED; GCCR",
+    "Grl Deficiency",
+    "Glucocorticoid Receptor Deficiency",
+    "GLUCOCORTICOID RESISTANCE, GENERALIZED",
+    "Gcr Deficiency",
+    "Gccr Deficiency",
+    "Cortisol Resistance From Glucocorticoid Receptor Defect",
+    "GCCR"
+   ]
+  },
+  "hair follicle": {
+   "qid": "Q866324",
+   "aliases": [
+    "hair follicles",
+    "follicle",
+    "follicles"
+   ]
+  },
+  "injury": {
+   "qid": "Q15752765",
+   "aliases": [
+    "Injury"
+   ]
+  },
+  "microcytic anemia": {
+   "qid": "Q3298999",
+   "aliases": [
+    "Iron-Refractory Iron Deficiency Anemia"
+   ]
+  },
+  "mouth mucosa": {
+   "qid": null,
+   "aliases": []
+  },
+  "myoclonic epilepsy, juvenile, susceptibility to": {
+   "qid": null,
+   "aliases": []
+  },
+  "non-acquired pituitary hormone deficiency": {
+   "qid": "Q55788899",
+   "aliases": []
+  },
+  "pancreatitis": {
+   "qid": "Q1527888",
+   "aliases": [
+    "pancreas inflammation",
+    "pancreasitis"
+   ]
+  },
+  "papillary conjunctivitis": {
+   "qid": "Q18555086",
+   "aliases": [
+    "Papillary conjunctivitis (disorder)"
+   ]
+  },
+  "plasma clot retraction factor, deficiency of": {
+   "qid": "Q55782213",
+   "aliases": [
+    "PLASMA CLOT RETRACTION FACTOR, DEFICIENCY OF"
+   ]
+  },
+  "plasmablastic lymphoma": {
+   "qid": "Q17635591",
+   "aliases": [
+    "Plasmablastic Lymphoma",
+    "PBL"
+   ]
+  },
+  "prefrontal cortex": {
+   "qid": "Q18680",
+   "aliases": [
+    "PFC",
+    "frontal association area",
+    "prefrontal association cortex"
+   ]
+  },
+  "putamen": {
+   "qid": "Q550934",
+   "aliases": []
+  },
+  "regulation of cytokine production": {
+   "qid": "Q14875284",
+   "aliases": [
+    "regulation of cytokine formation",
+    "regulation of cytokine anabolism",
+    "regulation of cytokine biosynthesis",
+    "GO:0001817",
+    "regulation of cytokine synthesis"
+   ]
+  },
+  "saliva-secreting gland": {
+   "qid": null,
+   "aliases": []
+  },
+  "sigmoid colon": {
+   "qid": "Q677253",
+   "aliases": [
+    "pelvic colon",
+    "colon, sigmoid"
+   ]
+  },
+  "smooth muscle tissue": {
+   "qid": "Q208453",
+   "aliases": [
+    "smooth muscle",
+    "muscle, smooth"
+   ]
+  },
+  "staphylococcus aureus infection": {
+   "qid": "Q55779910",
+   "aliases": []
+  },
+  "temporal lobe": {
+   "qid": "Q744385",
+   "aliases": []
+  }
+ }
+}

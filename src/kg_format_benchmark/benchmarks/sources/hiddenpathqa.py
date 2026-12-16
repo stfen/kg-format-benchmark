@@ -4,13 +4,14 @@ import json
 import random
 import re
 from collections.abc import Collection
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
 from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
-from kg_format_benchmark.models.questions import OpenQuestion
+from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
 HF_URL = "https://huggingface.co/datasets/suminJo/HiddenPathQA/resolve/main"
@@ -21,16 +22,18 @@ SENTENCE_TYPE = "cause_and_effect"
 CANDIDATE_FACTOR = 2  # sample extra questions in case some gold paths lack the answer
 QUESTION_ID = re.compile(r'\{"question_id":\s*(\d+)')
 WIKIDATA_ID = re.compile(r"Q\d+")
-META_RELATIONS = frozenset({
-    "topic's main category",
-    "category's main topic",
-    "described by source",
-    "on focus list of wikimedia project",
-    "said to be the same as",
-    "different from",
-    "topic has template",
-    "maintained by wikiproject",
-})
+META_RELATIONS = frozenset(
+    {
+        "topic's main category",
+        "category's main topic",
+        "described by source",
+        "on focus list of wikimedia project",
+        "said to be the same as",
+        "different from",
+        "topic has template",
+        "maintained by wikiproject",
+    }
+)
 
 
 class HiddenPathQA(Benchmark):
@@ -45,6 +48,8 @@ class HiddenPathQA(Benchmark):
 
     name = BenchmarkName.HIDDEN_PATH_QA
     files = {f"hiddenpathqa/{file_name}": f"{HF_URL}/{file_name}" for file_name in ("benchmark.jsonl", "question_graphs.jsonl")}
+    released = date(2026, 11, 9)  # arXiv 2611.11802
+    question_kind = QuestionKind.OPEN
 
     def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
         """Sample answerable questions at random and give each its gold path triples plus distractors."""
@@ -102,7 +107,10 @@ def _read_graphs(path: Path, question_ids: Collection[int]) -> dict[int, dict[st
     graphs: dict[int, dict[str, Any]] = {}
     with open(path, encoding="utf-8") as lines:
         for line in lines:
-            question_id = int(QUESTION_ID.match(line).group(1))
+            match = QUESTION_ID.match(line)
+            if match is None:
+                raise ValueError(f"{path}: a line does not start with a question id")
+            question_id = int(match.group(1))
             if question_id in question_ids:
                 graphs[question_id] = json.loads(line)["graph"]
     return graphs

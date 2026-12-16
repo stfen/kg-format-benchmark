@@ -22,4 +22,3 @@ class Format(ABC):
     def render(self, triples: Sequence[Triple]) -> str:
         """Render triples as a text block for the prompt."""
         raise NotImplementedError
-

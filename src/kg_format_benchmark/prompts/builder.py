@@ -5,7 +5,9 @@ from dataclasses import dataclass
 
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.formats import FORMATS
+from kg_format_benchmark.models.ordering import TripleOrder, order_triples
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, Question
+from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.prompts.templates import (
     CHOICE_ANSWER_INSTRUCTION,
     FACTS_INSTRUCTION,
@@ -25,14 +27,15 @@ class Prompt:
     user: str
 
 
-def build_prompt(question: Question, condition: Condition) -> Prompt:
+def build_prompt(question: Question, condition: Condition, order: TripleOrder = TripleOrder.AS_BUILT) -> Prompt:
     """Build the prompt for a question: context instruction, question, options (if any), answer instruction.
 
     Only the context instruction depends on the condition: no facts for `NO_KG`, otherwise the
-    question's subgraph rendered in that condition's format.
+    question's subgraph rendered in that condition's format. Every condition sees the subgraph in
+    the same `order`.
     """
     lines = [
-        _context_instruction(question, condition),
+        _context_instruction(order_triples(question.subgraph, order), condition),
         QUESTION_LINE.format(text=question.text),
         *_option_lines(question),
         _answer_instruction(question),
@@ -40,12 +43,12 @@ def build_prompt(question: Question, condition: Condition) -> Prompt:
     return Prompt(system=SYSTEM_PROMPT, user="\n".join(lines))
 
 
-def _context_instruction(question: Question, condition: Condition) -> str:
+def _context_instruction(triples: Sequence[Triple], condition: Condition) -> str:
     """The facts block introducing the rendered subgraph, or the closed-book instruction for `NO_KG`."""
     if condition is Condition.NO_KG:
         return NO_FACTS_INSTRUCTION
     chosen_format = FORMATS[condition]
-    return FACTS_INSTRUCTION.format(description=chosen_format.description, facts=chosen_format.render(question.subgraph))
+    return FACTS_INSTRUCTION.format(description=chosen_format.description, facts=chosen_format.render(triples))
 
 
 def _option_lines(question: Question) -> list[str]:

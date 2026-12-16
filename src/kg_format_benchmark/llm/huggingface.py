@@ -2,23 +2,41 @@
 
 import gc
 import time
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, cast
 
 import torch
 from jinja2 import TemplateError
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
-    BatchEncoding,
     PreTrainedTokenizerBase,
 )
-from transformers.utils import cached_file
+from transformers.utils.hub import cached_file
 
 from kg_format_benchmark.llm.base import LLM, Generation
-from kg_format_benchmark.llm.device import dtype_for, empty_cache, pick_device
+from kg_format_benchmark.llm.device import (
+    dtype_for,
+    empty_cache,
+    pick_device,
+    resolve_dtype,
+)
+from kg_format_benchmark.llm.reasoning import (
+    opens_thinking,
+    split_reasoning,
+    strip_special_tokens,
+)
+from kg_format_benchmark.llm.thinking import (
+    Completion,
+    think_then_answer,
+    thinking_stop_ids,
+    to_completion,
+)
 from kg_format_benchmark.prompts import Prompt
 
 DEFAULT_MAX_NEW_TOKENS = 48
+DEFAULT_THINKING_BUDGET = 512
 # Some chat templates (Llama 3.x) write "Today Date: <date of the run>" into the system message, which
 # changes the prompt, and so greedy replies, from day to day. Templates that read `date_string` use this
 # fixed date instead (the Llama 3.x template's own fallback); other templates ignore it.
@@ -40,7 +58,13 @@ def chat_messages(prompt: Prompt, system_role: bool) -> ChatMessages:
 
 def pad_token_id(tokenizer: PreTrainedTokenizerBase) -> int:
     """The tokenizer's padding token id, or its end-of-sequence id if it has no padding token."""
-    return tokenizer.eos_token_id if tokenizer.pad_token_id is None else tokenizer.pad_token_id
+    token_id = tokenizer.eos_token_id if tokenizer.pad_token_id is None else tokenizer.pad_token_id
+    return cast(int, token_id)  # `transformers` types special-token ids loosely (int, str or lists)
+
+
+def tokenize_text(tokenizer: PreTrainedTokenizerBase, text: str) -> torch.Tensor:
+    """Token ids [1, n] of already-templated text (the template wrote every special token itself)."""
+    return tokenizer(text, add_special_tokens=False, return_tensors="pt")["input_ids"]
 
 
 def hub_revision(name: str) -> str | None:
@@ -57,39 +81,50 @@ def hub_revision(name: str) -> str | None:
 
 
 class HuggingFaceLLM(LLM):
-    """A causal LM from the Hugging Face Hub, loaded on one device, answering one prompt at a time."""
+    """A causal LM from the Hugging Face Hub, loaded on one device, answering one prompt at a time.
 
-    def __init__(self, name: str, device: str | None = None, max_new_tokens: int = DEFAULT_MAX_NEW_TOKENS):
+    With `thinking`, the chat template's reasoning mode is switched on (`enable_thinking=True`), the thinking
+    is capped at `thinking_budget` tokens and then closed so that the model answers (see `llm.thinking`);
+    without it, it is switched off explicitly, since some models think by default. `max_new_tokens` is the
+    answer budget in both modes.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        device: str | None = None,
+        max_new_tokens: int = DEFAULT_MAX_NEW_TOKENS,
+        thinking: bool = False,
+        dtype: str = "auto",
+        thinking_budget: int = DEFAULT_THINKING_BUDGET,
+    ):
         """Download (first time only) and load the model `name`; `device` defaults to `pick_device()`."""
         self.name = name
         self.device = device or pick_device()
         self.max_new_tokens = max_new_tokens
+        self.thinking = thinking
+        self.thinking_budget = thinking_budget
+        self.dtype = resolve_dtype(dtype) or dtype_for(self.device)
         self._tokenizer = AutoTokenizer.from_pretrained(name)
-        self._model = AutoModelForCausalLM.from_pretrained(name, dtype=dtype_for(self.device)).to(self.device).eval()
+        # Any: the `transformers` annotations of `.to()` and `.generate()` do not type-check on loaded models
+        self._model: Any = AutoModelForCausalLM.from_pretrained(name, dtype=self.dtype)
+        self._model = self._model.to(self.device).eval()
         self.revision = hub_revision(name)
 
     def generate(self, prompt: Prompt) -> Generation:
-        """Greedy-decode up to `max_new_tokens` and return only the newly generated text."""
+        """Greedy-decode the reply and return only the answer, thinking split off (and budget-forced if on)."""
         started = time.perf_counter()
-        inputs = self._encode(prompt).to(self.device)
-        with torch.no_grad():
-            output = self._model.generate(
-                **inputs,
-                max_new_tokens=self.max_new_tokens,
-                do_sample=False,
-                temperature=None,  # greedy: unset the model's sampling defaults instead of ignoring them
-                top_p=None,
-                top_k=None,
-                pad_token_id=pad_token_id(self._tokenizer),
-            )
-        prompt_tokens = inputs["input_ids"].shape[1]
-        text = self._tokenizer.decode(output[0, prompt_tokens:], skip_special_tokens=True).strip()
-        return Generation(
-            text=text,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=output.shape[1] - prompt_tokens,
-            seconds=time.perf_counter() - started,
-        )
+        rendered = self.render(prompt)
+        if self.thinking:
+            return self._generate_with_thinking(rendered, started)
+        return self._generate_without_thinking(rendered, started)
+
+    def render(self, prompt: Prompt) -> str:
+        """The prompt as text through the model's chat template, without a system role if the template rejects one."""
+        try:
+            return self._apply_chat_template(chat_messages(prompt, system_role=True))
+        except TemplateError:
+            return self._apply_chat_template(chat_messages(prompt, system_role=False))
 
     def close(self) -> None:
         """Delete the model and release the device memory it used."""
@@ -99,19 +134,73 @@ class HuggingFaceLLM(LLM):
         gc.collect()
         empty_cache(self.device)
 
-    def _encode(self, prompt: Prompt) -> BatchEncoding:
-        """Apply the model's chat template, without a system role if the template rejects one."""
-        try:
-            return self._apply_chat_template(chat_messages(prompt, system_role=True))
-        except TemplateError:
-            return self._apply_chat_template(chat_messages(prompt, system_role=False))
+    def _generate_with_thinking(self, rendered: str, started: float) -> Generation:
+        """Think for at most the thinking budget, close the thinking if needed, then answer (budget forcing)."""
+        reply = think_then_answer(rendered, self._complete, self.thinking_budget, self.max_new_tokens)
+        return Generation(
+            text=self._clean(reply.answer),
+            prompt_tokens=self._token_count(rendered),
+            completion_tokens=reply.completion_tokens,
+            seconds=time.perf_counter() - started,
+            reasoning=reply.reasoning,
+            reasoning_tokens=reply.reasoning_tokens,
+            thinking_forced=reply.thinking_forced,
+            truncated=reply.answer_truncated,
+        )
 
-    def _apply_chat_template(self, messages: ChatMessages) -> BatchEncoding:
-        """Token ids (and attention mask) of the messages, ending with the assistant turn's opening."""
+    def _generate_without_thinking(self, rendered: str, started: float) -> Generation:
+        """Answer within the answer budget; thinking the model does anyway is split off from the answer."""
+        completion = self._complete(rendered, self.max_new_tokens, False)
+        split = split_reasoning(completion.text, opened_in_prompt=opens_thinking(rendered))
+        return Generation(
+            text=self._clean(split.answer),
+            prompt_tokens=self._token_count(rendered),
+            completion_tokens=completion.tokens,
+            seconds=time.perf_counter() - started,
+            reasoning=split.reasoning,
+            reasoning_tokens=self._token_count(split.reasoning) if split.reasoning else None,
+        )
+
+    def _complete(self, rendered: str, budget: int, stop_at_thinking_end: bool) -> Completion:
+        """Greedy `generate` on rendered text, optionally also stopping at the end of a thinking block."""
+        end_ids = self._stop_ids()
+        thinking_ids = thinking_stop_ids(self._tokenizer) if stop_at_thinking_end else set()
+        input_ids = tokenize_text(self._tokenizer, rendered).to(self.device)
+        with torch.no_grad():
+            output = self._model.generate(
+                input_ids=input_ids,
+                attention_mask=torch.ones_like(input_ids),
+                max_new_tokens=budget,
+                do_sample=False,
+                temperature=None,  # greedy: unset the model's sampling defaults instead of ignoring them
+                top_p=None,
+                top_k=None,
+                eos_token_id=sorted(end_ids | thinking_ids),
+                pad_token_id=pad_token_id(self._tokenizer),
+            )
+        new_ids: Sequence[int] = output[0, input_ids.shape[1] :].tolist()
+        return to_completion(self._tokenizer, new_ids, end_ids, thinking_ids, budget)
+
+    def _stop_ids(self) -> set[int]:
+        """Token ids that end a reply: the tokenizer's and the generation config's end-of-sequence ids."""
+        configured = self._model.generation_config.eos_token_id
+        configured_ids = configured if isinstance(configured, list) else [configured]
+        return {token_id for token_id in [self._tokenizer.eos_token_id, *configured_ids] if token_id is not None}
+
+    def _token_count(self, text: str) -> int:
+        """How many tokens `text` has in this model's tokenizer."""
+        return tokenize_text(self._tokenizer, text).shape[1]
+
+    def _clean(self, answer: str) -> str:
+        """The answer without the special-token strings decoding kept, trimmed."""
+        return strip_special_tokens(answer, self._tokenizer.all_special_tokens)
+
+    def _apply_chat_template(self, messages: ChatMessages) -> str:
+        """The messages as text, ending with the assistant turn's opening; reasoning mode on or off."""
         return self._tokenizer.apply_chat_template(
             messages,
             add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True,
+            tokenize=False,
             date_string=CHAT_TEMPLATE_DATE,
+            enable_thinking=self.thinking,
         )

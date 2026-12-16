@@ -3,13 +3,14 @@
 import random
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
 from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
-from kg_format_benchmark.models.questions import OpenQuestion
+from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
 HF_URL = "https://huggingface.co/datasets/kjh-0906/biostrat-qa/resolve/main"
@@ -24,6 +25,8 @@ class BioStratQA(Benchmark):
 
     name = BenchmarkName.BIOSTRAT_QA
     files = {f"biostrat/{split}.jsonl": f"{HF_URL}/{split}.jsonl" for split in SPLITS}
+    released = date(2026, 8, 1)  # arXiv 2608.30556
+    question_kind = QuestionKind.OPEN
 
     def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
         """Sample test questions per hop count and give each its reference triples plus distractors."""
@@ -38,16 +41,16 @@ class BioStratQA(Benchmark):
 def _stratify_by_hops(rows: Sequence[dict[str, Any]], num_questions: int, rng: random.Random) -> list[dict[str, Any]]:
     """Pick about `num_questions / number of hop counts` shuffled rows per hop count.
 
-    The remainder goes to the lowest hop counts (assumes hop counts are numbered from 1).
+    The remainder goes to the lowest hop counts, whatever their numbering.
     """
     rows_by_hops: defaultdict[int, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         rows_by_hops[row["num_hops"]].append(row)
     per_hop_count, remainder = divmod(num_questions, len(rows_by_hops))
     picked: list[dict[str, Any]] = []
-    for hops in sorted(rows_by_hops):
+    for rank, hops in enumerate(sorted(rows_by_hops)):
         rng.shuffle(rows_by_hops[hops])
-        picked += rows_by_hops[hops][: per_hop_count + (hops <= remainder)]
+        picked += rows_by_hops[hops][: per_hop_count + (rank < remainder)]
     return picked
 
 
