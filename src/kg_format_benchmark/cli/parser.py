@@ -10,7 +10,6 @@ from kg_format_benchmark.cli.commands import (
     show_command,
     slices_command,
     summarize_command,
-    train_kge_command,
 )
 
 
@@ -20,7 +19,6 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     _add_slices(commands)
     _add_aliases(commands)
-    _add_train_kge(commands)
     _add_run(commands)
     _add_summarize(commands)
     _add_show(commands)
@@ -28,12 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _add_slices(commands: argparse._SubParsersAction) -> None:
-    """`kgfb slices [--split eval|train] [--num-questions N] [--seed S] [--data-dir DIR] [--benchmarks ...]`."""
+    """`kgfb slices [--num-questions N] [--seed S] [--data-dir DIR] [--benchmarks ...]`."""
     slices = commands.add_parser("slices", help="download benchmarks and build a fixed question slice from each")
-    slices.add_argument(
-        "--split", choices=("eval", "train"), default="eval",
-        help="eval: the experiment slices; train: questions for KG embedding training, disjoint from eval",
-    )
     slices.add_argument("--num-questions", type=int, default=100, help="questions per benchmark")
     slices.add_argument("--seed", type=int, default=0)
     slices.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
@@ -48,14 +42,6 @@ def _add_aliases(commands: argparse._SubParsersAction) -> None:
     aliases.add_argument("--aliases-dir", type=Path, default=Path("data/aliases"))
     _add_benchmarks_option(aliases)
     aliases.set_defaults(handler=aliases_command)
-
-
-def _add_train_kge(commands: argparse._SubParsersAction) -> None:
-    """`kgfb train-kge CONFIG [--retrain]`."""
-    train = commands.add_parser("train-kge", help="train TransE and the KG embedding encoder of each model")
-    train.add_argument("config", type=Path, help="YAML config, e.g. configs/kge.yaml")
-    train.add_argument("--retrain", action="store_true", help="retrain TransE and every encoder even if they exist")
-    train.set_defaults(handler=train_kge_command)
 
 
 def _add_benchmarks_option(command: argparse.ArgumentParser) -> None:

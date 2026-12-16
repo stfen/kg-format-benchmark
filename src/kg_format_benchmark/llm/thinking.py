@@ -13,6 +13,7 @@ A model that answers without opening a thinking block keeps its phase-1 text as 
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import cast
 
 from transformers import PreTrainedTokenizerBase
 
@@ -21,7 +22,9 @@ from kg_format_benchmark.llm.reasoning import THINKING_DELIMITERS, ThinkingDelim
 ANSWER_GAP = "\n\n"  # what chat templates put between a closed thinking block and the answer
 # Appended to cut-off thinking before it is closed (wording from Qwen's guide to thinking budgets), so the
 # model answers instead of continuing to reason in the answer.
-FORCED_END_NOTE = "\n\nConsidering the limited time by the user, I have to give the solution based on the thinking directly now.\n"
+FORCED_END_NOTE = (
+    "\n\nConsidering the limited time by the user, I have to give the solution based on the thinking directly now.\n"
+)
 
 
 class StopReason(StrEnum):
@@ -81,7 +84,8 @@ def to_completion(
         reason, ids = StopReason.END_OF_TURN, ids[:-1]
     else:
         reason = StopReason.LENGTH if len(ids) >= budget else StopReason.END_OF_TURN
-    return Completion(tokenizer.decode(ids, skip_special_tokens=False), len(token_ids), reason)
+    text = cast(str, tokenizer.decode(ids, skip_special_tokens=False))  # one sequence of ids decodes to one string
+    return Completion(text, len(token_ids), reason)
 
 
 def think_then_answer(rendered: str, complete: Complete, thinking_budget: int, answer_budget: int) -> ThinkingReply:

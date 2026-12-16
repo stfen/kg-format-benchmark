@@ -13,8 +13,7 @@ class Generation:
     """A model's reply with its cost: token counts in that model's tokenizer and wall-clock time.
 
     `text` is the final answer only; a reasoning model's thinking is kept apart in `reasoning`
-    (None when the model did not think). `prompt_tokens` includes the `soft_tokens` vectors of the
-    KG embedding condition, so costs stay comparable with the text formats.
+    (None when the model did not think).
     """
 
     text: str
@@ -23,7 +22,6 @@ class Generation:
     seconds: float  # encoding + generation + decoding
     reasoning: str | None = None
     reasoning_tokens: int | None = None
-    soft_tokens: int = 0
     thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model (thinking only)
     truncated: bool | None = None  # the answer hit its token budget; None: the backend did not say
 
@@ -46,7 +44,7 @@ class LLM(ABC):
         """Answer one prompt."""
         raise NotImplementedError
 
-    def close(self) -> None:
+    def close(self) -> None:  # noqa: B027 - an optional hook, not an abstract method
         """Free the model's memory; backends that hold no resources can keep this no-op."""
 
     def __enter__(self) -> Self:

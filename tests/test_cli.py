@@ -11,7 +11,6 @@ from kg_format_benchmark.cli.commands import (
     show_command,
     slices_command,
     summarize_command,
-    train_kge_command,
 )
 from kg_format_benchmark.main import main
 
@@ -23,22 +22,14 @@ def parse(*arguments):
 def test_slices_defaults():
     args = parse("slices")
     assert args.handler is slices_command
-    assert (args.split, args.num_questions, args.seed, args.data_dir) == ("eval", 100, 0, Path("data"))
+    assert (args.num_questions, args.seed, args.data_dir) == (100, 0, Path("data"))
     assert args.benchmarks == list(DEFAULT_BENCHMARKS)
     assert BenchmarkName.LATAMQA_CINE not in args.benchmarks  # multiple choice: only when named
 
 
-def test_slices_training_split():
-    assert parse("slices", "--split", "train", "--num-questions", "300").split == "train"
-
-
-def test_aliases_and_train_kge():
+def test_aliases():
     args = parse("aliases", "--benchmarks", "ChronoQG")
-    assert (args.handler, args.benchmarks, args.aliases_dir) == (
-        aliases_command, [BenchmarkName.CHRONOQG], Path("data/aliases")
-    )
-    args = parse("train-kge", "configs/kge.yaml", "--retrain")
-    assert (args.handler, args.config, args.retrain) == (train_kge_command, Path("configs/kge.yaml"), True)
+    assert (args.handler, args.benchmarks, args.aliases_dir) == (aliases_command, [BenchmarkName.CHRONOQG], Path("data/aliases"))
 
 
 def test_slices_selected_benchmarks():

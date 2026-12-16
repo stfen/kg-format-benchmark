@@ -9,13 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from kg_format_benchmark.benchmarks import BENCHMARKS, BenchmarkName
 from kg_format_benchmark.llm.catalog import KNOWN_MODELS
-from kg_format_benchmark.models.conditions import DEFAULT_CONDITIONS, Condition
+from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 
 DEFAULT_RUN_NAME = "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
-RUN_NAME_FIELDS = (
-    "timestamp", "name", "benchmarks", "questions", "models", "conditions", "max_new_tokens", "device", "order",
-)
+RUN_NAME_FIELDS = ("timestamp", "name", "benchmarks", "questions", "models", "conditions", "max_new_tokens", "device", "order")
 THINKING_SUFFIX = "+thinking"
 
 
@@ -94,7 +92,7 @@ class OutputSettings(StrictModel):
         try:
             template.format(**dict.fromkeys(RUN_NAME_FIELDS, ""))
         except (KeyError, IndexError, ValueError) as error:
-            raise ValueError(f"unknown placeholder {error} in run_name; available: {', '.join(RUN_NAME_FIELDS)}")
+            raise ValueError(f"unknown placeholder {error} in run_name; available: {', '.join(RUN_NAME_FIELDS)}") from error
         return template
 
 
@@ -109,10 +107,9 @@ class RunConfig(StrictModel):
     description: str = ""
     slices_dir: Path = Path("data/slices")
     aliases_dir: Path = Path("data/aliases")  # answer aliases; a missing file means no aliases
-    kge_dir: Path = Path("data/kge")  # trained KG embedding encoders, for the kg_embedding condition
     benchmarks: dict[BenchmarkName, QuestionSelection] = Field(min_length=1)
     models: tuple[ModelSpec, ...] = Field(min_length=1)
-    conditions: tuple[Condition, ...] = DEFAULT_CONDITIONS
+    conditions: tuple[Condition, ...] = tuple(Condition)
     triple_order: TripleOrder = TripleOrder.AS_BUILT
     generation: GenerationSettings = GenerationSettings()
     output: OutputSettings = OutputSettings()
@@ -136,8 +133,8 @@ class RunConfig(StrictModel):
     @field_validator("conditions", mode="before")
     @classmethod
     def all_conditions(cls, conditions: Any) -> Any:
-        """Allow `conditions: all` (every condition that needs no training; add `kg_embedding` explicitly)."""
-        return list(DEFAULT_CONDITIONS) if conditions == "all" else conditions
+        """Allow `conditions: all`."""
+        return list(Condition) if conditions == "all" else conditions
 
     @field_validator("conditions")
     @classmethod
@@ -198,6 +195,15 @@ def _contamination_problems(model: ModelSpec, benchmarks: dict[BenchmarkName, Qu
 def load_config(path: Path) -> RunConfig:
     """Read and validate a YAML run config; raises `pydantic.ValidationError` listing every problem."""
     return RunConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def load_saved_config(path: Path) -> RunConfig:
+    """Read the config saved in a run folder, dropping top-level settings that were removed after the run was made.
+
+    Every other key is still validated strictly, so a saved config never runs with a typo.
+    """
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return RunConfig.model_validate({key: value for key, value in data.items() if key in RunConfig.model_fields})
 
 
 def dump_config(config: RunConfig) -> str:

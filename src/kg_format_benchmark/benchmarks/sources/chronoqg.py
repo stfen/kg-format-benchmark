@@ -58,10 +58,12 @@ class ChronoQG(Benchmark):
 
 def support_facts(row: Mapping[str, Any]) -> list[Triple]:
     """The record's subgraph as temporal triples (years as text), duplicates removed."""
-    return list(dict.fromkeys(
-        Triple(fact["subject"], fact["relation"], fact["object"], str(fact["start"]), str(fact["end"]))
-        for fact in row["subgraph"]
-    ))
+    return list(
+        dict.fromkeys(
+            Triple(fact["subject"], fact["relation"], fact["object"], str(fact["start"]), str(fact["end"]))
+            for fact in row["subgraph"]
+        )
+    )
 
 
 def has_unlabelled_entity(facts: Iterable[Triple]) -> bool:

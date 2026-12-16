@@ -22,16 +22,18 @@ SENTENCE_TYPE = "cause_and_effect"
 CANDIDATE_FACTOR = 2  # sample extra questions in case some gold paths lack the answer
 QUESTION_ID = re.compile(r'\{"question_id":\s*(\d+)')
 WIKIDATA_ID = re.compile(r"Q\d+")
-META_RELATIONS = frozenset({
-    "topic's main category",
-    "category's main topic",
-    "described by source",
-    "on focus list of wikimedia project",
-    "said to be the same as",
-    "different from",
-    "topic has template",
-    "maintained by wikiproject",
-})
+META_RELATIONS = frozenset(
+    {
+        "topic's main category",
+        "category's main topic",
+        "described by source",
+        "on focus list of wikimedia project",
+        "said to be the same as",
+        "different from",
+        "topic has template",
+        "maintained by wikiproject",
+    }
+)
 
 
 class HiddenPathQA(Benchmark):
@@ -105,7 +107,10 @@ def _read_graphs(path: Path, question_ids: Collection[int]) -> dict[int, dict[st
     graphs: dict[int, dict[str, Any]] = {}
     with open(path, encoding="utf-8") as lines:
         for line in lines:
-            question_id = int(QUESTION_ID.match(line).group(1))
+            match = QUESTION_ID.match(line)
+            if match is None:
+                raise ValueError(f"{path}: a line does not start with a question id")
+            question_id = int(match.group(1))
             if question_id in question_ids:
                 graphs[question_id] = json.loads(line)["graph"]
     return graphs

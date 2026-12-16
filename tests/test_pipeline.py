@@ -7,9 +7,10 @@ import yaml
 from pydantic import ValidationError
 
 from kg_format_benchmark.aliases import AliasEntry, write_aliases
+from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.benchmarks.jsonl import write_slice
 from kg_format_benchmark.llm import LLM, Generation
-from kg_format_benchmark.models.conditions import DEFAULT_CONDITIONS, Condition
+from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
@@ -30,10 +31,17 @@ from kg_format_benchmark.pipeline.naming import (
 )
 
 SUBGRAPH = (Triple("Spy Hard", "written by", "Jason Friedberg"), Triple("Spy Hard", "has genre", "Comedy"))
-OPEN = OpenQuestion(id="bio-1", text="genre of Spy Hard?", q_entities=("Spy Hard",), subgraph=SUBGRAPH,
-                    answers=("Comedy",), meta={"num_hops": 1})
-CHOICE = MultipleChoiceQuestion(id="hpqa-1", text="who wrote Spy Hard?", q_entities=("Spy Hard",), subgraph=SUBGRAPH,
-                                options={"A": "Leslie Nielsen", "B": "Jason Friedberg"}, answer="B")
+OPEN = OpenQuestion(
+    id="bio-1", text="genre of Spy Hard?", q_entities=("Spy Hard",), subgraph=SUBGRAPH, answers=("Comedy",), meta={"num_hops": 1}
+)
+CHOICE = MultipleChoiceQuestion(
+    id="hpqa-1",
+    text="who wrote Spy Hard?",
+    q_entities=("Spy Hard",),
+    subgraph=SUBGRAPH,
+    options={"A": "Leslie Nielsen", "B": "Jason Friedberg"},
+    answer="B",
+)
 
 
 class FakeLLM(LLM):
@@ -42,14 +50,14 @@ class FakeLLM(LLM):
     loaded: ClassVar[list[str]] = []
     settings: ClassVar[list[dict]] = []
 
-    def __init__(self, name, device=None, max_new_tokens=48, thinking=False, dtype="auto", soft_prompt_encoder=None,
-                 thinking_budget=None, fail_on=None):
+    def __init__(self, name, device=None, max_new_tokens=48, thinking=False, dtype="auto", thinking_budget=None, fail_on=None):
         self.name, self.device, self.max_new_tokens, self.revision = name, device or "cpu", max_new_tokens, "abc123"
         self.thinking = thinking
         self.fail_on = fail_on
         FakeLLM.loaded.append(name)
-        FakeLLM.settings.append({"max_new_tokens": max_new_tokens, "thinking": thinking, "dtype": dtype,
-                                 "encoder": soft_prompt_encoder, "thinking_budget": thinking_budget})
+        FakeLLM.settings.append(
+            {"max_new_tokens": max_new_tokens, "thinking": thinking, "dtype": dtype, "thinking_budget": thinking_budget}
+        )
 
     def generate(self, prompt):
         if self.fail_on and self.fail_on in prompt.user:
@@ -60,8 +68,14 @@ class FakeLLM(LLM):
         else:
             text = "Comedy" if has_facts else "Drama"
         reasoning = "Let me look at the facts." if self.thinking else None
-        return Generation(text=text, prompt_tokens=len(prompt.user.split()), completion_tokens=3, seconds=0.01,
-                          reasoning=reasoning, reasoning_tokens=6 if reasoning else None)
+        return Generation(
+            text=text,
+            prompt_tokens=len(prompt.user.split()),
+            completion_tokens=3,
+            seconds=0.01,
+            reasoning=reasoning,
+            reasoning_tokens=6 if reasoning else None,
+        )
 
 
 @pytest.fixture
@@ -71,17 +85,20 @@ def config(tmp_path):
     write_slice(slices_dir / "HiddenPathQA.jsonl", [CHOICE])
     FakeLLM.loaded = []
     FakeLLM.settings = []
-    return RunConfig.model_validate({
-        "name": "test",
-        "slices_dir": slices_dir,
-        "aliases_dir": tmp_path / "aliases",
-        "kge_dir": tmp_path / "kge",
-        "benchmarks": {"BioStrat-QA": None, "HiddenPathQA": {"questions": ["hpqa-1"]}},
-        "models": [{"name": "org/Model-A-1B-Instruct", "released": "2026-01-01"},
-                   {"name": "org/other", "alias": "other", "released": "2026-01-01"}],
-        "conditions": ["no_kg", "json"],
-        "output": {"dir": tmp_path / "runs"},
-    })
+    return RunConfig.model_validate(
+        {
+            "name": "test",
+            "slices_dir": slices_dir,
+            "aliases_dir": tmp_path / "aliases",
+            "benchmarks": {"BioStrat-QA": None, "HiddenPathQA": {"questions": ["hpqa-1"]}},
+            "models": [
+                {"name": "org/Model-A-1B-Instruct", "released": "2026-01-01"},
+                {"name": "org/other", "alias": "other", "released": "2026-01-01"},
+            ],
+            "conditions": ["no_kg", "json"],
+            "output": {"dir": tmp_path / "runs"},
+        }
+    )
 
 
 def write_yaml(tmp_path, data):
@@ -98,11 +115,10 @@ def test_load_config_with_shorthands(tmp_path):
         tmp_path, {"name": "x", "benchmarks": {"HiddenPathQA": None}, "models": ["Qwen/Qwen3.5-0.8B"], "conditions": "all"}
     )
     config = load_config(path)
-    assert config.conditions == DEFAULT_CONDITIONS
-    assert Condition.KG_EMBEDDING not in config.conditions
+    assert config.conditions == tuple(Condition)
     assert config.models[0].name == "Qwen/Qwen3.5-0.8B"
     assert config.triple_order is TripleOrder.AS_BUILT
-    assert config.benchmarks["HiddenPathQA"].limit is None
+    assert config.benchmarks[BenchmarkName.HIDDEN_PATH_QA].limit is None
     assert config.generation.max_new_tokens == 48
 
 
@@ -159,8 +175,14 @@ def test_thinking_models_get_their_own_alias_and_key():
 
 
 def test_same_model_with_and_without_thinking_is_allowed(tmp_path):
-    path = write_yaml(tmp_path, {"name": "x", "benchmarks": {"HiddenPathQA": None},
-                                 "models": ["Qwen/Qwen3.5-2B", {"name": "Qwen/Qwen3.5-2B", "thinking": True}]})
+    path = write_yaml(
+        tmp_path,
+        {
+            "name": "x",
+            "benchmarks": {"HiddenPathQA": None},
+            "models": ["Qwen/Qwen3.5-2B", {"name": "Qwen/Qwen3.5-2B", "thinking": True}],
+        },
+    )
     config = load_config(path)
     assert [config.max_new_tokens_for(model) for model in config.models] == [48, 48]
     assert [config.thinking_budget_for(model) for model in config.models] == [None, 512]
@@ -171,9 +193,7 @@ def test_configured_alias_wins():
 
 
 def test_conditions_label():
-    assert conditions_label(DEFAULT_CONDITIONS) == "all"
-    assert conditions_label(tuple(Condition)) == "all-kge"
-    assert conditions_label((Condition.NO_KG, Condition.KG_EMBEDDING)) == "nokg-kge"
+    assert conditions_label(tuple(Condition)) == "all"
     assert conditions_label((Condition.NO_KG, Condition.EDGE_LIST)) == "nokg-edgelist"
 
 
@@ -266,8 +286,9 @@ def test_resume_of_a_finished_run_loads_no_model(config):
 
 
 def test_unknown_question_id_fails_before_any_model_loads(config):
-    broken = config.model_copy(update={"benchmarks": {"HiddenPathQA": config.benchmarks["HiddenPathQA"].model_copy(
-        update={"questions": ("missing",)})}})
+    broken = config.model_copy(
+        update={"benchmarks": {"HiddenPathQA": config.benchmarks["HiddenPathQA"].model_copy(update={"questions": ("missing",)})}}
+    )
     with pytest.raises(ValueError, match="unknown question ids"):
         start_run(broken)
 
@@ -306,8 +327,25 @@ def test_thinking_model_records_reasoning_and_gets_the_thinking_budget(config):
     assert set(run_dir.read_manifest()["models"]) == {"Qwen/Qwen3.5-2B+thinking"}
 
 
-def test_kg_embedding_run_fails_early_without_a_trained_encoder(config):
-    with_kge = config.model_copy(update={"conditions": (Condition.NO_KG, Condition.KG_EMBEDDING)})
-    with pytest.raises(FileNotFoundError, match="train-kge"):
-        start_run(with_kge)
-    assert not config.output.dir.exists()
+def test_old_run_folders_with_removed_fields_still_summarize_and_show(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+    saved = yaml.safe_load(run_dir.file(RunDirectory.CONFIG).read_text(encoding="utf-8"))
+    run_dir.file(RunDirectory.CONFIG).write_text(yaml.safe_dump(saved | {"kge_dir": "data/kge"}), encoding="utf-8")
+    rows = run_dir.read_predictions()
+    run_dir.file(RunDirectory.PREDICTIONS).write_text(
+        "".join(json.dumps(row | {"soft_tokens": 0}) + "\n" for row in rows), encoding="utf-8"
+    )
+    assert run_dir.read_config() == config
+    assert len(summarize(run_dir)) == 2 * 2 * 2
+    assert "parsed=['B']" in describe_question(run_dir, "hpqa-1")
+    assert len(run_dir.completed_keys()) == len(rows)
+
+
+def test_a_typo_in_a_saved_section_is_still_rejected(config):
+    run_dir = start_run(config)
+    saved = yaml.safe_load(run_dir.file(RunDirectory.CONFIG).read_text(encoding="utf-8"))
+    saved["generation"]["max_new_tokns"] = 5
+    run_dir.file(RunDirectory.CONFIG).write_text(yaml.safe_dump(saved), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        run_dir.read_config()

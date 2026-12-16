@@ -98,7 +98,7 @@ def test_turtle_custom_prefix():
 
 def test_format_is_abstract():
     with pytest.raises(TypeError):
-        Format()
+        Format()  # pyright: ignore[reportAbstractUsage]
 
 
 TEMPORAL = [
@@ -156,12 +156,12 @@ def test_turtle_with_time():
 
 
 def test_every_text_condition_has_a_format():
-    assert set(FORMATS) == set(Condition) - {Condition.NO_KG, Condition.KG_EMBEDDING}
+    assert set(FORMATS) == set(Condition) - {Condition.NO_KG}
     assert all(FORMATS[condition].name is condition for condition in FORMATS)
 
 
 def test_lookup_by_plain_string():
-    assert FORMATS["turtle"] is FORMATS[Condition.TURTLE]
+    assert FORMATS["turtle"] is FORMATS[Condition.TURTLE]  # pyright: ignore[reportArgumentType]
     assert Condition("json") is Condition.JSON
 
 
@@ -171,7 +171,7 @@ def test_every_format_renders_every_fact(name):
     for triple in TRIPLES + TEMPORAL:
         assert triple.head.split()[0] in text and triple.tail.split()[0] in text
     for triple in TEMPORAL:
-        assert triple.start in text
+        assert str(triple.start) in text
 
 
 @pytest.mark.parametrize("name", FORMATS)

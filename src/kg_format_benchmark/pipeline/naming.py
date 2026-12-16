@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 
 from kg_format_benchmark.benchmarks import BenchmarkName
-from kg_format_benchmark.models.conditions import DEFAULT_CONDITIONS, Condition
+from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 
@@ -15,7 +15,6 @@ BENCHMARK_ALIASES = {
     BenchmarkName.LATAMQA_CINE: "latam",
     BenchmarkName.CHRONOQG: "chrono",
 }
-CONDITION_ALIASES = {Condition.KG_EMBEDDING: "kge"}
 ORDER_ALIASES = {TripleOrder.AS_BUILT: "shuffled", TripleOrder.GROUPED_BY_SUBJECT: "grouped"}
 MAX_NAME_LENGTH = 100  # without the timestamp; longer names are shortened and end with a config hash
 HASH_LENGTH = 6
@@ -36,16 +35,10 @@ def model_alias(model: ModelSpec) -> str:
 
 
 def conditions_label(conditions: tuple[Condition, ...]) -> str:
-    """'all' for the default conditions (plus '-kge' with KG embeddings), else the chosen ones: 'nokg-json'."""
-    extra = [condition for condition in conditions if condition not in DEFAULT_CONDITIONS]
-    if set(DEFAULT_CONDITIONS) <= set(conditions):
-        return "-".join(["all", *(_condition_label(condition) for condition in extra)])
-    return "-".join(_condition_label(condition) for condition in conditions)
-
-
-def _condition_label(condition: Condition) -> str:
-    """Short name of a condition in run folder names: underscores dropped, KG embeddings as 'kge'."""
-    return CONDITION_ALIASES.get(condition, condition.replace("_", ""))
+    """'all' for every condition, else the chosen ones without underscores: 'nokg-json'."""
+    if set(conditions) == set(Condition):
+        return "all"
+    return "-".join(condition.replace("_", "") for condition in conditions)
 
 
 def config_hash(config: RunConfig) -> str:
