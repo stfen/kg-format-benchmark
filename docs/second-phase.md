@@ -4,8 +4,12 @@ What the second phase adds on top of the port described in
 [project-migration-from-poc.md](project-migration-from-poc.md), why, and what is still unverified.
 
 > **Status:** written without running any model, download or test (no compute was available).
-> `ruff` and `pyrefly` pass. Before trusting results, run `uv run pytest`, then `configs/smoke.yaml`,
+> `ruff` and `pyrefly` passed at the time. Before trusting results, run `uv run pytest`, then `configs/smoke.yaml`,
 > then a `--limit 1` run of the thinking path; see *Unverified* below.
+>
+> **Phase 3 update (2026-12-16):** `uv run pytest` (218 tests), `ruff` and `pyright` (standard mode, which replaces
+> `pyrefly`) pass. The `configs/smoke.yaml` run works on CUDA. The thinking path was run on real models in the
+> 2026-12-07 reasoning runs. The phase-3 plan is in `.github/backlog/phase3.md`.
 
 ## 1. Models released before the benchmarks (contamination)
 

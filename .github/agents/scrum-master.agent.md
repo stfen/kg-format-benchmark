@@ -65,5 +65,7 @@ If a command is blocked by permissions, do not work around it. Report it to the 
 
 ## Reporting
 
+Every report to the user gives the DoD results from your own run on the integration branch after the last merge:
+the last line of each command and the commit it ran on. Never pass on a worker's DoD claim without rerunning it.
 After each wave, give the user a table of cards (status, outcome, merge commit), the open decisions and the next
 human actions (for example "station 2: run the T11 pilot tonight with …").

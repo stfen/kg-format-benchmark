@@ -52,19 +52,23 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 | D9 | Lint: a ruff rule set agreed in T01 plus pyright `standard` (Pylance uses pyright) in `pyproject.toml`. Both are clean on `src` and `tests`. | User decision ("ruff and Pylance"). |
 | D10 | Template rendering rules for T08b. (a) ChronoQG: `start == end` → `template_point`, `start != end` → `template_time`, no time → `template`. A triple with only one time field is a `verbalization check` error. (b) If the name in the last placeholder ends with `.` and the template ends with that placeholder followed by `.`, the template's final period is dropped (no `..`). Names stay verbatim. (c) BioStrat-QA keeps the neutral "One of {head} and {tail} …" form for relations that PrimeKG stores in both directions. Choosing a direction from entity types would add information that the triple does not carry. | From the T08a report. All three keep "every fact present, nothing added" checkable. |
 
-## Open questions for the user (the scrum master asks before the dependent card starts)
+| D11 | Stations run **Linux** (O1). Night scheduling uses cron and `scripts/night.sh` only, with no Windows wrapper. vLLM is allowed as a T05 candidate. | User answer, 2026-12-16. |
+| D12 | The stations share a file system (O2), so all stations of a campaign write into **one run folder**. Concurrent appends to one file are not safe on network file systems, so each session writes its own `predictions/<host>-<session>.jsonl`. Readers take the union by work-unit key. A station claims a model by creating `locks/<model key>.lock` atomically (`O_CREAT \| O_EXCL`). The lock holds the host, the pid and a heartbeat that is refreshed every minute. A lock whose heartbeat is older than 10 minutes is stale. `kgfb merge` remains only for run folders copied from elsewhere. Each station keeps its own Hugging Face cache (`HF_HOME` on a local disk). The slices and aliases are read from the shared repo. | Because of the shared file system, no copying step is needed, and parallel stations never write to the same file. |
+| D13 | Ablation with an "answer `unknown`" instruction (O3, the user is undecided): it is **not** in the plan. The main ablation keeps the main-grid prompt, so it stays comparable with the other experiments, and D6's reply classes already separate parametric answers from copied context. The scrum master raises it again after the P4 results, if many `outside` answers suggest that models invent answers rather than abstain. | It is a different prompt, so it would be a separate experiment with its own budget. |
+| D14 | Untracked `pipeline/`, `docs/benchmarks.md` and `docs/pipeline-and-results.md` (O4): **never touch them**. Never stage, move or delete them. The user will remove them. | User answer, 2026-12-16. |
 
-- **O1** (before T05 and T03): which OS do the stations run: Linux, Windows, or WSL2? vLLM needs Linux or WSL2.
-  Night scripts: cron vs Task Scheduler.
-- **O2** (before T03): how do run folders get from the stations to one place: a shared drive, rsync/scp, a cloud
-  folder?
-- **O3** (before T09): should the ablation also have an arm with "answer `unknown` if the facts do not contain the
-  answer"? That is a different prompt, so it would be its own experiment.
-- **O4** (before T01 merges): untracked files on the branch: `pipeline/` (an old script that imports a module
-  `main` that does not exist, plus PoC results), `docs/benchmarks.md`, `docs/pipeline-and-results.md` (Polish notes).
-  Keep, move or delete them? T01 does not touch them.
-- **O5** (optional): a larger pair (Gemma 4 12B from 2026-05-23, Qwen3.5-9B) would need 4-bit on 12 GB. It is not
-  planned.
+## Answered questions (2026-12-16)
+
+O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 do not touch → D14 · O5 not now → *Parked*.
+
+## Parked (not planned; the user may come back to it)
+
+- **P-big: a larger model pair.** Gemma 4 12B (`google/gemma-4-12B-it`, 2026-05-23, older than every benchmark) and
+  Qwen3.5-9B (2026-02-27) do not fit in bf16 on 12 GB. Options: Google's official QAT checkpoints
+  (`google/gemma-4-12B-it-qat-w4a16-ct`, 2026-06-05) and a 4-bit Qwen3.5-9B. A quantized model is a different model,
+  so record it separately in the catalog. Do it after T05: it needs the backend that T05 picks and the catalog entries
+  from T02.
+- **P-abstain:** the "answer `unknown`" arm of the ablation (D13).
 
 ## Compute budget (order of magnitude; T05 and T11 replace it with measurements)
 
@@ -163,15 +167,19 @@ Readers              summary/show/analyze accept records without these fields (o
   `pipeline/runner.py`, `pipeline/run_dir.py`, `pipeline/manifest.py`, new `pipeline/schedule.py` and
   `pipeline/merge.py`, `cli/`, `scripts/`, `configs/reasoning_*.yaml` (to consolidate), `tests/test_pipeline.py`,
   `tests/test_cli.py`
-- **Brief:** Make runs safe to stop and resume across nights and stations (D8). It must have:
+- **Brief:** Make runs safe to stop and resume across nights and stations (D8, Linux only (D11), one shared run
+  folder on a shared file system (D12)). Items 4 and 10 below follow D12, and so does the README example. It must have:
   1. `kgfb run CONFIG --run-dir PATH`, which is idempotent: it starts the run, or resumes it if `PATH` exists with
      the same `config_hash` (refuse on a mismatch).
   2. `--models KEY…` to run a subset (one model per station) and `--shard K/N` (a stable hash of the work-unit key).
   3. `--until HH:MM` / `--max-hours H`: before each unit, stop if `now + 1.5 × mean unit seconds` would pass the
      deadline. The status becomes `paused` and the exit code is 0. SIGINT/SIGTERM (CTRL_BREAK on Windows) finish the
      current unit, then pause. A second signal aborts.
-  4. Durable appends: `flush` + `os.fsync` per record. On resume, a truncated last line is dropped and logged.
-     A `run.lock` file holds host and pid, with stale-lock detection.
+  4. Durable appends: `flush` + `os.fsync` per record, into the session's own `predictions/<host>-<session>.jsonl`
+     (D12). Old runs that have a single `predictions.jsonl` are still read. On resume, a truncated last line is
+     dropped and logged. Each station claims a model with an atomic `locks/<model key>.lock`. The lock holds the host,
+     the pid and a heartbeat, and it goes stale after 10 minutes. The manifest is updated by write-to-temp + rename,
+     with one session file per station under `sessions/`, so two stations never overwrite each other's manifest.
   5. Work order: model, then round-robin over benchmarks, then question, then (variant × condition), using
      `config.variants()` from the contract.
   6. Prompt dedupe: a unit whose rendered prompt was already generated for that model reuses the reply and gets
@@ -182,15 +190,19 @@ Readers              summary/show/analyze accept records without these fields (o
   8. Each session appended to the manifest: host, GPU name and VRAM, driver, CUDA, torch and transformers versions,
      git commit, start, stop, reason, units done.
   9. `kgfb status RUN_DIR`: done/total per model and benchmark, and the ETA.
-  10. `kgfb merge OUT RUN_DIR…`: checks for the same `config_hash` and slice hashes, takes the union by key, reports
-      duplicates whose replies differ, and writes the summary.
+  10. Readers (`summary`, `show`, `status`) take the union of every predictions file by key and report duplicates
+      whose replies differ (the same unit generated on two stations). `kgfb merge OUT RUN_DIR…` does the same for
+      run folders copied from elsewhere: it checks for the same `config_hash` and slice hashes.
   11. A CUDA OOM empties the cache and retries once, then writes an error record.
-  12. Thin night wrappers `scripts/night.sh` (cron) and `scripts/night.ps1` (Task Scheduler), with an install example
-      in the README. They replace `scripts/run_reasoning.sh` and `configs/reasoning_<model>.yaml`.
+  12. A thin night wrapper `scripts/night.sh RUN_DIR CONFIG MODEL_KEY` (it runs `uv sync --frozen`, sets a local
+      `HF_HOME`, starts the run with `--until`, and logs to the run folder). The README shows a crontab example that
+      starts at 20:00 and stops at 07:30 (D11). It replaces `scripts/run_reasoning.sh` and
+      `configs/reasoning_<model>.yaml`.
   Keep the runner readable: scheduling, durability and merging each go in their own module.
 - **Acceptance:** with a fake LLM, the tests show that start, pause at the deadline, resume and finish give the same
   `predictions.jsonl` as one uninterrupted run (same keys, same order of rows within a session). The tests cover a
-  truncated last line, a lock conflict, shard disjointness and union, a merge conflict report, and dedupe. The README
+  truncated last line, a lock conflict and a stale lock, two sessions writing to one run folder concurrently (a fake
+  LLM in two processes), shard disjointness and union, a duplicate/merge conflict report, and dedupe. The README
   has a "Night runs" section. The DoD is green.
 
 ## T04: 4k thinking and the loop guard
@@ -211,7 +223,10 @@ Readers              summary/show/analyze accept records without these fields (o
   min_span}`, recorded in the manifest. The summary gets a `loop_rate` and a `thinking_stop` breakdown per condition.
   Add `kgfb loops RUN_DIR [--min-repeats …]`, which replays `find_loop` on stored reasoning (re-tokenized with the
   model's tokenizer) and prints detections and tokens saved per condition, to tune the guard on old runs. The answer
-  phase keeps 48 tokens and no guard.
+  phase keeps 48 tokens and no guard. Tidy-ups found in the post-T01 review: define the default thinking budget once
+  (it is duplicated today in `llm/huggingface.py` and `GenerationSettings`). Name the thinking modules by what they do,
+  so that the split of reasoning from the answer, budget forcing and loop detection are three clearly named modules
+  rather than the confusable `reasoning.py` / `thinking.py`.
 - **Acceptance:** unit tests cover: no false positive on non-repeating text and on legitimate lists of distinct
   triples; period-1 and period-31 loops are detected; `min_span` is respected; with a fake `complete`, a trace that
   does not loop is bit-identical with the guard on or off; a looping trace is cut and answered.
@@ -220,7 +235,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T05: Throughput gate
 
-- **Status:** todo · **Agent:** kgfb-worker, plus a human for GPU measurements · **Depends:** T02, T04 (O1 answered)
+- **Status:** todo · **Agent:** kgfb-worker, plus a human for GPU measurements · **Depends:** T02, T04 (Linux: D11)
   · **Owns:** new `llm/` backend modules, `generation.backend` / `generation.batch_size` in config, new
   `scripts/bench_throughput.py`, `pyproject.toml` optional dependency group
 - **Brief:** 15.7 tokens/s makes the thinking grid infeasible (see Compute budget). On one RTX 4070 Ti, measure
@@ -314,7 +329,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T09: Experiment plan and configs
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (O3 answered) · **Owns:**
+- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
   `configs/` (one folder `configs/phase3/`; old presets reduced to smoke, pilot, full), `docs/phase3.md` (plan part)
 - **Brief:** Write `configs/phase3/{pilot,main,main_thinking,noise,ablation}.yaml` with the priorities from the
   Compute budget section. Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
