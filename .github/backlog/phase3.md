@@ -50,6 +50,7 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 | D7 | `natural_language` = one fluent sentence per triple from reviewed per-relation templates (verbalizer agent), in the given triple order, with entity names verbatim. The old template stays as the condition `natural_language_naive`. | It composes over seeds, noise and ablation, and it can be checked (every fact present, nothing added). There are ~420 relations against ~30k triples. |
 | D8 | Runs: one model per station per night (the model is loaded once). Within a model, the order is round-robin over benchmarks, question by question, with all variants × conditions of a question together. A partial night therefore still gives complete paired blocks. `--until` stops cleanly before the deadline. Identical prompts are generated once per model. | Night-time, multi-station operation. Paired statistics need complete blocks. |
 | D9 | Lint: a ruff rule set agreed in T01 plus pyright `standard` (Pylance uses pyright) in `pyproject.toml`. Both are clean on `src` and `tests`. | User decision ("ruff and Pylance"). |
+| D10 | Template rendering rules for T08b. (a) ChronoQG: `start == end` → `template_point`, `start != end` → `template_time`, no time → `template`. A triple with only one time field is a `verbalization check` error. (b) If the name in the last placeholder ends with `.` and the template ends with that placeholder followed by `.`, the template's final period is dropped (no `..`). Names stay verbatim. (c) BioStrat-QA keeps the neutral "One of {head} and {tail} …" form for relations that PrimeKG stores in both directions. Choosing a direction from entity types would add information that the triple does not carry. | From the T08a report. All three keep "every fact present, nothing added" checkable. |
 
 ## Open questions for the user (the scrum master asks before the dependent card starts)
 
@@ -110,7 +111,15 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T01: Clean up the branch, refactor, remove KGE
 
-- **Status:** in-progress · **Agent:** kgfb-worker · **Depends:** – · **Owns:** everything (runs alone)
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** – · **Owns:** everything (runs alone)
+- **Outcome:** merged in `cef75a7` (branch commits `6a85881`, `14b205d`). KGE removed. Runner, manifest and summary
+  refactored, with prompts and scores identical on 4000 prompts. Ruff `E,F,I,UP,B,SIM,RUF` at `line-length = 130`
+  (`RUF012` ignored) and pyright `standard`. New dev dependencies: `pyright`, `pandas-stubs`; `pyrefly` removed.
+  `load_saved_config` lets old run folders with `kge_dir` and `soft_tokens` still resume, summarize and show.
+  Small fixes found by pyright: LatamQA `triple[:3]` join, and a clear HiddenPathQA error for a missing id.
+  `config_hash` changes for every config. `configs/full_text.yaml` removed (duplicate of `full.yaml`). Diff vs `main`
+  in `src`+`tests` went from 54 files, +2484/−200 to 48 files, +1822/−332. DoD green (218 passed). Smoke
+  `--limit 1` (`no_kg`+`json`) passed on an RTX 3060 Laptop GPU.
 - **Brief:** `main` is the style reference. Clean up the code this branch adds or changes against it
   (`git diff main...HEAD`), so that it reads as cleanly as `main`. Remove everything about KG embeddings (D1):
   `src/kg_format_benchmark/kge/`, `llm/soft_prompt.py`, `pipeline/kge_training.py`, `configs/kge.yaml`,
@@ -276,7 +285,13 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T08a: Natural-language templates (data)
 
-- **Status:** in-progress · **Agent:** verbalizer · **Depends:** – · **Owns:** `data/verbalization/*.yaml`
+- **Status:** done · **Agent:** verbalizer · **Depends:** – · **Owns:** `data/verbalization/*.yaml`
+- **Outcome:** merged in `ccb225e` (branch commit `8f8a3ce`). 419/419 relations have a template (BioStrat-QA 18,
+  HiddenPathQA 326, ChronoQG 75, each ChronoQG relation with `template`, `template_time` and `template_point`).
+  0 missing and 0 placeholder violations; the scrum master re-checked this independently. Self-review (100 sentences
+  per benchmark, `Random(0)`): BioStrat 94 ok / 6 awkward / 0 wrong, HiddenPathQA 94/6/0, ChronoQG 98/2/0. PrimeKG
+  stores edges in both directions, so 13 directional BioStrat relations use the neutral form "One of {head} and
+  {tail} … the other." (see D10).
 - **Brief:** Follow the verbalizer agent's procedure for every relation in the current `data/slices` of
   BioStrat-QA, HiddenPathQA and ChronoQG (about 420 relations), including temporal variants for ChronoQG.
 - **Acceptance:** 0 relations without a template. Every template inserts `{head}` and `{tail}` once and verbatim.
