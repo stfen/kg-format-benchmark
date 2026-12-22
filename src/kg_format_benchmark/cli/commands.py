@@ -6,7 +6,14 @@ import sys
 from pydantic import ValidationError
 
 from kg_format_benchmark.aliases import build_aliases
-from kg_format_benchmark.analysis.noise import reference_token_counter, replace_generated_block, run_audit
+from kg_format_benchmark.analysis.noise import (
+    BEGIN_MARKER,
+    END_MARKER,
+    has_generated_block,
+    reference_token_counter,
+    replace_generated_block,
+    run_audit,
+)
 from kg_format_benchmark.benchmarks.build import build_slices
 from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.pipeline import (
@@ -126,11 +133,10 @@ def loops_command(args: argparse.Namespace) -> None:
 def noise_audit_command(args: argparse.Namespace) -> None:
     """`kgfb noise-audit`: measure the distractor noise of the slices and rewrite the generated tables of the audit document."""
     document = args.doc.read_text(encoding="utf-8")
+    if not has_generated_block(document):
+        sys.exit(f"kgfb noise-audit: error: {args.doc} has no {BEGIN_MARKER} … {END_MARKER} block")
     tables = run_audit(args.data_dir, reference_token_counter(args.tokenizer), args.tokenizer)
-    try:
-        args.doc.write_text(replace_generated_block(document, tables), encoding="utf-8")
-    except ValueError as error:
-        sys.exit(f"kgfb noise-audit: error: {args.doc}: {error}")
+    args.doc.write_text(replace_generated_block(document, tables), encoding="utf-8")
     print(tables)
 
 

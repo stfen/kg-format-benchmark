@@ -45,6 +45,7 @@ REFERENCE_TOKENIZER = "Qwen/Qwen3.5-0.8B"
 ALL_HOPS = "all"
 BEGIN_MARKER = "<!-- noise-audit:begin -->"
 END_MARKER = "<!-- noise-audit:end -->"
+GENERATED_BLOCK = re.compile(f"{re.escape(BEGIN_MARKER)}.*?{re.escape(END_MARKER)}", re.DOTALL)
 HPQA_PREFIX = "hpqa-"
 ROOT_STEP = "root"  # ChronoQG's first search step: every candidate fact, before any constraint filters them
 
@@ -439,12 +440,16 @@ def audit_markdown(
     return "\n\n".join(f"### {title}\n\n{markdown_table(table)}" for title, table in sections)
 
 
+def has_generated_block(document: str) -> bool:
+    """Whether the document has a begin marker followed by an end marker."""
+    return GENERATED_BLOCK.search(document) is not None
+
+
 def replace_generated_block(document: str, block: str) -> str:
     """The document with the text between the begin and end markers replaced by `block`."""
-    pattern = re.compile(f"{re.escape(BEGIN_MARKER)}.*?{re.escape(END_MARKER)}", re.DOTALL)
-    if not pattern.search(document):
+    if not has_generated_block(document):
         raise ValueError(f"the document has no {BEGIN_MARKER} … {END_MARKER} block")
-    return pattern.sub(lambda _: f"{BEGIN_MARKER}\n\n{block}\n\n{END_MARKER}", document, count=1)
+    return GENERATED_BLOCK.sub(lambda _: f"{BEGIN_MARKER}\n\n{block}\n\n{END_MARKER}", document, count=1)
 
 
 def reference_token_counter(model_name: str = REFERENCE_TOKENIZER) -> CountTokens:
