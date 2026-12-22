@@ -14,6 +14,7 @@ from kg_format_benchmark.analysis.noise import (
     replace_generated_block,
     run_audit,
 )
+from kg_format_benchmark.analysis.report import write_analysis
 from kg_format_benchmark.benchmarks.build import build_slices
 from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.pipeline import (
@@ -138,6 +139,18 @@ def noise_audit_command(args: argparse.Namespace) -> None:
     tables = run_audit(args.data_dir, reference_token_counter(args.tokenizer), args.tokenizer)
     args.doc.write_text(replace_generated_block(document, tables), encoding="utf-8")
     print(tables)
+
+
+def analyze_command(args: argparse.Namespace) -> None:
+    """`kgfb analyze`: write the analysis tables of the run folders as CSV files and `analysis.md` into `--out`."""
+    missing = [str(path) for path in args.run_dirs if not path.is_dir()]
+    if missing:
+        sys.exit(f"kgfb analyze: error: not a run folder: {', '.join(missing)}")
+    try:
+        report = write_analysis([RunDirectory(path) for path in args.run_dirs], args.out, args.slices_dir, args.reference)
+    except ValueError as error:
+        sys.exit(f"kgfb analyze: error: {error}")
+    print(f"analysis written to {report}")
 
 
 def _print_conflicts(run_dir: RunDirectory) -> None:
