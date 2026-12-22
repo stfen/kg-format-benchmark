@@ -86,12 +86,14 @@ class Detection:
     at_token: int
 
 
-def first_detection(token_ids: Sequence[int], guard: LoopGuard) -> Detection | None:
+def first_detection(token_ids: Sequence[int], guard: LoopGuard, after: int = 0) -> Detection | None:
     """Where the guard would stop the generation of `token_ids`, checking as `LoopCriteria` does; None if never.
 
-    Pure replay of a stored trace, for tuning the guard on old runs.
+    Pure replay of a stored trace, for tuning the guard on old runs, or of a chunk generated without the guard.
+    `after` skips the checks of the first `after` ids, which an earlier call already replayed.
     """
-    for end in range(CHECK_EVERY, len(token_ids) + 1, CHECK_EVERY):
+    first_check = (after // CHECK_EVERY + 1) * CHECK_EVERY
+    for end in range(first_check, len(token_ids) + 1, CHECK_EVERY):
         if guard.find(token_ids[max(0, end - guard.window) : end]) is not None:
             loop = guard.find(token_ids[:end])
             if loop is not None:
@@ -103,8 +105,8 @@ class LoopCriteria(StoppingCriteria):
     """Stops each row of a greedy `generate` once its generated ids end in a loop; works on batches.
 
     Every `CHECK_EVERY` generated tokens it runs the guard on the last `guard.window` generated ids of each row.
-    `looping` holds the rows it stopped. A batch row that already ended and is being padded can also be flagged,
-    so callers check for a natural end first.
+    `looping` holds the rows it stopped and `stopped_at` how many ids each had generated then. A batch row that
+    already ended and is being padded can also be flagged, so callers check for a natural end first.
     """
 
     def __init__(self, guard: LoopGuard, prompt_length: int):
@@ -112,13 +114,16 @@ class LoopCriteria(StoppingCriteria):
         self.guard = guard
         self.prompt_length = prompt_length
         self.looping: set[int] = set()
+        self.stopped_at: dict[int, int] = {}
 
     def __call__(self, input_ids: torch.LongTensor, scores: tuple[torch.Tensor] | None, **kwargs: object) -> torch.BoolTensor:
         """One flag per row: True for the rows whose generated ids end in a loop (checked every `CHECK_EVERY` steps)."""
         length = input_ids.shape[1]
         if (length - self.prompt_length) % CHECK_EVERY == 0:
             windows = input_ids[:, max(self.prompt_length, length - self.guard.window) :].tolist()
-            self.looping |= {row for row, window in enumerate(windows) if self.guard.find(window) is not None}
+            found = {row for row, window in enumerate(windows) if row not in self.looping and self.guard.find(window) is not None}
+            self.stopped_at |= dict.fromkeys(found, length - self.prompt_length)
+            self.looping |= found
         stop = torch.zeros(input_ids.shape[0], dtype=torch.bool, device=input_ids.device)
         stop[sorted(self.looping)] = True
         return cast(torch.BoolTensor, stop)

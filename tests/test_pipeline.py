@@ -647,6 +647,39 @@ def test_pause_at_the_deadline_and_resume_give_the_same_predictions_as_one_run(c
     assert len(nights.prediction_files()) == 2
 
 
+class BatchingLLM(FakeLLM):
+    """The fake model behind a batching backend: answers a window of prompts in one call and records each call's size."""
+
+    windows: ClassVar[list[int]] = []
+
+    def __init__(self, name, batch_size=1, **settings):
+        """Load the fake model and remember the batch size, as a batching backend does."""
+        super().__init__(name, **settings)
+        self.batch_size = batch_size
+
+    def generate_batch(self, prompts):
+        """Answer every prompt of the window, recording how many there were."""
+        BatchingLLM.windows.append(len(prompts))
+        return [self.generate(prompt) for prompt in prompts]
+
+
+def test_a_batching_backend_gets_windows_and_writes_the_same_predictions_in_work_order(config, tmp_path):
+    seeds = with_questions(config, 3).model_copy(update={"subgraph": SubgraphSettings(seeds=(0, 1))})
+    single = open_run(seeds, tmp_path / "single")
+    assert run(single, llm_factory=FakeLLM, options=session()) == "finished"
+
+    generation = seeds.generation.model_copy(update={"backend": "hf_batched", "batch_size": 2})
+    batched = open_run(seeds.model_copy(update={"generation": generation}), tmp_path / "batched")
+    BatchingLLM.windows = []
+    assert run(batched, llm_factory=BatchingLLM, options=session()) == "finished"
+
+    assert [row_key(row) for row in batched.read_predictions()] == [row_key(row) for row in single.read_predictions()]
+    assert stable_rows(batched) == stable_rows(single)
+    generated = [row for row in batched.read_predictions() if row["reused_from"] is None]
+    assert sum(BatchingLLM.windows) == len(generated) and 1 < max(BatchingLLM.windows) <= 2 * 4
+    assert len(generated) < len(batched.read_predictions())  # no_kg of seed 1 reuses seed 0's reply
+
+
 def test_a_deadline_before_the_first_unit_loads_no_model(config, tmp_path):
     run_dir = open_run(config, tmp_path / "run")
     clock = FakeClock()

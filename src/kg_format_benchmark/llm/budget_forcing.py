@@ -64,6 +64,8 @@ class Completion:
 
 # (prompt text, token budget, thinking phase: also stop at the end of the thinking and at a loop)
 type Complete = Callable[[str, int, bool], Completion]
+# the same for several prompt texts at once, one completion per text in their order
+type CompleteBatch = Callable[[Sequence[str], int, bool], list[Completion]]
 
 
 @dataclass(frozen=True)
@@ -125,28 +127,66 @@ def to_completion(
 
 def think_then_answer(rendered: str, complete: Complete, thinking_budget: int, answer_budget: int) -> ThinkingReply:
     """Run both phases for a prompt rendered with the thinking model's chat template."""
-    first = complete(rendered, thinking_budget, True)
+
+    def complete_each(texts: Sequence[str], budget: int, thinking_phase: bool) -> list[Completion]:
+        """`complete` for each text in turn."""
+        return [complete(text, budget, thinking_phase) for text in texts]
+
+    return think_then_answer_batch([rendered], complete_each, thinking_budget, answer_budget)[0]
+
+
+def think_then_answer_batch(
+    rendered: Sequence[str], complete: CompleteBatch, thinking_budget: int, answer_budget: int
+) -> list[ThinkingReply]:
+    """Run both phases for several prompts: every prompt's thinking in one call, then every answer that is needed in one call.
+
+    Each prompt gets the same reply as from `think_then_answer` with a `complete` that gives the same completions.
+    """
+    firsts = complete(rendered, thinking_budget, True)
+    follow_ups = [_follow_up(prompt, first, answer_budget) for prompt, first in zip(rendered, firsts, strict=True)]
+    pending = [index for index, follow_up in enumerate(follow_ups) if follow_up is not None]
+    seconds = complete([cast(str, follow_ups[index]) for index in pending], answer_budget, False) if pending else []
+    answers = dict(zip(pending, seconds, strict=True))
+    return [_reply(prompt, first, answers.get(index)) for index, (prompt, first) in enumerate(zip(rendered, firsts, strict=True))]
+
+
+def _follow_up(rendered: str, first: Completion, answer_budget: int) -> str | None:
+    """The prompt of the answer phase after the thinking phase gave `first`; None if `first` is already the answer.
+
+    A model that opened no thinking block is asked again with the answer budget if its text is longer or looped:
+    under greedy decoding that gives the same answer cut at that budget, and the loop guard never cuts an answer.
+    """
     delimiters = _delimiters(rendered, first.text)
     if delimiters is None:
-        if first.tokens > answer_budget or first.stop_reason is StopReason.LOOP:
-            # Greedy decoding: regenerating with the answer budget gives the same answer cut at that budget,
-            # and the loop guard never cuts an answer.
-            first = complete(rendered, answer_budget, False)
-        truncated = first.stop_reason is StopReason.LENGTH
-        return ThinkingReply(None, first.text, first.tokens, None, None, None, None, truncated)
-    stop = _thinking_stop(first, delimiters)
-    thinking = first.text.split(delimiters.closing, 1)[0] if stop is ThinkingStop.CLOSED else first.text + FORCED_END_NOTE
-    answer = complete(rendered + thinking + delimiters.closing + ANSWER_GAP, answer_budget, False)
+        return rendered if first.tokens > answer_budget or first.stop_reason is StopReason.LOOP else None
+    return rendered + _kept_thinking(first, delimiters) + delimiters.closing + ANSWER_GAP
+
+
+def _reply(rendered: str, first: Completion, answer: Completion | None) -> ThinkingReply:
+    """The reply from the thinking phase's completion and the answer phase's (None if there was none)."""
+    delimiters = _delimiters(rendered, first.text)
+    if delimiters is None:
+        final = answer or first
+        return ThinkingReply(None, final.text, final.tokens, None, None, None, None, final.stop_reason is StopReason.LENGTH)
+    if answer is None:
+        raise ValueError("a reply that opened a thinking block needs an answer phase")
     return ThinkingReply(
-        reasoning=thinking.removesuffix(FORCED_END_NOTE).split(delimiters.opening, 1)[-1].strip(),
+        reasoning=_kept_thinking(first, delimiters).removesuffix(FORCED_END_NOTE).split(delimiters.opening, 1)[-1].strip(),
         answer=answer.text,
         completion_tokens=first.tokens + answer.tokens,
         reasoning_tokens=first.tokens if first.loop is None else first.loop.start + first.loop.period,
         reasoning_tokens_generated=first.tokens,
-        thinking_stop=stop,
+        thinking_stop=_thinking_stop(first, delimiters),
         loop=first.loop,
         answer_truncated=answer.stop_reason is StopReason.LENGTH,
     )
+
+
+def _kept_thinking(first: Completion, delimiters: ThinkingDelimiters) -> str:
+    """The thinking the answer phase continues from: up to the model's closing delimiter, else with `FORCED_END_NOTE`."""
+    if _thinking_stop(first, delimiters) is ThinkingStop.CLOSED:
+        return first.text.split(delimiters.closing, 1)[0]
+    return first.text + FORCED_END_NOTE
 
 
 def _thinking_stop(first: Completion, delimiters: ThinkingDelimiters) -> ThinkingStop:

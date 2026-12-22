@@ -19,6 +19,14 @@ dependencies = [
 kg-format-benchmark = "kg_format_benchmark:main"
 kgfb = "kg_format_benchmark:main"
 
+[project.optional-dependencies]
+# Fast kernels for Qwen3.5's linear-attention layers (Linux + CUDA): `uv sync --extra fast-kernels`; `causal-conv1d`, the
+# other half, ships only sources built against the installed torch, so it is installed by hand (T05a report). vLLM is
+# no extra: it pins torch (0.35.0: ==2.14.0, this project >=2.15), so it gets its own venv (scripts/bench_throughput.py).
+fast-kernels = [
+    "flash-linear-attention>=0.6.2 ; sys_platform == 'linux'",
+]
+
 # PyPI ships only CPU builds of torch for Windows; take the CUDA 13.2 build there (needs an NVIDIA
 # driver that supports CUDA 13.2). macOS and Linux keep the PyPI builds.
 [tool.uv.sources]

@@ -1,6 +1,7 @@
 """Base class of the LLM backends and the result of one generation."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Self
@@ -42,11 +43,16 @@ class LLM(ABC):
     max_new_tokens: int
     thinking: bool = False  # reasoning mode switched on in the chat template
     revision: str | None = None  # exact model version (e.g. a Hub commit hash), if the backend knows it
+    batch_size: int = 1  # prompts the backend decodes together
 
     @abstractmethod
     def generate(self, prompt: Prompt) -> Generation:
         """Answer one prompt."""
         raise NotImplementedError
+
+    def generate_batch(self, prompts: Sequence[Prompt]) -> list[Generation]:
+        """Answer several prompts, in their order; backends that decode in batches override this loop."""
+        return [self.generate(prompt) for prompt in prompts]
 
     def close(self) -> None:  # noqa: B027 - an optional hook, not an abstract method
         """Free the model's memory; backends that hold no resources can keep this no-op."""
