@@ -23,6 +23,9 @@ from kg_format_benchmark.benchmarks.jsonl import read_slice
 from kg_format_benchmark.llm import LLM, Generation, HuggingFaceLLM
 from kg_format_benchmark.llm.device import empty_cache
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats import MissingTemplateError, RelationTemplates
+from kg_format_benchmark.models.formats.verbalization import read_templates, verbalization_path
+from kg_format_benchmark.models.formats.verbalization_check import check_templates, question_triples
 from kg_format_benchmark.models.questions import (
     MultipleChoiceQuestion,
     OpenQuestion,
@@ -114,12 +117,38 @@ def select_questions(config: RunConfig) -> dict[BenchmarkName, list[Question]]:
     return selected
 
 
+def relation_templates(
+    config: RunConfig, questions: dict[BenchmarkName, list[Question]]
+) -> dict[BenchmarkName, RelationTemplates]:
+    """Each benchmark's relation templates if the run has the `natural_language` condition, else none.
+
+    Raises `MissingTemplateError` listing every problem `kgfb verbalization check` would report for the
+    questions' evidence and distractor pools (e.g. a relation without a template): there is no fallback wording.
+    """
+    if Condition.NATURAL_LANGUAGE not in config.conditions:
+        return {}
+    templates: dict[BenchmarkName, RelationTemplates] = {}
+    problems: list[str] = []
+    for name, selected in questions.items():
+        path = verbalization_path(config.verbalization_dir, name)
+        if not path.exists():
+            problems.append(f"{path} not found")
+            continue
+        templates[name] = read_templates(path)
+        problems += [f"{name}: {problem}" for problem in check_templates(templates[name], question_triples(selected)).problems]
+    if problems:
+        raise MissingTemplateError("natural_language cannot render every triple:\n" + "\n".join(problems))
+    return templates
+
+
 def start_run(config: RunConfig, name_suffix: str = "") -> RunDirectory:
     """Create a new run folder named after the config and save the config in it.
 
-    Fails before creating anything if a question id is unknown.
+    Fails before creating anything if a question id is unknown or a relation has no template.
     """
-    question_count = sum(len(questions) for questions in select_questions(config).values())
+    questions = select_questions(config)
+    relation_templates(config, questions)
+    question_count = sum(len(selected) for selected in questions.values())
     run_dir = RunDirectory.create(config.output.dir, run_name(config, datetime.now(), question_count, name_suffix))
     run_dir.write_config(config)
     return run_dir
@@ -129,9 +158,9 @@ def open_run(config: RunConfig, path: Path) -> RunDirectory:
     """The run folder `path` for `config`: created by the first call, resumed by later ones (on any station).
 
     Raises `run_dir.ConfigMismatchError` if `path` holds another config. Fails before creating anything if a
-    question id is unknown.
+    question id is unknown or a relation has no template.
     """
-    select_questions(config)
+    relation_templates(config, select_questions(config))
     run_dir, _ = RunDirectory.open(path, config)
     return run_dir
 
@@ -222,6 +251,7 @@ def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig
     every condition, so the units of a question stay together.
     """
     alias_tables = {benchmark: read_aliases(alias_path(config.aliases_dir, benchmark)) for benchmark in questions}
+    templates = relation_templates(config, questions)
     order = round_robin([[(benchmark, question) for question in selected] for benchmark, selected in questions.items()])
     tasks: list[Task] = []
     for benchmark, question in order:
@@ -235,7 +265,7 @@ def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig
                     variant,
                     triples,
                     condition,
-                    build_prompt(question, condition, config.triple_order, triples, variant.seed),
+                    build_prompt(question, condition, config.triple_order, triples, variant.seed, templates.get(benchmark)),
                     aliases,
                 )
                 for condition in config.conditions

@@ -3,7 +3,7 @@
 Does the way a knowledge graph is given to an LLM change how well it answers questions?
 For every benchmark question we build **one fixed subgraph** and give it to the model under several
 **conditions**: no facts at all (`no_kg`, closed-book baseline), or the same triples written as an
-edge list, natural-language sentences, JSON or RDF Turtle. Only the representation changes between
+edge list, natural-language sentences (templated or naive), JSON or RDF Turtle. Only the representation changes between
 conditions, so score differences come from the representation.
 
 This is a rewrite of the proof of concept in `legacy/`; what changed, what was fixed and what is still
@@ -116,6 +116,7 @@ uv run kgfb run --resume runs/<run>
 | --- | --- |
 | `uv run kgfb slices [--num-questions 100] [--question-seed 0] [--keep-question-ids] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` (`--keep-question-ids`: rebuild the questions already in the slice files) |
 | `uv run kgfb aliases [--benchmarks ...]` | fetch answer aliases from Wikidata into `data/aliases/*.json` |
+| `uv run kgfb verbalization check [--benchmarks ...]` | check the `natural_language` templates in `data/verbalization/*.yaml` against every evidence and distractor-pool triple of the slices (exit code 1 on any problem) |
 | `uv run kgfb run CONFIG [--limit N]` | run an experiment into a new run folder |
 | `uv run kgfb run CONFIG --run-dir PATH` | start the run in `PATH`, or resume it if `PATH` holds the same config (refuses another) |
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
@@ -211,10 +212,36 @@ output:
   run_name: "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
 ```
 
-Conditions: `no_kg`, `edge_list`, `natural_language`, `json`, `turtle`. Run-name
+Conditions: `no_kg`, `edge_list`, `natural_language_naive`, `natural_language`, `json`, `turtle`. Run-name
 placeholders: `timestamp`, `name`, `benchmarks`, `questions`, `models`, `conditions`, `max_new_tokens`,
 `device`, `order`. Unknown keys, benchmarks, conditions, question ids or placeholders are rejected
 before anything runs, with every problem listed.
+
+**Natural language.** `natural_language` writes each triple as one sentence from a reviewed template for its
+relation, in the variant's triple order, joined by spaces. The templates are in
+`data/verbalization/<benchmark>.yaml` (config key `verbalization_dir`, default `data/verbalization`), one entry
+per relation: `template` with `{head}` and `{tail}`; ChronoQG relations also have `template_time` (with
+`{start}` and `{end}`) and `template_point` (with `{time}`). Rendering rules:
+
+- A triple without time uses `template`, one whose start equals its end `template_point`, one with two
+  different years `template_time`. A triple with only one of start and end is an error.
+- Entity names and years are inserted verbatim. If the name in the last placeholder ends with `.`
+  (`Charlton Athletic F.C.`), the template's final period is dropped, so a sentence never ends in `..`.
+- BioStrat-QA relations that PrimeKG stores in both directions keep a neutral form ("One of {head} and
+  {tail} is a drug indicated for the other."): picking a direction would add information the triple does
+  not carry.
+
+There is no fallback wording: a run with `natural_language` is refused before anything is created if a
+relation (or the template for a triple's time form) of any evidence or distractor-pool triple of its
+questions is missing. `uv run kgfb verbalization check` checks every evidence and distractor-pool triple of
+the slices, so every variant: a missing relation or template, a placeholder not inserted exactly once, text
+glued onto a name, a template that is not one sentence ending in `.`, or a sentence without a name or year
+verbatim is a problem; templates no triple uses are listed as info. `natural_language_naive` is the old
+renderer: `head relation tail.` with `_` in the relation written as a space and the time phrase at the end
+(`Thomas Reed award received Medal in 1890.`).
+
+Note: prediction files from phase 2 contain the condition `natural_language` produced by the naive
+renderer. They are not renamed, so compare them with `natural_language_naive`.
 
 **Subgraph variants.** A slice stores, per question, its `evidence` (the triples that answer it) and a
 `distractor_pool` (up to 200 triples that cannot create another correct answer: those touching an
@@ -321,7 +348,8 @@ Only benchmarks with open answers (entity names) and released after the models a
 | LatamQA-Cine | 2026-09 (arXiv 2609.18317) | cinema, KGGen graph from Spanish Wikipedia | multiple choice, 4 options; **off by default** | triples extracted from the source article, 15–60 triples |
 
 Temporal facts (ChronoQG) carry a validity time, which every format writes: a 4th element in the edge
-list (`from 1876 to 1878`), a phrase at the end of the sentence, `start` / `end` (or `time`) keys in JSON,
+list (`from 1876 to 1878`), the relation's `template_time` or `template_point` sentence (`natural_language`)
+or a phrase at the end of the sentence (`natural_language_naive`), `start` / `end` (or `time`) keys in JSON,
 a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless facts render as before.
 
 ## Models

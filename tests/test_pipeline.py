@@ -20,6 +20,7 @@ from kg_format_benchmark.llm import LLM, Generation
 from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.main import main
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats import MissingTemplateError
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
@@ -388,6 +389,50 @@ def test_unknown_question_id_fails_before_any_model_loads(config):
     )
     with pytest.raises(ValueError, match="unknown question ids"):
         start_run(broken)
+
+
+def with_templates(config, tmp_path, templates):
+    """The test config with the `natural_language` condition and `templates` as both benchmarks' template file."""
+    verbalization_dir = tmp_path / "verbalization"
+    verbalization_dir.mkdir()
+    for benchmark in config.benchmarks:
+        (verbalization_dir / f"{benchmark}.yaml").write_text(yaml.safe_dump(templates), encoding="utf-8")
+    return config.model_copy(update={"conditions": (Condition.NATURAL_LANGUAGE,), "verbalization_dir": verbalization_dir})
+
+
+def test_natural_language_prompts_use_the_benchmark_templates(config, tmp_path):
+    templated = with_templates(
+        config,
+        tmp_path,
+        {"written by": {"template": "{head} was written by {tail}."}, "has genre": {"template": "{head} has the genre {tail}."}},
+    )
+    run_dir = start_run(templated)
+    run(run_dir, llm_factory=FakeLLM)
+    prompts = [json.loads(line) for line in run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()]
+    assert len(prompts) == 2
+    sentences = ("Spy Hard was written by Jason Friedberg.", "Spy Hard has the genre Comedy.")
+    assert all(sentence in prompt["user"] for prompt in prompts for sentence in sentences)
+    assert {row["condition"] for row in run_dir.read_predictions()} == {"natural_language"}
+
+
+def test_a_missing_template_fails_the_run_before_anything_is_created(config, tmp_path, capsys):
+    templated = with_templates(config, tmp_path, {"written by": {"template": "{head} was written by {tail}."}})
+    with pytest.raises(MissingTemplateError, match="BioStrat-QA: missing relation 'has genre'"):
+        start_run(templated)
+    with pytest.raises(MissingTemplateError, match="HiddenPathQA: missing relation 'has genre'"):
+        open_run(templated, tmp_path / "campaign")
+    assert not (tmp_path / "runs").exists() and not (tmp_path / "campaign").exists()
+    path = write_yaml(tmp_path, yaml.safe_load(dump_config(templated)))
+    with pytest.raises(SystemExit, match="kgfb run: error: natural_language cannot render every triple"):
+        main(["run", str(path)])
+    assert FakeLLM.loaded == []
+
+
+def test_a_missing_template_file_fails_the_run(config, tmp_path):
+    templated = config.model_copy(update={"conditions": (Condition.NATURAL_LANGUAGE,), "verbalization_dir": tmp_path / "none"})
+    with pytest.raises(MissingTemplateError, match=r"BioStrat-QA\.yaml not found"):
+        start_run(templated)
+    assert start_run(config.model_copy(update={"verbalization_dir": tmp_path / "none"}))  # no natural_language: not needed
 
 
 def test_describe_question(config):
