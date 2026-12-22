@@ -4,11 +4,13 @@ import argparse
 from datetime import time
 from pathlib import Path
 
+from kg_format_benchmark.analysis.noise import REFERENCE_TOKENIZER
 from kg_format_benchmark.benchmarks import DEFAULT_BENCHMARKS, BenchmarkName
 from kg_format_benchmark.cli.commands import (
     aliases_command,
     loops_command,
     merge_command,
+    noise_audit_command,
     run_command,
     show_command,
     slices_command,
@@ -31,6 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_show(commands)
     _add_merge(commands)
     _add_loops(commands)
+    _add_noise_audit(commands)
     return parser
 
 
@@ -139,3 +142,14 @@ def _add_loops(commands: argparse._SubParsersAction) -> None:
     loops.add_argument("--max-period", type=int, default=MAX_PERIOD, help="longest repeated block, in tokens")
     loops.add_argument("--min-span", type=int, default=MIN_SPAN, help="fewest tokens the copies must cover")
     loops.set_defaults(handler=loops_command)
+
+
+def _add_noise_audit(commands: argparse._SubParsersAction) -> None:
+    """`kgfb noise-audit [--data-dir DIR] [--doc PATH] [--tokenizer MODEL]`."""
+    audit = commands.add_parser("noise-audit", help="measure the distractor noise of the slices; rewrite the audit tables")
+    audit.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
+    audit.add_argument(
+        "--doc", type=Path, default=Path("docs/noise-audit.md"), help="document whose generated block is rewritten"
+    )
+    audit.add_argument("--tokenizer", default=REFERENCE_TOKENIZER, help="model whose tokenizer counts the prompt tokens")
+    audit.set_defaults(handler=noise_audit_command)
