@@ -168,6 +168,7 @@ class RunConfig(StrictModel):
     description: str = ""
     slices_dir: Path = Path("data/slices")
     aliases_dir: Path = Path("data/aliases")  # answer aliases; a missing file means no aliases
+    verbalization_dir: Path = Path("data/verbalization")  # relation templates of the natural_language condition
     benchmarks: dict[BenchmarkName, QuestionSelection] = Field(min_length=1)
     models: tuple[ModelSpec, ...] = Field(min_length=1)
     conditions: tuple[Condition, ...] = tuple(Condition)

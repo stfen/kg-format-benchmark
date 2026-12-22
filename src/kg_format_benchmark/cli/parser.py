@@ -14,6 +14,7 @@ from kg_format_benchmark.cli.commands import (
     slices_command,
     status_command,
     summarize_command,
+    verbalization_check_command,
 )
 from kg_format_benchmark.llm.loops import MAX_PERIOD, MIN_REPEATS, MIN_SPAN
 from kg_format_benchmark.pipeline.schedule import Shard
@@ -25,6 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     _add_slices(commands)
     _add_aliases(commands)
+    _add_verbalization(commands)
     _add_run(commands)
     _add_status(commands)
     _add_summarize(commands)
@@ -54,6 +56,17 @@ def _add_aliases(commands: argparse._SubParsersAction) -> None:
     aliases.add_argument("--aliases-dir", type=Path, default=Path("data/aliases"))
     _add_benchmarks_option(aliases)
     aliases.set_defaults(handler=aliases_command)
+
+
+def _add_verbalization(commands: argparse._SubParsersAction) -> None:
+    """`kgfb verbalization check [--slices-dir DIR] [--verbalization-dir DIR] [--benchmarks ...]`."""
+    verbalization = commands.add_parser("verbalization", help="the relation templates of the natural_language condition")
+    actions = verbalization.add_subparsers(dest="action", required=True)
+    check = actions.add_parser("check", help="check the templates against every evidence and distractor-pool triple")
+    check.add_argument("--slices-dir", type=Path, default=Path("data/slices"))
+    check.add_argument("--verbalization-dir", type=Path, default=Path("data/verbalization"))
+    _add_benchmarks_option(check)
+    check.set_defaults(handler=verbalization_check_command)
 
 
 def _add_benchmarks_option(command: argparse.ArgumentParser) -> None:

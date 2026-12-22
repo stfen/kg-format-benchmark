@@ -7,7 +7,11 @@ from pydantic import ValidationError
 
 from kg_format_benchmark.aliases import build_aliases
 from kg_format_benchmark.benchmarks.build import build_slices
+from kg_format_benchmark.benchmarks.jsonl import read_slice
 from kg_format_benchmark.llm.loops import LoopGuard
+from kg_format_benchmark.models.formats import MissingTemplateError
+from kg_format_benchmark.models.formats.verbalization import read_templates, verbalization_path
+from kg_format_benchmark.models.formats.verbalization_check import CheckReport, check_templates, question_triples
 from kg_format_benchmark.pipeline import (
     RunConfig,
     RunDirectory,
@@ -35,6 +39,34 @@ def aliases_command(args: argparse.Namespace) -> None:
     build_aliases(args.benchmarks, args.slices_dir, args.aliases_dir)
 
 
+def verbalization_check_command(args: argparse.Namespace) -> None:
+    """`kgfb verbalization check`: check each benchmark's templates against its evidence and distractor pools.
+
+    Prints every problem and, as info, the templates no triple uses; exits with 1 if there is any problem.
+    """
+    problem_count = 0
+    for name in args.benchmarks:
+        path = verbalization_path(args.verbalization_dir, name)
+        if not path.exists():
+            sys.exit(f"kgfb verbalization check: error: {path} not found")
+        report = check_templates(read_templates(path), question_triples(read_slice(args.slices_dir / f"{name}.jsonl")))
+        print("\n".join(_check_lines(name, report)))
+        problem_count += len(report.problems)
+    print(f"total: {problem_count} problems")
+    if problem_count:
+        sys.exit(1)
+
+
+def _check_lines(name: str, report: CheckReport) -> list[str]:
+    """A benchmark's check result: a count line, then one line per problem and per unused template."""
+    return [
+        f"{name}: {report.relations} relations, {report.triples} triples rendered, {len(report.problems)} problems,"
+        f" {len(report.unused)} unused templates",
+        *(f"  problem: {problem}" for problem in report.problems),
+        *(f"  info: unused template {relation!r}" for relation in report.unused),
+    ]
+
+
 def run_command(args: argparse.Namespace) -> None:
     """`kgfb run`: start or resume a run folder for one session; a pause at the deadline or on a signal exits with 0."""
     run_dir = _run_folder(args)
@@ -59,11 +91,11 @@ def _run_folder(args: argparse.Namespace) -> RunDirectory:
         return run_dir
     config = _load_config(args)
     _check_models(config, args.models)
-    if args.run_dir is None:
-        return start_run(config, f"_limit{args.limit}" if args.limit is not None else "")
     try:
+        if args.run_dir is None:
+            return start_run(config, f"_limit{args.limit}" if args.limit is not None else "")
         return open_run(config, args.run_dir)
-    except ConfigMismatchError as error:
+    except (ConfigMismatchError, MissingTemplateError) as error:
         sys.exit(f"kgfb run: error: {error}")
 
 

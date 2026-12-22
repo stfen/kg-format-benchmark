@@ -1,7 +1,8 @@
 import pytest
 
 from kg_format_benchmark.models.conditions import Condition
-from kg_format_benchmark.models.formats import FORMATS
+from kg_format_benchmark.models.formats import FORMATS, MissingTemplateError
+from kg_format_benchmark.models.formats.verbalization import TemplateKind
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
@@ -24,11 +25,15 @@ CHOICE = MultipleChoiceQuestion(
     options={"A": "Jason Friedberg", "B": "Leslie Nielsen", "C": "Rick Friedberg", "D": "Aaron Seltzer"},
     answer="A",
 )
+TEMPLATES = {
+    "has_genre": {TemplateKind.PLAIN: "{head} has the genre {tail}."},
+    "written_by": {TemplateKind.PLAIN: "{head} was written by {tail}."},
+}
 
 
 def prompt_for(question, condition, order=TripleOrder.AS_BUILT):
     """The prompt of a question that shows its evidence triples."""
-    return build_prompt(question, condition, order, question.evidence, seed=0)
+    return build_prompt(question, condition, order, question.evidence, seed=0, templates=TEMPLATES)
 
 
 def test_open_question_with_facts():
@@ -77,6 +82,17 @@ def test_facts_are_rendered_in_the_condition_format(condition):
     user = prompt_for(OPEN, condition).user
     assert FORMATS[condition].render(SUBGRAPH) in user
     assert f"written as {FORMATS[condition].description}." in user
+
+
+def test_natural_language_prompt_uses_the_benchmark_templates():
+    user = prompt_for(OPEN, Condition.NATURAL_LANGUAGE).user
+    assert "Spy Hard has the genre Action. Spy Hard was written by Jason Friedberg." in user
+    assert "written as natural-language sentences." in user
+
+
+def test_natural_language_prompt_without_templates_fails():
+    with pytest.raises(MissingTemplateError):
+        build_prompt(OPEN, Condition.NATURAL_LANGUAGE, TripleOrder.AS_BUILT, SUBGRAPH, seed=0)
 
 
 def test_triple_order_applies_to_every_format():
