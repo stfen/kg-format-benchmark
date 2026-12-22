@@ -117,10 +117,53 @@ uv run kgfb run --resume runs/<run>
 | `uv run kgfb slices [--num-questions 100] [--question-seed 0] [--keep-question-ids] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` (`--keep-question-ids`: rebuild the questions already in the slice files) |
 | `uv run kgfb aliases [--benchmarks ...]` | fetch answer aliases from Wikidata into `data/aliases/*.json` |
 | `uv run kgfb run CONFIG [--limit N]` | run an experiment into a new run folder |
+| `uv run kgfb run CONFIG --run-dir PATH` | start the run in `PATH`, or resume it if `PATH` holds the same config (refuses another) |
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
-| `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from `predictions.jsonl` |
+| `... run [--models KEY ...] [--shard K/N] [--until HH:MM] [--max-hours H]` | session options: only these models (key or alias), only part K of N of the questions, pause before a local time or after H hours (exit code 0) |
+| `uv run kgfb status RUN_DIR` | units done per model and benchmark, ETA, locks, the latest session of each station |
+| `uv run kgfb merge OUT RUN_DIR ...` | merge copies of one run made on machines without a shared file system (same config and slices only) |
+| `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from the predictions |
 | `uv run kgfb show RUN_DIR --question ID [--prompts]` | one question across models and conditions |
 | `uv run kgfb loops RUN_DIR [--min-repeats 3] [--max-period 256] [--min-span 24]` | replay the loop guard on a run's stored thinking: loops found and tokens saved per condition |
+
+`summarize`, `show` and `status` take one row per work unit (benchmark, question, variant, model, condition)
+and report units generated twice with different replies (e.g. on two stations).
+
+## Night runs
+
+Linux stations with an NVIDIA GPU that share a file system work on **one run folder** together. Each
+station runs one model per night (loaded once) and claims it with a lock file (`locks/<model>.lock`, with a
+heartbeat; stale after 10 minutes, then another station may take it over). Every session writes only its own
+files, so stations never write into the same file. Before each unit a session checks the deadline: it starts
+the unit only if 1.5 × its mean time per generation still fits, else it pauses; SIGINT or SIGTERM finish the
+current unit and pause, a second signal aborts. The next night resumes where it stopped. Within a model the
+work goes round-robin over the benchmarks, question by question, with every variant and condition of a
+question together, so a partial night leaves complete paired blocks. A prompt the model already answered
+(e.g. `no_kg` under several subgraph seeds) is not generated again; the row gets `reused_from`. At the start
+of every session 8 fixed prompts are answered without thinking and compared with the first session's replies
+(`canary/`); a difference is logged and kept in the session manifest.
+
+`scripts/night.sh RUN_DIR CONFIG MODEL_KEY` runs `uv sync --frozen` into a Python environment on the local
+disk (`/var/tmp/$USER/kgfb`, or `KGFB_LOCAL`), keeps the Hugging Face cache there too (`HF_HOME`), then runs
+`kgfb run CONFIG --run-dir RUN_DIR --models MODEL_KEY --until 07:30` (or `UNTIL`) and logs to
+`RUN_DIR/logs/`. In `crontab -e` on each station, with its own model:
+
+```crontab
+# m h  dom mon dow  command
+0  20  *   *   *    /shared/kg-format-benchmark/scripts/night.sh /shared/runs/reasoning configs/reasoning.yaml qwen2b-think
+30 7   *   *   *    pkill -TERM -f 'bin/kgfb run' || true
+```
+
+The second station uses `gemma2b-think`, the third `qwen0.8b-think`, and so on; all use the same run folder
+and config. The 07:30 line is a backstop: the session normally pauses before 07:30 by itself, and if a unit
+is still running then, it finishes that unit and pauses. Follow the run from any station:
+
+```bash
+uv run kgfb status /shared/runs/reasoning
+```
+
+To split one model over several stations, give each `--shard K/N` (`kgfb run` directly; each shard has its own
+lock). Run folders made on machines without a shared file system are combined with `kgfb merge`.
 
 ## Experiments
 
@@ -210,21 +253,26 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | File | Content |
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
-| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget, precision, offload and release date; slice and alias-file checksums and question ids, decoding settings (loop guard included), triple order, subgraph variants, pinned chat-template date |
+| `manifest.json` | config hash, slice and alias-file checksums and question ids, decoding settings (loop guard included), triple order, subgraph variants, pinned chat-template date |
+| `sessions/<station>-<session>.json` | one per session: station, pid, options (`--models`, `--shard`, deadline), status (`finished`, `paused`, `locked`, `failed`, `interrupted`) and why, start and stop, units done and reused, git commit and uncommitted changes, package versions, platform, GPU, VRAM, driver, CUDA; per model: Hub revision, device, thinking, token budget, precision, offload, release date, load time, canary result |
 | `prompts.jsonl` | the exact prompt of every question × variant × condition |
-| `predictions.jsonl` | one row per question × variant × model × condition: reply, thinking (`reasoning`, `reasoning_tokens` kept, `reasoning_tokens_generated`, `thinking_stop`, `loop_period`, `loop_start_token`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error; the variant (`variant`, `subgraph_seed`, `noise`, `ablation`), its size (`subgraph_triples`, `evidence_triples`, `distractor_triples`), a checksum of its triples (`subgraph_sha256`) and whether a gold answer or alias is among them (`answer_in_context`) |
+| `predictions/<station>-<session>.jsonl` | one row per question × variant × model × condition (older runs: one `predictions.jsonl`): reply, thinking (`reasoning`, `reasoning_tokens` kept, `reasoning_tokens_generated`, `thinking_stop`, `loop_period`, `loop_start_token`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error; the variant (`variant`, `subgraph_seed`, `noise`, `ablation`), its size (`subgraph_triples`, `evidence_triples`, `distractor_triples`), a checksum of its triples (`subgraph_sha256`) and whether a gold answer or alias is among them (`answer_in_context`); the `station` and `session` that wrote it, and `reused_from` (the unit whose identical prompt it copies the reply of) |
 | `summary.csv` | per benchmark × variant × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, thinking forced rate, loop rate and how the thinking ended (`thinking_closed` / `thinking_budget` / `thinking_loop`), errors |
 | `summary.md` | the same as readable tables plus Hits@1 grids (models × conditions; strict and with aliases) per benchmark and variant |
-| `run.log` | progress and per-generation details with timestamps, full tracebacks of failures |
+| `logs/<station>-<session>.log` | progress and per-generation details with timestamps, full tracebacks of failures |
+| `locks/`, `canary/` | which session holds which model; the canary replies of each model's first session |
 
 A model's identity in results is its Hub id, with `+thinking` when reasoning is on
 (`Qwen/Qwen3.5-2B+thinking`). A failing generation is recorded with its error and the run continues.
 `runs/` is git-ignored; keep a run with `git add -f runs/<run>`. For your own analysis:
 
 ```python
-import pandas as pd
+from pathlib import Path
 
-predictions = pd.read_json("runs/<run>/predictions.jsonl", lines=True)
+from kg_format_benchmark.pipeline import RunDirectory
+from kg_format_benchmark.pipeline.summary import predictions_frame
+
+predictions = predictions_frame(RunDirectory(Path("runs/<run>")))  # one row per work unit, every session
 predictions.groupby(["model", "condition"])[["hits_at_1", "hits_at_1_alias"]].mean().unstack()
 ```
 
