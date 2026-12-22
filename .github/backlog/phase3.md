@@ -86,6 +86,23 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   so it must match), instead of whole replies against a CPU model. QAT only if T11 shows an OOM at 4.8k tokens; it is
   then reported as a separate model.
 
+## Open questions (from wave 2, 2026-12-22; to settle when planning wave 3)
+
+- **O9 (T05)** Selection rule: does "exact match ≥ 97% and Hits@1 within ±1 point" apply per (backend, batch size)?
+  Is there a threshold for thinking traces (first diverging token), or are they only reported?
+- **O10 (T05)** Batch composition: with `hf_batched`, a reply can depend on which prompts share its batch (padding,
+  kernels). A resumed or sharded session forms other windows, so the same unit may get another reply, and the T03
+  canary may report drift. Accept within the O9 threshold, or require batch-invariant output?
+- **O11 (T05)** vLLM cannot keep Gemma E4B's per-layer table on the CPU (D17), and the card asks for one backend per
+  campaign. If vLLM wins, either E4B runs on another backend (breaks "one backend") or vLLM is out. vLLM 0.35 pins
+  torch 2.14 (project: ≥ 2.15), so it lives in a separate venv.
+- **O12 (T07)** Add an `r16` level? `fill_to_40` is ≈ r19 (Bio) / r12 (HPQA) / r3 (Chrono), beyond r8 for two
+  benchmarks; T07 recommends keeping D5 and reporting `fill_to_40` at its real ratio.
+- **O13 (T08v)** Odd source directions kept verbatim (HPQA `debut participant`, `possible treatment`); ChronoQG
+  `child` with a year reads "was a parent of X in 1884". Leave, or adjust the template wording?
+- **O14 (analysis)** Old phase-2 runs contain `natural_language` from the naive renderer; `kgfb analyze` labels it
+  `natural_language`. Only matters if old runs are pooled with new ones (README notes it).
+
 ## Parked (not planned; the user may come back to it)
 
 - **P-big: a larger model pair.** Gemma 4 12B (`google/gemma-4-12B-it`, 2026-05-23, older than every benchmark) and
@@ -167,6 +184,9 @@ Base: `main` at `7152273`. Worktrees and symlinks as in wave 1. At most 3 cards 
 - **Human, needs the RTX 4070 Ti station:** T05b (throughput and equivalence measurements with the T05a script),
   plus `scripts/check_offload.py` (D17). These two gate T09's compute estimates and T11.
 - The worker instructions no longer ask for a `Co-authored-by` trailer (user preference: commits are the user's).
+- **Result:** wave 2 done on 2026-12-22 on branch `feat/phase3-wave2` (T08v `e9e6486`, T07 `7701e7e`, T10 `ea2f87c`,
+  T08b `bbc6ac7`, noise-audit fix `1555903`, T05a `cd23c37`; DoD green, 481 tests). Waiting for the station: T05b
+  and `check_offload.py`. Open: O9–O14 (decide together when planning wave 3).
 
 ---
 
@@ -314,7 +334,7 @@ station) runs `scripts/bench_throughput.py`, and the scrum master picks the back
 Acceptance below apply to both together; vLLM (d) is implemented in T05a only as an optional dependency group and is
 measured on Linux in T05b.
 
-- **Status:** todo (T05a, T05b) · **Agent:** kgfb-worker (T05a), human (T05b) · **Depends:** T02, T04 (Linux: D11)
+- **Status:** T05a done, T05b waiting-human · **Agent:** kgfb-worker (T05a), human (T05b) · **Depends:** T02, T04 (Linux: D11)
   · **Owns:** new `llm/` backend modules, `generation.backend` / `generation.batch_size` in config, new
   `scripts/bench_throughput.py`, `pyproject.toml` optional dependency group
 - **Brief:** 15.7 tokens/s makes the thinking grid infeasible (see Compute budget). On one RTX 4070 Ti, measure
@@ -333,6 +353,30 @@ measured on Linux in T05b.
 - **Acceptance:** `scripts/bench_throughput.py` reproduces the table. The table and the chosen backend go into the
   card outcome and `docs/phase3.md`. The new backend passes the existing LLM tests with a fake model. The DoD is
   green.
+- **Outcome T05a:** merged in `cd23c37`. `generation.backend: hf | hf_batched | vllm` (default `hf`) and
+  `generation.batch_size`; `hf_batched` (left padding, length groups, per-row budget forcing and loop guard);
+  `vllm` (prefix caching, loop check every 256 tokens) in a separate venv (vLLM 0.35 pins torch 2.14); runner hands
+  windows of `batch_size × 4` units in D8 order to `generate_batch`. Extra `fast-kernels` (flash-linear-attention,
+  Linux); `causal-conv1d` by hand. MPS smoke: `hf` vs `hf_batched` 3/3 identical; transformers logs the slow path
+  for Qwen3.5 without the kernels. Open: O9–O11.
+- **T05b commands** (Linux RTX 4070 Ti station; run the smoke lines first):
+
+  ```bash
+  uv sync
+  uv run python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B --batch-sizes 4 --plain-prompts 8 --thinking-prompts 2 --output runs/throughput/smoke.jsonl
+  uv run python scripts/bench_throughput.py --output runs/throughput/a-c.jsonl                        # (a) hf + (c) hf_batched 4/8/16
+  uv sync --extra fast-kernels && uv pip install causal-conv1d --no-build-isolation                    # (b), needs nvcc
+  uv run --extra fast-kernels python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B Qwen/Qwen3.5-2B Qwen/Qwen3.5-4B \
+      --backends hf hf_batched --reference runs/throughput/a-c.jsonl --output runs/throughput/b-fast.jsonl
+  uv sync
+  uv venv ~/venvs/kgfb-vllm --python 3.13                                                              # (d)
+  VIRTUAL_ENV=~/venvs/kgfb-vllm uv pip install vllm==0.35.0 pandas
+  VIRTUAL_ENV=~/venvs/kgfb-vllm uv pip install --no-deps -e .
+  ~/venvs/kgfb-vllm/bin/python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B --backends vllm --batch-sizes 4 \
+      --plain-prompts 8 --thinking-prompts 2 --reference runs/throughput/a-c.jsonl --output runs/throughput/d-smoke.jsonl
+  ~/venvs/kgfb-vllm/bin/python scripts/bench_throughput.py --backends vllm --reference runs/throughput/a-c.jsonl --output runs/throughput/d-vllm.jsonl
+  uv run python scripts/check_offload.py                                                               # D17
+  ```
 
 ## T06: Slices v2: evidence, seeds, noise and ablation variants
 
@@ -370,7 +414,7 @@ measured on Linux in T05b.
 
 ## T07: Noise audit (measurement)
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T06 · **Owns:** new `analysis/noise.py`,
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T06 · **Owns:** new `analysis/noise.py`,
   `kgfb noise-audit` in `cli/` (small, additive), `docs/noise-audit.md`
 - **Brief:** Measure how much noise the current setup adds, per benchmark and per hop count: \|E\|, \|D\| and the
   noise share \|D\|/\|S\| at `fill_to_40`; the share of nearby vs fallback distractors; distractors that name a gold
@@ -381,6 +425,10 @@ measured on Linux in T05b.
   levels cover the realistic range.
 - **Acceptance:** `uv run kgfb noise-audit` regenerates the tables in `docs/noise-audit.md` deterministically. The DoD
   is green.
+- **Outcome:** merged in `7701e7e`; after T08b the audit renders the templated `natural_language` too (`1555903`).
+  Noise share at `fill_to_40` ≈ 95% (Bio), 92% (HPQA), 69% (Chrono); HPQA's shipped candidate paths are far noisier
+  (|D|/|E| ≈ 300), ChronoQG's evidence already contains ruled-out candidates (≥ 56% noise at `r0`). Recommendation:
+  keep D5; `r16` is open (O12).
 
 ## T08a: Natural-language templates (data)
 
@@ -398,7 +446,10 @@ measured on Linux in T05b.
 
 ## T08v: Templates for the relations of the v2 distractor pools (data)
 
-- **Status:** todo · **Agent:** verbalizer · **Depends:** T06, T08a · **Owns:** `data/verbalization/*.yaml`
+- **Status:** done · **Agent:** verbalizer · **Depends:** T06, T08a · **Owns:** `data/verbalization/*.yaml`
+- **Outcome:** merged in `e9e6486` (branch commit `398d9cd`). +158 HiddenPathQA, +46 ChronoQG relations (each with
+  the time forms); check 0 missing / 0 violations over 36k evidence + pool triples; self-review of new relations:
+  HPQA 95 ok / 5 awkward / 0 wrong, ChronoQG 96/4/0. Open: O13.
 - **Brief:** Follow the verbalizer agent's procedure for every relation that occurs in `evidence` or
   `distractor_pool` of `data/slices/{HiddenPathQA,ChronoQG}.jsonl` and has no template yet (158 HiddenPathQA, 46
   ChronoQG on 2026-12-22; BioStrat-QA is complete). ChronoQG relations get `template`, `template_time` and
@@ -409,7 +460,7 @@ measured on Linux in T05b.
 
 ## T08b: `natural_language` condition from templates
 
-- **Status:** todo · **Agent:** kgfb-worker (asks the verbalizer to fill coverage gaps) · **Depends:** T01, T06,
+- **Status:** done · **Agent:** kgfb-worker (asks the verbalizer to fill coverage gaps) · **Depends:** T01, T06,
   T08a, T08v · **Owns:** `models/formats/natural_language.py`, new `models/formats/natural_language_naive.py`,
   `models/conditions.py`, `models/formats/__init__.py`, `prompts/` (passing the benchmark to the format),
   `kgfb verbalization check` in `cli/`, `tests/test_formats.py`
@@ -421,6 +472,10 @@ measured on Linux in T05b.
   is a config validation error, never a silent fallback.
 - **Acceptance:** check reports 0 problems on all three benchmarks. Golden tests cover a plain and a temporal triple
   per benchmark. Edge list, JSON and Turtle output is unchanged (snapshot). The DoD is green.
+- **Outcome:** merged in `bbc6ac7` (branch commits `a63f3bf`, `455531b`). `models/formats/verbalization.py` (D10
+  rules), `natural_language_naive`, `format_for(condition, templates)`, `build_prompt(..., seed, templates=None)`;
+  the runner loads templates per benchmark and refuses a run with a missing template (`MissingTemplateError`).
+  `kgfb verbalization check`: 0 problems. Config key `verbalization_dir`.
 
 ## T09: Experiment plan and configs
 
@@ -436,7 +491,7 @@ measured on Linux in T05b.
 
 ## T10: Analysis and statistics
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T03, T06 · **Owns:** new `analysis/` package (except
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T03, T06 · **Owns:** new `analysis/` package (except
   `noise.py`), `kgfb analyze` in `cli/`, `pyproject.toml` (`statsmodels` if needed), new `tests/test_analysis.py`
 - **Brief:** `kgfb analyze RUN_DIR… --out reports/<name>` writes CSV and Markdown:
   - Hits@1 and F1 (strict and alias) per benchmark × model × condition: the mean over seeds, the spread across seeds,
@@ -454,6 +509,10 @@ measured on Linux in T05b.
   Everything must be recomputable from `predictions.jsonl` and the slices alone.
 - **Acceptance:** unit tests on small synthetic records with known answers (a McNemar value checked by hand,
   bootstrap determinism, the classification cases). The DoD is green.
+- **Outcome:** merged in `ea2f87c`. `kgfb analyze RUN_DIR… --out DIR [--reference edge_list]` writes `analysis.md` and
+  CSVs (cells, mcnemar, cochran, regression, rank_stability, noise_curves, reply_classes, thinking, token_budget).
+  Mixed model = `BinomialBayesMixedGLM` (variational Bayes), GEE with question clusters as fallback, method named in
+  every row; Holm families = benchmark × setting. Smoke run on the 2026-12-07 runs works (read as variant `v1`).
 
 ## T11: Pilot on the stations (human)
 
