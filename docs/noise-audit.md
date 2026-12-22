@@ -2,6 +2,87 @@
 
 How much noise the phase-3 setup adds to each question's context, and how noisy the benchmarks' own contexts are.
 
+## Method
+
+- **Input:** the committed slices (`data/slices/*.jsonl`, 100 questions per benchmark) and the raw benchmark files
+  under `data/raw/`. Every number is a mean over the 3 subgraph seeds (D4) × 100 questions, unless a column says
+  median.
+- **Noise** = distractor triples (D5). E = evidence, D = distractors, S = E ∪ D (what the model sees).
+- **Nearby** distractors touch an evidence entity; **fallback** ones are random safe triples from the benchmark's
+  pool. A distractor **names** an answer or topic entity if its head or tail equals one after the scorer's
+  normalization. The safety rule forbids sharing `(head, relation)` or `(relation, tail)` with evidence, not naming
+  the same entity through another relation.
+- **Tokens:** the full prompt (instructions, question, facts) with the chat template applied and thinking off, in
+  the order of the noise configs (`grouped_by_subject`, D16), counted with one reference tokenizer
+  (`Qwen/Qwen3.5-0.8B`). "Evidence only" is the `r0` variant of the same question and seed.
+- **Regenerate:** `uv run kgfb noise-audit` rewrites only the block between the markers below. Two runs give
+  byte-identical output. The prose numbers were taken from the tables on 2026-12-22; recheck them after the slices
+  or a format change.
+
+## Findings
+
+**Size and noise share at `fill_to_40`.** BioStrat-QA and HiddenPathQA have tiny evidence (\|E\| ≈ hop count: means
+2.1 and 3.6), so `fill_to_40` makes 91–95% of the triples noise, with a median \|D\|/\|E\| of 19 and 12.3. That is
+*more* noise than `r8`. The share falls with hops (Bio 97.4% → 92.0%, HPQA 95.0% → 85.0%). ChronoQG's evidence is
+much larger (mean 12.4, up to 35, 3-hop mean 23.5), so `fill_to_40` gives only 69.0% noise overall and 41.2% at 3
+hops, where the median \|D\|/\|E\| is 0.8. "fill_to_40" therefore is not one noise level: it is about `r12`–`r19`
+for Bio and HPQA and about `r3` for ChronoQG (below `r1` for its 3-hop questions).
+
+**What the distractors are.** Nearby distractors are 26.4% (Bio), 48.7% (HPQA) and 33.8% (ChronoQG) of all
+distractors; the rest are fallback. Bio 1-hop questions get almost only fallback (88.9%), ChronoQG 3-hop almost only
+nearby (84.8%): in Bio and ChronoQG, multi-hop questions also get more on-topic noise (not so in HPQA). A gold
+answer is named by 5–7% of the distractors, but 45.0% / 78.0% / 31.3% of the variants (Bio / HPQA / ChronoQG) have
+at least one such distractor; a topic entity is named in 58.7% / 93.0% / 37.0% of the variants. A wrong answer
+copied from the context is therefore possible in most HPQA variants (relevant to D6's `context_entity` class).
+Distractor relations appear in the evidence for 23.6% (Bio) and 32.9% (ChronoQG) of distractors but only 4.2% for
+HPQA, whose Wikidata relations are very diverse; HPQA's noise may be easier to skip by relation name.
+
+**Noise in the prompt.** Because the instructions and the question are fixed, the noise token share is lower than
+the triple share: 74–83% for Bio, 74–79% for HPQA, 62–67% for ChronoQG. Formats differ in cost per distractor: JSON
+needs 1.7× (HPQA), 1.9× (Bio) and 2.2× (ChronoQG) the tokens of `natural_language` per distractor, Turtle 1.6–1.7×,
+`edge_list` 1.2–1.4×. ChronoQG facts carry validity years, so a distractor costs 22–48 tokens there against 11–22
+elsewhere; its `fill_to_40` prompts are the longest (1.0k–2.0k tokens). The format ranking by noise token share
+follows the cost per distractor: JSON has the largest share in every benchmark, `natural_language` the smallest.
+`natural_language` is still the naive renderer (`head relation-label tail [time].`); T08b replaces it with the
+reviewed templates (D7), which will change its rows. Rerun the audit after T08b merges.
+
+**Benchmarks' own contexts.**
+
+- *HiddenPathQA* ships every candidate path of a question (`question_graphs.jsonl`): a median of 1,187 unique
+  triples (565–2,629), of which the gold path is 2–6. Its native noise share is 99.7% (99.4% after the slice
+  builder's cleaning filter), i.e. \|D\|/\|E\| ≈ 300, and a median of 3 non-gold triples name a gold answer. Our
+  `fill_to_40` (91.0%) and `r8` (88.9%) are far cleaner than what the benchmark itself offers.
+- *ChronoQG* ships a support subgraph that *is* our evidence. Its `space_search_process` shows which facts the
+  filter and expansion steps use; the others are candidates the temporal constraints rule out. On average 5.6 of
+  12.4 evidence facts are needed, so 55.9% of the evidence is already noise (26.4% at 3 hops, 56–64% at 1–2 hops).
+  Counting it, the effective noise share at `fill_to_40` is 86.0%, close to Bio and HPQA. The needed count is an
+  upper bound (a fact used by one step may be dropped by a later one), so this share is a lower bound. These
+  candidates almost never name the answer (mean 0.0–0.1). Consequence: ChronoQG's `r0` is not noise-free; its
+  noise curve starts at about 56% (at least), not 0%.
+- *BioStrat-QA* ships only the reference path, so it has no native noise.
+- *RoG `graph` fields* (WebQSP, CWQ) were not measured: those benchmarks are not in the active set (no contamination
+  rule) and are not downloaded.
+
+**D15.** 10 ChronoQG questions (evidence of 26–35 triples) need more than the 200-triple pool at `r8` and get the
+whole pool instead (a real \|D\|/\|E\| of at most 200/35 to 200/26, i.e. 5.7–7.7); this lowers ChronoQG's mean
+`r8` share from 88.9% to 88.7%. T10 marks them as capped.
+
+## Recommendation on the D5 levels
+
+The ratio levels r ∈ {0, 0.5, 1, 2, 4, 8} give a log-spaced ladder of noise shares (0%, ~33%, 50%, 67%, 80%, 89%;
+`r0.5` is lower for 1-triple evidence because of rounding) and mean the same for every benchmark, which `fill_to_40`
+does not. They cover the range from evidence-only to the main grid for ChronoQG (`fill_to_40` ≈ `r3`, between `r2`
+and `r4`). For BioStrat-QA and HiddenPathQA, `fill_to_40` (≈ `r19` and `r12`) lies *beyond* `r8`, so the main grid
+is the noisiest point of those curves; report it at its real \|D\|/\|E\| next to the ratio levels instead of as a
+separate category. The realistic range, judged by HiddenPathQA's shipped candidate paths (\|D\|/\|E\| ≈ 300, about
+18k tokens of facts in `edge_list`), is out of reach for the 200-triple pool and for prompts sized for small models
+(1–2k tokens today, plus 4,096 thinking tokens), so no level can match it. The noise studied here is moderate,
+oracle-retrieval noise: a lower bound of what a real retriever passes on. Recommendation: **keep D5 unchanged.** An
+`r16` level would close the gap to `fill_to_40` for Bio and HPQA (a full 200-triple pool suffices for \|E\| ≤ 12)
+but not for ChronoQG; it is listed as an open question, not added.
+
+## Tables
+
 <!-- noise-audit:begin -->
 
 ### Size and noise share at `fill_to_40`
