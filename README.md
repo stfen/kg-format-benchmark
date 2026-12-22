@@ -125,6 +125,7 @@ uv run kgfb run --resume runs/<run>
 | `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from the predictions |
 | `uv run kgfb show RUN_DIR --question ID [--prompts]` | one question across models and conditions |
 | `uv run kgfb loops RUN_DIR [--min-repeats 3] [--max-period 256] [--min-span 24]` | replay the loop guard on a run's stored thinking: loops found and tokens saved per condition |
+| `uv run kgfb analyze RUN_DIR ... --out DIR [--reference edge_list] [--slices-dir data/slices]` | statistics of one or more run folders as CSV files and `analysis.md` (see [Analysis](#analysis)) |
 
 `summarize`, `show` and `status` take one row per work unit (benchmark, question, variant, model, condition)
 and report units generated twice with different replies (e.g. on two stations).
@@ -279,6 +280,35 @@ predictions = predictions_frame(RunDirectory(Path("runs/<run>")))  # one row per
 predictions.groupby(["model", "condition"])[["hits_at_1", "hits_at_1_alias"]].mean().unstack()
 ```
 
+## Analysis
+
+`kgfb analyze` recomputes every statistic from the predictions of one or more run folders and the slice files; no
+model is loaded. The folders are combined into one row per work unit (failed units left out), so the runs of a grid
+can be analysed together.
+
+```bash
+uv run kgfb analyze runs/<run-a> runs/<run-b> --out reports/<name> --reference edge_list
+```
+
+`--out` gets `analysis.md` (every table, with what it shows) and one CSV per table:
+
+| File | Content |
+| --- | --- |
+| `cells.csv` | Hits@1 and F1, strict and with aliases, per benchmark x noise x ablation x model x condition: mean over seeds, spread across seeds, 95% CI from a bootstrap over questions |
+| `mcnemar.csv` | exact McNemar of every condition against the reference, per seed, with Holm's correction over each benchmark and setting |
+| `cochran.csv` | Cochran's Q across the formats (`no_kg` left out), per seed, with Holm's correction |
+| `regression.csv` | `hit ~ condition * model + (1 \| question) + (1 \| seed)` per benchmark on the main grid; GEE if the mixed model does not converge (`method` says which) |
+| `rank_stability.csv` | Kendall's tau of the model rankings between formats and between seeds (RQ4) |
+| `noise_curves.csv` | Hits@1 per noise level `r`, real ratio `distractor_triples / evidence_triples` and capped questions |
+| `reply_classes.csv` | share of `gold` / `context_entity` / `outside` / `empty` replies, from the subgraphs rebuilt from the slices |
+| `thinking.csv` | loop rate and how thinking ended per format |
+| `token_budget.csv` | Hits@1 of each format at the reference's prompt length per noise level (interpolated) |
+
+The reference format (`--reference`, default `edge_list`) is the base of the McNemar tests, the base condition of
+the regression and the token budget. Paired tests and the regression use strict Hits@1. The bootstrap resamples
+questions (each question's value is its mean over seeds), 2000 resamples with seed 0, so the same runs always give
+the same intervals. Runs from before subgraph variants count as one seed (`v1`) and are not reply-classified.
+
 ## Benchmarks
 
 Only benchmarks with open answers (entity names) and released after the models are used by default.
@@ -339,6 +369,7 @@ src/kg_format_benchmark/
   aliases/       answer aliases from Wikidata and their files
   llm/           LLM backend (Hugging Face transformers), model catalog, reasoning split, budget forcing, loop guard, devices
   pipeline/      run configs, runner, run folders (records, manifest, logs), summaries
+  analysis/      statistics of finished runs (kgfb analyze): CIs, paired tests, regression, ranks, noise, replies
   cli/           command-line arguments (parser.py) and what each command does (commands.py)
   main.py        entry point: parse the command line, call the command's handler
 configs/         experiment presets: smoke, pilot, reasoning, ordering, full
