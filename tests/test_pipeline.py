@@ -1,4 +1,5 @@
 import json
+import shutil
 from datetime import datetime
 from typing import ClassVar
 
@@ -51,6 +52,7 @@ class FakeLLM(LLM):
 
     loaded: ClassVar[list[str]] = []
     settings: ClassVar[list[dict]] = []
+    asked: ClassVar[list[str]] = []  # the user message of every generation, canary included
 
     def __init__(
         self,
@@ -78,6 +80,7 @@ class FakeLLM(LLM):
         )
 
     def generate(self, prompt):
+        FakeLLM.asked.append(prompt.user)
         if self.fail_on and self.fail_on in prompt.user:
             raise RuntimeError("out of memory")
         has_facts = "Jason Friedberg" in prompt.user.split("Question:")[0]
@@ -103,6 +106,7 @@ def config(tmp_path):
     write_slice(slices_dir / "HiddenPathQA.jsonl", [CHOICE])
     FakeLLM.loaded = []
     FakeLLM.settings = []
+    FakeLLM.asked = []
     return RunConfig.model_validate(
         {
             "name": "test",
@@ -123,6 +127,12 @@ def write_yaml(tmp_path, data):
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return path
+
+
+def as_old_run(run_dir, rows):
+    """Turn a run folder into one from before sessions: all rows in a single predictions.jsonl."""
+    shutil.rmtree(run_dir.file(RunDirectory.PREDICTIONS_DIR))
+    run_dir.file(RunDirectory.PREDICTIONS).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
 # --- config ---------------------------------------------------------------------------------------
@@ -296,8 +306,9 @@ def test_run_writes_a_complete_run_folder(config):
     assert manifest["generation"]["loop_guard"] == {"enabled": True, "min_repeats": 3, "max_period": 256, "min_span": 24}
     assert manifest["subgraph"] == {"seeds": [0], "noise": [FILL_TO_40], "ablation": ["none"]}
 
-    for name in (RunDirectory.CONFIG, RunDirectory.SUMMARY_CSV, RunDirectory.SUMMARY_MARKDOWN, RunDirectory.LOG):
+    for name in (RunDirectory.CONFIG, RunDirectory.SUMMARY_CSV, RunDirectory.SUMMARY_MARKDOWN):
         assert run_dir.file(name).exists(), name
+    assert len(list(run_dir.file(RunDirectory.LOGS_DIR).glob("*.log"))) == 1
     assert "## HiddenPathQA, variant s0: Hits@1" in run_dir.file(RunDirectory.SUMMARY_MARKDOWN).read_text()
 
 
@@ -346,7 +357,7 @@ def test_errors_are_recorded_and_retried_on_resume(config):
     run(run_dir, llm_factory=FakeLLM)  # resume: only the failed generations run again
     assert len(run_dir.read_predictions()) == 8 + 4
     assert summarize(run_dir)["errors"].sum() == 0
-    assert len(run_dir.read_manifest()["resumed_at"]) == 1
+    assert len(run_dir.read_manifest()["sessions"]) == 2
 
 
 def test_resume_of_a_finished_run_loads_no_model(config):
@@ -406,9 +417,7 @@ def test_old_run_folders_with_removed_fields_still_summarize_and_show(config):
     saved = yaml.safe_load(run_dir.file(RunDirectory.CONFIG).read_text(encoding="utf-8"))
     run_dir.file(RunDirectory.CONFIG).write_text(yaml.safe_dump(saved | {"kge_dir": "data/kge"}), encoding="utf-8")
     rows = run_dir.read_predictions()
-    run_dir.file(RunDirectory.PREDICTIONS).write_text(
-        "".join(json.dumps(row | {"soft_tokens": 0}) + "\n" for row in rows), encoding="utf-8"
-    )
+    as_old_run(run_dir, [row | {"soft_tokens": 0} for row in rows])
     assert run_dir.read_config() == config
     assert len(summarize(run_dir)) == 2 * 2 * 2
     assert "parsed=['B']" in describe_question(run_dir, "hpqa-1")
@@ -421,7 +430,7 @@ def test_rows_from_before_subgraph_variants_summarize_show_and_resume(config):
     variant_fields = {"variant", "subgraph_seed", "noise", "ablation", "evidence_triples", "distractor_triples"}
     variant_fields |= {"subgraph_sha256", "answer_in_context"}
     rows = [{key: value for key, value in row.items() if key not in variant_fields} for row in run_dir.read_predictions()]
-    run_dir.file(RunDirectory.PREDICTIONS).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    as_old_run(run_dir, rows)
     prompts = [json.loads(line) for line in run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()]
     run_dir.file(RunDirectory.PROMPTS).write_text(
         "".join(json.dumps({key: value for key, value in prompt.items() if key != "variant"}) + "\n" for prompt in prompts),
@@ -461,9 +470,7 @@ def test_resumed_pre_alias_rows_get_the_strict_score_as_alias_score(config):
     run(run_dir, llm_factory=FakeLLM)
     rows = run_dir.read_predictions()
     older = [{key: value for key, value in row.items() if not key.endswith("_alias")} for row in rows[:2]]
-    run_dir.file(RunDirectory.PREDICTIONS).write_text(
-        "".join(json.dumps(row) + "\n" for row in older + rows[2:]), encoding="utf-8"
-    )
+    as_old_run(run_dir, older + rows[2:])
     table = summarize(run_dir)
     assert table["hits_at_1_alias"].notna().all()
     assert "alias=nan" not in describe_question(run_dir, older[0]["question_id"])
