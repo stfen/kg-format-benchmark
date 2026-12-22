@@ -7,12 +7,15 @@ from kg_format_benchmark.cli import build_parser
 from kg_format_benchmark.cli import parser as parser_module
 from kg_format_benchmark.cli.commands import (
     aliases_command,
+    merge_command,
     run_command,
     show_command,
     slices_command,
+    status_command,
     summarize_command,
 )
 from kg_format_benchmark.main import main
+from kg_format_benchmark.pipeline.schedule import Shard
 
 
 def parse(*arguments):
@@ -22,7 +25,7 @@ def parse(*arguments):
 def test_slices_defaults():
     args = parse("slices")
     assert args.handler is slices_command
-    assert (args.num_questions, args.seed, args.data_dir) == (100, 0, Path("data"))
+    assert (args.num_questions, args.question_seed, args.keep_question_ids, args.data_dir) == (100, 0, False, Path("data"))
     assert args.benchmarks == list(DEFAULT_BENCHMARKS)
     assert BenchmarkName.LATAMQA_CINE not in args.benchmarks  # multiple choice: only when named
 
@@ -56,6 +59,33 @@ def test_run_needs_exactly_one_of_config_and_resume(arguments):
 def test_run_refuses_limit_on_resume():
     with pytest.raises(SystemExit, match="--limit cannot change"):
         run_command(parse("run", "--resume", "runs/x", "--limit", "5"))
+
+
+def test_run_session_options():
+    args = parse(
+        "run", "configs/pilot.yaml", "--run-dir", "runs/campaign", "--models", "qwen2b", "gemma2b-think", "--shard", "2/3"
+    )
+    assert (args.run_dir, args.models, args.shard) == (Path("runs/campaign"), ["qwen2b", "gemma2b-think"], Shard(2, 3))
+    args = parse("run", "configs/pilot.yaml", "--until", "07:30", "--max-hours", "9.5")
+    assert (args.until, args.max_hours, args.run_dir, args.models, args.shard) == ("07:30", 9.5, None, None, None)
+
+
+@pytest.mark.parametrize("option", [("--shard", "3/2"), ("--shard", "half"), ("--until", "7.30"), ("--until", "25:00")])
+def test_run_rejects_bad_session_options(option):
+    with pytest.raises(SystemExit):
+        parse("run", "configs/pilot.yaml", *option)
+
+
+def test_run_refuses_run_dir_on_resume():
+    with pytest.raises(SystemExit, match="--run-dir with a CONFIG"):
+        run_command(parse("run", "--resume", "runs/x", "--run-dir", "runs/y"))
+
+
+def test_status_and_merge():
+    args = parse("status", "runs/x")
+    assert (args.handler, args.run_dir) == (status_command, Path("runs/x"))
+    args = parse("merge", "runs/merged", "copies/a", "copies/b")
+    assert (args.handler, args.out, args.run_dirs) == (merge_command, Path("runs/merged"), [Path("copies/a"), Path("copies/b")])
 
 
 def test_summarize_and_show():

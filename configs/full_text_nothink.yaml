@@ -1,4 +1,4 @@
-# Every question of the three open-answer slices x three models without thinking x every
+# Every question of the three open-answer slices x five models without thinking x every
 # condition; full.yaml adds the thinking models.
 # Try it first with: uv run kgfb run configs/full_text_nothink.yaml --limit 5
 name: full_text_nothink
@@ -15,7 +15,10 @@ benchmarks:
 models:
   - Qwen/Qwen3.5-0.8B
   - Qwen/Qwen3.5-2B
+  - Qwen/Qwen3.5-4B
   - google/gemma-4-E2B-it
+  # 16 GB in bfloat16: the 5.6 GB per-layer embedding table stays on the CPU so the rest fits a 12 GB GPU
+  - {name: google/gemma-4-E4B-it, offload: per_layer_embeddings}
   # a model not in llm/catalog.py needs its release date (contamination check):
   # - {name: org/new-model, alias: newmodel, released: 2026-05-01}
 

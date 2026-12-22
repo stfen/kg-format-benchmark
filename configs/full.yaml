@@ -1,4 +1,4 @@
-# Every question of the three open-answer slices x three models with and without thinking x every
+# Every question of the three open-answer slices x five models with and without thinking x every
 # condition, with every available option.
 # Try it first with: uv run kgfb run configs/full.yaml --limit 5
 name: full
@@ -17,8 +17,13 @@ models:
   - {name: Qwen/Qwen3.5-0.8B, thinking: true}
   - Qwen/Qwen3.5-2B
   - {name: Qwen/Qwen3.5-2B, thinking: true}
+  - Qwen/Qwen3.5-4B
+  - {name: Qwen/Qwen3.5-4B, thinking: true}
   - google/gemma-4-E2B-it
   - {name: google/gemma-4-E2B-it, thinking: true}
+  # 16 GB in bfloat16: the 5.6 GB per-layer embedding table stays on the CPU so the rest fits a 12 GB GPU
+  - {name: google/gemma-4-E4B-it, offload: per_layer_embeddings}
+  - {name: google/gemma-4-E4B-it, thinking: true, offload: per_layer_embeddings}
   # a model not in llm/catalog.py needs its release date (contamination check):
   # - {name: org/new-model, alias: newmodel, released: 2026-05-01}
 
@@ -28,7 +33,7 @@ triple_order: as_built   # or grouped_by_subject: every format gets the subject-
 
 generation:
   max_new_tokens: 48
-  thinking_max_new_tokens: 1024
+  thinking_max_new_tokens: 4096
   device: auto          # auto | cuda | mps | cpu
   dtype: auto           # auto | float32 | bfloat16 | float16
 

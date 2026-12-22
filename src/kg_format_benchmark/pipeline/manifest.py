@@ -1,10 +1,13 @@
 """Facts needed to reproduce a run: code version, packages, hardware, exact inputs and settings.
 
-The run manifest (`manifest.json`) is built here from plain values; the runner writes it at the
-start, after each model has loaded and when the run ends.
+A run folder has one run-level manifest (`manifest.json`, written when the folder is created) and one manifest
+per session (`sessions/<station>-<session>.json`), which only that session writes: its station, hardware,
+versions, start and stop, why it stopped, how many units it did and which models it loaded.
+`combined_manifest` puts them together for readers.
 """
 
 import hashlib
+import os
 import platform
 import subprocess
 import sys
@@ -14,39 +17,90 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+import torch
+
 from kg_format_benchmark.aliases import alias_path
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.llm import LLM
+from kg_format_benchmark.llm.device import effective_dtype
 from kg_format_benchmark.llm.huggingface import CHAT_TEMPLATE_DATE
 from kg_format_benchmark.models.questions import Question
 from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 from kg_format_benchmark.pipeline.naming import config_hash
 
 PACKAGES = ("kg-format-benchmark", "torch", "transformers", "pydantic", "pandas")
-THINKING_POLICY = "budget forcing: thinking capped at thinking_max_new_tokens, then closed"
+THINKING_POLICY = (
+    "budget forcing: thinking capped at thinking_max_new_tokens, or cut after the first copy of a loop (loop_guard), then closed"
+)
 
 type Manifest = dict[str, Any]
 
 
-def start_manifest(
-    run: str, config: RunConfig, questions: Mapping[BenchmarkName, Sequence[Question]], previous: Manifest
-) -> Manifest:
-    """The manifest at the start of a run, or of a resume when `previous` is the saved one.
-
-    A resume keeps the first start time and the models loaded so far, and adds its own time to `resumed_at`.
-    """
+def run_manifest(run: str, config: RunConfig, questions: Mapping[BenchmarkName, Sequence[Question]]) -> Manifest:
+    """The run-level manifest, written once when the run folder is created: what every session of the run uses."""
     return {
         "run": run,
-        "status": "running",
         "config_hash": config_hash(config),
-        "started_at": previous.get("started_at", now()),
-        "resumed_at": [*previous.get("resumed_at", []), now()] if previous else [],
-        "finished_at": None,
-        "environment": environment(),
+        "started_at": now(),
         "generation": generation_settings(config),
         "triple_order": str(config.triple_order),
-        "slices": {name: slice_inputs(config, name, selected) for name, selected in questions.items()},
-        "models": previous.get("models", {}),
+        "subgraph": config.subgraph.model_dump(mode="json"),
+        "slices": slice_checksums(config, questions),
+    }
+
+
+def slice_checksums(config: RunConfig, questions: Mapping[BenchmarkName, Sequence[Question]]) -> dict[str, Any]:
+    """Per benchmark, the slice file (with checksum), questions and alias file the run uses."""
+    return {name: slice_inputs(config, name, selected) for name, selected in questions.items()}
+
+
+def session_entry(station: str, session: str, options: Mapping[str, Any]) -> Manifest:
+    """The manifest of a session that is starting on `station`, with the command-line `options` that shape it."""
+    return {
+        "station": station,
+        "session": session,
+        "pid": os.getpid(),
+        "status": "running",
+        "reason": None,
+        "started_at": now(),
+        "stopped_at": None,
+        "units_done": 0,
+        "units_reused": 0,
+        "run_complete": False,
+        "options": dict(options),
+        "environment": environment(),
+        "hardware": hardware(),
+        "models": {},
+        "canary": {},
+        "error": None,
+    }
+
+
+def end_session(entry: Manifest, status: str, reason: str, error: BaseException | None = None) -> Manifest:
+    """The session's manifest with its final status ('finished', 'paused', 'failed' or 'interrupted'), reason and end."""
+    return entry | {"status": status, "reason": reason, "stopped_at": now(), "error": None if error is None else repr(error)}
+
+
+def combined_manifest(run: Manifest, sessions: Sequence[Manifest]) -> Manifest:
+    """The run-level manifest with its sessions (oldest first), as readers see it.
+
+    `status` is the latest session's, or 'finished' once a session found every unit of the run done;
+    `finished_at` and `environment` come from the latest session, `models` from all of them. A run folder from
+    before sessions has none and is returned as saved.
+    """
+    if not sessions:
+        return run
+    latest = sessions[-1]
+    models = dict(run.get("models", {}))
+    for session in sessions:
+        models |= session.get("models", {})
+    complete = any(session.get("run_complete") for session in sessions)
+    return run | {
+        "status": "finished" if complete else latest.get("status"),
+        "finished_at": latest.get("stopped_at"),
+        "environment": latest.get("environment"),
+        "models": models,
+        "sessions": list(sessions),
     }
 
 
@@ -77,7 +131,7 @@ def alias_file(path: Path) -> dict[str, str] | None:
 
 
 def model_entry(config: RunConfig, model: ModelSpec, llm: LLM, load_seconds: float) -> dict[str, Any]:
-    """What was loaded for one model: Hub revision, device, token budgets, release date and load time."""
+    """What was loaded for one model: Hub revision, device, precision, offload, token budgets, release date and load time."""
     return {
         "name": model.name,
         "thinking": model.thinking,
@@ -85,19 +139,28 @@ def model_entry(config: RunConfig, model: ModelSpec, llm: LLM, load_seconds: flo
         "thinking_budget": config.thinking_budget_for(model),
         "revision": llm.revision,
         "device": llm.device,
+        "dtype": str(effective_dtype(config.generation.dtype, llm.device)).removeprefix("torch."),
+        "offload": model.offload,
         "load_seconds": round(load_seconds, 1),
         "released": str(model.release_date),
     }
 
 
-def end_manifest(manifest: Manifest, status: str, error: BaseException | None = None) -> Manifest:
-    """The manifest with the run's final status ('finished', 'failed' or 'interrupted'), end time and error."""
-    return manifest | {"status": status, "finished_at": now(), "error": None if error is None else repr(error)}
-
-
 def now() -> str:
     """The current time in UTC, ISO 8601."""
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def hardware() -> dict[str, Any]:
+    """This station's GPU (name, memory in GiB), NVIDIA driver and the CUDA version torch was built for."""
+    if not torch.cuda.is_available():
+        return {"gpu": None, "vram_gb": None, "driver": None, "cuda": torch.version.cuda}
+    return {
+        "gpu": torch.cuda.get_device_name(0),
+        "vram_gb": round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1),
+        "driver": _nvidia_driver(),
+        "cuda": torch.version.cuda,
+    }
 
 
 def environment() -> dict[str, Any]:
@@ -130,6 +193,17 @@ def file_sha256(path: Path) -> str:
 def _git(*arguments: str) -> str:
     """Run a git command and return its trimmed output."""
     return subprocess.run(["git", *arguments], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _nvidia_driver() -> str | None:
+    """The NVIDIA driver version from `nvidia-smi`, or None if it cannot be asked."""
+    try:
+        output = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"], capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return output.splitlines()[0].strip() if output.strip() else None
 
 
 def _version(package: str) -> str | None:

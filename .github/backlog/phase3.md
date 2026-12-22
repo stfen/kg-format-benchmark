@@ -61,6 +61,31 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 
 O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 do not touch → D14 · O5 not now → *Parked*.
 
+## Open questions (from wave 1, 2026-12-22)
+
+- **O6** `triple_order: grouped_by_subject` regroups a variant by subject in order of first appearance, so an added
+  distractor can move whole groups: "same relative order across noise levels" holds only for `as_built`. Accept, or
+  order subjects by a seeded hash?
+  → **D16** (user, 2026-12-22): seeded hash. `order_triples` ranks subjects, then relations, by
+  `sha256(seed|question id|name)`, triples inside a relation keep the variant's hash order. Measured on the slices:
+  evidence order changed between r0 and r8 in 25 / 76 / 22 questions (Bio / HPQA / Chrono) before, 0 after. Triple
+  order is a controlled factor, not a studied one: the 3 subgraph seeds average over it, and noise and ablation
+  configs (T09) use `grouped_by_subject`, since JSON and Turtle group by first appearance on their own.
+- **O7** ChronoQG `r8`: 10 questions have evidence of 26–35 triples and need 208–280 distractors (> pool 200). Raise
+  the pool for ChronoQG, drop `r8`, or report them as capped (`distractor_triples` records the real count)?
+  → **D15** (user, 2026-12-22): keep them with fewer distractors (the whole pool). The README says so; T10 marks
+  these questions as capped in the noise curves (real ratio = `distractor_triples / evidence_triples`).
+- **O8** D2 equivalence: a CPU reference can differ from CUDA for reasons unrelated to offload. Is "same greedy
+  output" checked against CPU (`scripts/check_offload.py --reference-device cpu`) good enough, or do we accept the
+  QAT fallback without that check?
+  → **D17** (user, 2026-12-22): Gemma 4B is **E4B bf16 with the per-layer-embedding offload**. Safetensors headers:
+  E4B 15.99 GB = per-layer table 5.64 + language model 8.06 + `embed_tokens` 1.34 + audio 0.62 + vision 0.34; QAT
+  11.51 GB with the per-layer table still bf16, so QAT needs the offload as well. Image and audio encoders always stay
+  on the CPU (~9.4 GB of weights on the GPU). Equivalence is checked where it is exact: `scripts/check_offload.py`
+  compares the offloaded lookup with the GPU lookup bit for bit for every token id (a lookup and one bf16 multiply,
+  so it must match), instead of whole replies against a CPU model. QAT only if T11 shows an OOM at 4.8k tokens; it is
+  then reported as a separate model.
+
 ## Parked (not planned; the user may come back to it)
 
 - **P-big: a larger model pair.** Gemma 4 12B (`google/gemma-4-12B-it`, 2026-05-23, older than every benchmark) and
@@ -111,6 +136,21 @@ Readers              summary/show/analyze accept records without these fields (o
 | 2 | T05 · T07 · T08b · T10 | T05 → T08b → T07 → T10 |
 | 3 | T09 → T11 (human) → T12 | – |
 
+### Wave 1 plan (2026-12-22)
+
+Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` in `ee349a4`). Worktrees live in
+`../kgfb-wt/<ID>` on branches `phase3/<ID>`; the git-ignored `data/raw` and `runs` are symlinked from the main checkout.
+
+- **Round A (parallel):** T02, T04, T06. Shared files are split by section: `llm/huggingface.py` (T02 loading,
+  T04 generation), `pipeline/records.py` and `pipeline/config.py` (T04 thinking/`generation:`, T06 variant
+  fields/`subgraph:`), `configs/` (T02 model lists, T04 thinking budget). Conflicts are resolved at merge, in the
+  order T02 → T04 → T06.
+- **Round B:** T03 starts from `main` after T06 is merged, so it builds on `config.variants()` instead of rebasing.
+- The development machine is a Mac without CUDA: GPU measurements of T02 (peak VRAM, tokens/s) are reported as
+  "not measured" and move to T05/T11.
+- **Result:** wave 1 done on 2026-12-22 (T02 `cbfcec6`, T04 `dd70bfd`, T06 `04a18b4`, T03 `67c5b0c`; DoD green,
+  344 tests). Next: wave 2 (T05 needs a GPU station; T08b, T07, T10 can run here).
+
 ---
 
 ## T01: Clean up the branch, refactor, remove KGE
@@ -145,8 +185,13 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T02: New models, Qwen3.5-4B and Gemma 4 E4B
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/catalog.py`, `llm/device.py`,
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/catalog.py`, `llm/device.py`,
   model loading in `llm/huggingface.py`, `pipeline/naming.py` (aliases), `configs/` model lists, `tests/test_llm.py`
+- **Outcome:** merged in `cbfcec6` (branch commit `63c73f2`). Qwen3.5-4B / Gemma 4 E4B are defaults (`qwen4b`,
+  `gemma4b`); QAT checkpoint as separate entry `gemma4b-qat` (not default). `offload: per_layer_embeddings` with own
+  placement hooks (accelerate's `dispatch_model` streams CPU weights to the GPU every forward); a tiny random Gemma 4
+  gives identical greedy tokens with and without it. `dtype: auto` = bf16 on CUDA; manifest records dtype and offload.
+  Release dates unchanged. GPU numbers not measured (no CUDA): `scripts/check_offload.py` is the human harness (T11).
 - **Brief:** Make `Qwen/Qwen3.5-4B` and `google/gemma-4-E4B-it` first-class models (D2): run-folder aliases
   `qwen4b` / `gemma4b`, thinking on and off, and the release dates checked against the HF API (`createdAt`) and the
   model cards. Update `GEMMA4_RELEASE` if the official date differs. The target GPU is an RTX 4070 Ti with 12 GB. Qwen
@@ -163,7 +208,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T03: Run architecture for nights on several stations
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 (rebase onto T06 before merge) · **Owns:**
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T01 (rebase onto T06 before merge) · **Owns:**
   `pipeline/runner.py`, `pipeline/run_dir.py`, `pipeline/manifest.py`, new `pipeline/schedule.py` and
   `pipeline/merge.py`, `cli/`, `scripts/`, `configs/reasoning_*.yaml` (to consolidate), `tests/test_pipeline.py`,
   `tests/test_cli.py`
@@ -204,10 +249,16 @@ Readers              summary/show/analyze accept records without these fields (o
   truncated last line, a lock conflict and a stale lock, two sessions writing to one run folder concurrently (a fake
   LLM in two processes), shard disjointness and union, a duplicate/merge conflict report, and dedupe. The README
   has a "Night runs" section. The DoD is green.
+- **Outcome:** merged in `67c5b0c` (branch commits `ff3f4d1`, `ef453e6`, `d89c98c`; started from `main` after T06,
+  so no rebase). New modules `schedule.py`, `locks.py`, `canary.py`, `merge.py`, `status.py`. Run folder: `sessions/`,
+  `predictions/<host>-<session>.jsonl` (fsync per record), `locks/`, `canary/`, `logs/`; old `predictions.jsonl`
+  still read. `kgfb run CONFIG --run-dir … --models … --shard K/N --until HH:MM`, `kgfb status`, `kgfb merge`.
+  Per-model `configs/reasoning_*.yaml` and `scripts/run_reasoning.sh` replaced by `configs/reasoning.yaml` and
+  `scripts/night.sh`. Windows signals out of scope (D11). 344 tests.
 
 ## T04: 4k thinking and the loop guard
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/thinking.py`, `llm/reasoning.py`,
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/thinking.py`, `llm/reasoning.py`,
   new `llm/loops.py`, the generation path in `llm/huggingface.py`, thinking fields in `pipeline/records.py`, the
   `generation:` section of `pipeline/config.py`, the loop columns in `pipeline/summary.py`, `tests/test_thinking.py`,
   new `tests/test_loops.py`
@@ -232,6 +283,11 @@ Readers              summary/show/analyze accept records without these fields (o
   does not loop is bit-identical with the guard on or off; a looping trace is cut and answered.
   `kgfb loops` on the run from the evidence above reports about 22% detections at the default settings. The DoD is
   green.
+- **Outcome:** merged in `dd70bfd` (branch commit `4f25868`). Modules `llm/reasoning_split.py`,
+  `llm/budget_forcing.py` (`DEFAULT_THINKING_BUDGET = 4096`, `ThinkingStop`), `llm/loops.py` (`find_loop`,
+  `LoopGuard`, `LoopCriteria`). `generation.loop_guard` on by default (old saved configs load with it off).
+  `kgfb loops` on the evidence run: 218/1000 on BioStrat+HPQA (21.8%; per condition turtle 72, edge_list 50,
+  natural_language 45, no_kg 34, json 17); ChronoQG traces loop less (11%).
 
 ## T05: Throughput gate
 
@@ -257,10 +313,15 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T06: Slices v2: evidence, seeds, noise and ablation variants
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `benchmarks/**`, `models/questions/**`,
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `benchmarks/**`, `models/questions/**`,
   `models/types.py`, new `models/variants.py`, `prompts/builder.py`, the `subgraph:` section and `variants()` in
   `pipeline/config.py`, the variant fields in `pipeline/records.py`, `data/slices/*.jsonl` (rebuilt),
   `tests/test_distractors.py`, `tests/test_slice_*.py`, new `tests/test_variants.py`
+- **Outcome:** merged in `04a18b4` (branch commit `7ef2bce`). Slices schema 2 with `evidence` + `distractor_pool`
+  (200 per question), ids and order equal to before (ChronoQG rebuilt with `--keep-question-ids`: fresh sampling
+  with seed 0 reproduces only 26/100, the old sampler shared its RNG). `models/variants.py` per the contract; 5-part
+  work-unit key; rows without `variant` read as `v1`. r8 cannot be reached for 10 ChronoQG questions (evidence
+  26–35). LatamQA-Cine converted in place (empty pool). Open: O6–O8 below.
 - **Brief:** Implement D4–D6 and the interface contract.
   1. Separate seeds: `--question-seed` (default 0) picks the questions, and the question ids must equal the current
      `data/slices/*.jsonl`. Distractor sampling no longer shares that RNG.
@@ -362,7 +423,8 @@ Readers              summary/show/analyze accept records without these fields (o
 - **Status:** todo · **Agent:** human (prepared by the scrum master) · **Depends:** T09, T10
 - **Brief:** One night: `configs/phase3/pilot.yaml` (10 questions per benchmark, all 10 model configs, seed 0, main
   conditions) on two stations, with the canary compared across them. Measure: the rate at which thinking closes on
-  its own at 4k, the loop rate, mean tokens, seconds per unit, OOMs, and equal canaries. The scrum master then freezes
+  its own at 4k, the loop rate, mean tokens, seconds per unit, OOMs, and equal canaries. Before the pilot, run
+  `uv run python scripts/check_offload.py` once on a station (D17: 0 differing token ids; peak VRAM of E4B). The scrum master then freezes
   the loop-guard parameters and the backend, updates the Compute budget, and starts P1.
 - **Acceptance:** a pilot report in `docs/phase3.md`, frozen parameters in the configs, and the user's go for P1.
 

@@ -85,19 +85,19 @@ SUBGRAPH = (Triple("a", "r", "b"),)
 
 
 def test_score_open_question():
-    question = OpenQuestion(id="q1", text="?", q_entities=(), subgraph=SUBGRAPH, answers=("Comedy",))
+    question = OpenQuestion(id="q1", text="?", q_entities=(), evidence=SUBGRAPH, answers=("Comedy",))
     assert score("Comedy", question) == Score(1.0, 1.0)
 
 
 def test_score_multiple_choice_question():
-    question = MultipleChoiceQuestion(id="q2", text="?", q_entities=(), subgraph=SUBGRAPH, options=OPTIONS, answer="B")
+    question = MultipleChoiceQuestion(id="q2", text="?", q_entities=(), evidence=SUBGRAPH, options=OPTIONS, answer="B")
     assert score("B) Marie Pasteur", question) == Score(1.0, 1.0)
     assert score("A", question) == Score(0.0, 0.0)
 
 
 def test_parse_reports_what_the_scorer_read():
-    open_question = OpenQuestion(id="q1", text="?", q_entities=(), subgraph=SUBGRAPH, answers=("Comedy",))
-    choice_question = MultipleChoiceQuestion(id="q2", text="?", q_entities=(), subgraph=SUBGRAPH, options=OPTIONS, answer="B")
+    open_question = OpenQuestion(id="q1", text="?", q_entities=(), evidence=SUBGRAPH, answers=("Comedy",))
+    choice_question = MultipleChoiceQuestion(id="q2", text="?", q_entities=(), evidence=SUBGRAPH, options=OPTIONS, answer="B")
     assert parse("ex:Comedy | Drama", open_question) == ("comedy", "drama")
     assert parse("", open_question) == ()
     assert parse("B) Marie Pasteur", choice_question) == ("B",)
@@ -135,7 +135,7 @@ def test_gold_forms_map_aliases_to_their_answer():
 
 
 def test_score_and_parse_accept_aliases():
-    question = OpenQuestion(id="q1", text="?", q_entities=(), subgraph=SUBGRAPH, answers=("United States",))
+    question = OpenQuestion(id="q1", text="?", q_entities=(), evidence=SUBGRAPH, answers=("United States",))
     aliases = {"United States": ("USA",)}
     assert score("USA", question) == Score(0.0, 0.0)
     assert score("USA", question, aliases) == Score(1.0, 1.0)

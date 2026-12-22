@@ -1,7 +1,9 @@
 # Does reasoning change the format effect? The same models with thinking off and on.
 # Thinking replies are long: on a CPU expect minutes per generation, so start with --limit 5.
+# On several stations, each runs one model into one shared run folder (README, "Night runs"):
+#   scripts/night.sh /shared/runs/reasoning configs/reasoning.yaml qwen2b-think
 name: reasoning
-description: Qwen3.5-2B and Gemma 4 E2B with and without thinking, every text format.
+description: Qwen3.5-0.8B, Qwen3.5-2B and Gemma 4 E2B with and without thinking, every text format.
 
 benchmarks:
   BioStrat-QA:
@@ -9,13 +11,21 @@ benchmarks:
   ChronoQG:
 
 models:
+  - Qwen/Qwen3.5-0.8B
+  - {name: Qwen/Qwen3.5-0.8B, thinking: true}
   - Qwen/Qwen3.5-2B
   - {name: Qwen/Qwen3.5-2B, thinking: true}
-  - google/gemma-4-E2B-it
+  - google/gemma-4-E2B-it                          # about 10 GB in 16-bit precision: a 12 GB GPU or more
   - {name: google/gemma-4-E2B-it, thinking: true}
 
 conditions: all
+triple_order: as_built
 
 generation:
   max_new_tokens: 48
-  thinking_max_new_tokens: 512   # thinking budget; then the thinking is closed and the answer gets max_new_tokens
+  thinking_max_new_tokens: 4096  # thinking budget; then the thinking is closed and the answer gets max_new_tokens
+  loop_guard:                    # cut looping thinking after its first copy, then close it as at the budget
+    enabled: true
+    min_repeats: 3               # back-to-back copies of one block
+    max_period: 256              # longest block, in tokens
+    min_span: 24                 # fewest tokens the copies must cover
