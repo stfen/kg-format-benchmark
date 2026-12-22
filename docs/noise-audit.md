@@ -39,12 +39,12 @@ HPQA, whose Wikidata relations are very diverse; HPQA's noise may be easier to s
 
 **Noise in the prompt.** Because the instructions and the question are fixed, the noise token share is lower than
 the triple share: 74–83% for Bio, 74–79% for HPQA, 62–67% for ChronoQG. Formats differ in cost per distractor: JSON
-needs 1.7× (HPQA), 1.9× (Bio) and 2.2× (ChronoQG) the tokens of `natural_language` per distractor, Turtle 1.6–1.7×,
-`edge_list` 1.2–1.4×. ChronoQG facts carry validity years, so a distractor costs 22–48 tokens there against 11–22
-elsewhere; its `fill_to_40` prompts are the longest (1.0k–2.0k tokens). The format ranking by noise token share
-follows the cost per distractor: JSON has the largest share in every benchmark, `natural_language` the smallest.
-`natural_language` is still the naive renderer (`head relation-label tail [time].`); T08b replaces it with the
-reviewed templates (D7), which will change its rows. Rerun the audit after T08b merges.
+needs 1.7× (HPQA), 1.9× (Bio) and 2.2× (ChronoQG) the tokens of `natural_language_naive` per distractor, Turtle
+1.6–1.7×, `edge_list` 1.2–1.4×. ChronoQG facts carry validity years, so a distractor costs 22–48 tokens there against
+11–22 elsewhere; its `fill_to_40` prompts are the longest (1.0k–2.0k tokens). The format ranking by noise token share
+follows the cost per distractor: JSON has the largest share in every benchmark, `natural_language_naive` the smallest.
+The templated `natural_language` (D7) costs more than the naive one (12–24 tokens per distractor; for BioStrat-QA,
+whose neutral "One of … and … is … the other." sentences are long, 17.3, more than `edge_list`).
 
 **Benchmarks' own contexts.**
 
@@ -136,15 +136,18 @@ but not for ChronoQG; it is listed as an open question, not added.
 | benchmark | format | mean prompt tokens | evidence only | noise tokens | noise token share | tokens per distractor |
 | --- | --- | --- | --- | --- | --- | --- |
 | BioStrat-QA | edge_list | 731.4 | 154.0 | 577.4 | 78.9% | 15.2 |
-| BioStrat-QA | natural_language | 574.9 | 138.5 | 436.4 | 75.8% | 11.5 |
+| BioStrat-QA | natural_language_naive | 574.9 | 138.5 | 436.4 | 75.8% | 11.5 |
+| BioStrat-QA | natural_language | 806.8 | 150.6 | 656.2 | 81.3% | 17.3 |
 | BioStrat-QA | json | 983.9 | 164.1 | 819.8 | 83.1% | 21.6 |
 | BioStrat-QA | turtle | 884.2 | 166.7 | 717.5 | 80.9% | 18.9 |
 | HiddenPathQA | edge_list | 682.8 | 155.5 | 527.3 | 77.2% | 14.5 |
-| HiddenPathQA | natural_language | 518.2 | 133.5 | 384.7 | 74.1% | 10.6 |
+| HiddenPathQA | natural_language_naive | 518.2 | 133.5 | 384.7 | 74.1% | 10.6 |
+| HiddenPathQA | natural_language | 590.7 | 141.9 | 448.8 | 75.9% | 12.3 |
 | HiddenPathQA | json | 822.9 | 176.7 | 646.3 | 78.5% | 17.8 |
 | HiddenPathQA | turtle | 783.9 | 177.7 | 606.2 | 77.3% | 16.7 |
 | ChronoQG | edge_list | 1203.4 | 446.4 | 757.0 | 62.7% | 27.4 |
-| ChronoQG | natural_language | 998.2 | 377.7 | 620.5 | 61.9% | 22.5 |
+| ChronoQG | natural_language_naive | 998.2 | 377.7 | 620.5 | 61.9% | 22.5 |
+| ChronoQG | natural_language | 1059.5 | 394.1 | 665.4 | 62.4% | 24.1 |
 | ChronoQG | json | 1968.6 | 633.6 | 1335.0 | 66.9% | 48.4 |
 | ChronoQG | turtle | 1585.6 | 513.6 | 1072.0 | 66.4% | 38.9 |
 

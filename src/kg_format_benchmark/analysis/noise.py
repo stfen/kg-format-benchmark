@@ -20,6 +20,7 @@ from kg_format_benchmark.benchmarks.sources.chronoqg import SPLITS, slice_questi
 from kg_format_benchmark.benchmarks.sources.hiddenpathqa import is_clean_triple, parse_path, read_graphs
 from kg_format_benchmark.llm.huggingface import CHAT_TEMPLATE_DATE, chat_messages
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.verbalization import RelationTemplates, read_templates, verbalization_path
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import Question
 from kg_format_benchmark.models.types import Triple
@@ -140,10 +141,16 @@ def profile_distractors(benchmark: str, question: Question, variant: Variant) ->
     )
 
 
-def profile_tokens(benchmark: str, question: Question, seed: int, count_tokens: CountTokens) -> list[TokenProfile]:
-    """Prompt tokens of the `fill_to_40` variant and of its evidence alone (`r0`), per format."""
+def profile_tokens(
+    benchmark: str, question: Question, seed: int, count_tokens: CountTokens, templates: RelationTemplates | None = None
+) -> list[TokenProfile]:
+    """Prompt tokens of the `fill_to_40` variant and of its evidence alone (`r0`), per format.
+
+    Without the benchmark's relation `templates`, `natural_language` is left out.
+    """
     shown = materialize(question, Variant(seed, FILL_TO_40, Ablation.NONE))
     evidence_only = materialize(question, Variant(seed, EVIDENCE_ONLY, Ablation.NONE))
+    conditions = [condition for condition in FORMAT_CONDITIONS if templates or condition is not Condition.NATURAL_LANGUAGE]
     return [
         TokenProfile(
             benchmark=benchmark,
@@ -151,10 +158,10 @@ def profile_tokens(benchmark: str, question: Question, seed: int, count_tokens: 
             seed=seed,
             condition=condition,
             distractors=len(shown) - len(evidence_only),
-            prompt_tokens=count_tokens(build_prompt(question, condition, ORDER, shown, seed)),
-            evidence_only_tokens=count_tokens(build_prompt(question, condition, ORDER, evidence_only, seed)),
+            prompt_tokens=count_tokens(build_prompt(question, condition, ORDER, shown, seed, templates)),
+            evidence_only_tokens=count_tokens(build_prompt(question, condition, ORDER, evidence_only, seed, templates)),
         )
-        for condition in FORMAT_CONDITIONS
+        for condition in conditions
     ]
 
 
@@ -245,14 +252,18 @@ def distractor_profiles(slices: Mapping[str, Sequence[Question]]) -> list[Distra
     ]
 
 
-def token_profiles(slices: Mapping[str, Sequence[Question]], count_tokens: CountTokens) -> list[TokenProfile]:
-    """Token profiles of every question's `fill_to_40` variant, per subgraph seed and format."""
+def token_profiles(
+    slices: Mapping[str, Sequence[Question]],
+    count_tokens: CountTokens,
+    templates: Mapping[str, RelationTemplates] | None = None,
+) -> list[TokenProfile]:
+    """Token profiles of every question's `fill_to_40` variant, per subgraph seed and format (`templates` by benchmark)."""
     return [
         profile
         for benchmark, questions in slices.items()
         for question in questions
         for seed in SEEDS
-        for profile in profile_tokens(benchmark, question, seed, count_tokens)
+        for profile in profile_tokens(benchmark, question, seed, count_tokens, (templates or {}).get(benchmark))
     ]
 
 
@@ -471,8 +482,12 @@ def reference_token_counter(model_name: str = REFERENCE_TOKENIZER) -> CountToken
 
 
 def run_audit(data_dir: Path, count_tokens: CountTokens, tokenizer: str) -> str:
-    """Measure the committed slices and the raw benchmark files under `data_dir`; return the generated Markdown."""
+    """Measure the committed slices, templates and raw benchmark files under `data_dir`; return the generated Markdown."""
     slices = load_slices(data_dir)
+    templates = {name: read_templates(verbalization_path(data_dir / "verbalization", name)) for name in slices}
     return audit_markdown(
-        distractor_profiles(slices), token_profiles(slices, count_tokens), native_contexts(data_dir / "raw", slices), tokenizer
+        distractor_profiles(slices),
+        token_profiles(slices, count_tokens, templates),
+        native_contexts(data_dir / "raw", slices),
+        tokenizer,
     )

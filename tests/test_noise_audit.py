@@ -18,6 +18,7 @@ from kg_format_benchmark.analysis.noise import (
     size_table,
     token_table,
 )
+from kg_format_benchmark.models.formats.verbalization import TemplateKind
 from kg_format_benchmark.models.questions import OpenQuestion
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.models.variants import FILL_TO_40, Variant
@@ -41,6 +42,10 @@ QUESTION = OpenQuestion(
     answers=("California",),
     meta={"num_hops": 3},
 )
+TEMPLATES = {
+    triple.relation: {TemplateKind.PLAIN: f"{{head}} {triple.relation} {{tail}}."}
+    for triple in (*QUESTION.evidence, *QUESTION.distractor_pool)
+}
 
 
 def profile(noise=FILL_TO_40, seed=0):
@@ -68,7 +73,7 @@ def test_a_short_pool_shows_fewer_distractors_than_requested():
 
 
 def test_token_profiles_compare_with_the_evidence_alone():
-    profiles = profile_tokens("Bench", QUESTION, 0, lambda prompt: len(prompt.user.split()))
+    profiles = profile_tokens("Bench", QUESTION, 0, lambda prompt: len(prompt.user.split()), TEMPLATES)
     assert [result.condition for result in profiles] == list(FORMAT_CONDITIONS)
     assert all(result.distractors == 37 for result in profiles)
     assert all(0 < result.evidence_only_tokens < result.prompt_tokens for result in profiles)
@@ -141,8 +146,10 @@ def test_level_table_reports_each_level_and_short_pools():
 
 
 def test_token_table_per_format():
-    table = token_table(profile_tokens("Bench", QUESTION, 0, lambda prompt: len(prompt.user)))
+    table = token_table(profile_tokens("Bench", QUESTION, 0, lambda prompt: len(prompt.user), TEMPLATES))
     assert list(table["format"]) == [str(condition) for condition in FORMAT_CONDITIONS]
+    without_templates = token_table(profile_tokens("Bench", QUESTION, 0, lambda prompt: len(prompt.user)))
+    assert "natural_language" not in list(without_templates["format"])
 
 
 def test_native_context_shares():
