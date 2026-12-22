@@ -195,7 +195,7 @@ def _prepare(session: Session) -> list[Task]:
 
 
 def _check_slices(run_dir: RunDirectory, config: RunConfig, questions: dict[BenchmarkName, list[Question]]) -> None:
-    """Write the run-level manifest if the folder has none; else refuse slice files that changed since it was written."""
+    """Write the run-level manifest if the folder has none; else refuse slice or alias files changed since it was written."""
     current = slice_checksums(config, questions)
     saved = run_dir.read_run_manifest()
     if not saved:
@@ -204,10 +204,15 @@ def _check_slices(run_dir: RunDirectory, config: RunConfig, questions: dict[Benc
     changed = [
         name
         for name, inputs in saved.get("slices", {}).items()
-        if name in current and (inputs["sha256"], inputs["questions"]) != (current[name]["sha256"], current[name]["questions"])
+        if name in current and _scoring_inputs(inputs) != _scoring_inputs(current[name])
     ]
     if changed:
-        raise SliceMismatchError(f"slice files changed since {run_dir.path} was created: {changed}")
+        raise SliceMismatchError(f"slice or alias files changed since {run_dir.path} was created: {changed}")
+
+
+def _scoring_inputs(inputs: dict[str, Any]) -> tuple[Any, ...]:
+    """What a benchmark's saved results depend on: slice checksum, question ids and alias-file checksum."""
+    return inputs["sha256"], inputs["questions"], (inputs.get("aliases") or {}).get("sha256")
 
 
 def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig) -> list[Task]:

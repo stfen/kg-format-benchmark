@@ -96,6 +96,13 @@ def test_first_detection_replays_the_check_steps():
     assert first_detection(ids, LoopGuard()) == Detection(Loop(start=30, period=5, repeats=5), 56)
 
 
+def test_the_window_fits_min_span_when_it_needs_more_than_min_repeats_copies():
+    guard = LoopGuard(min_repeats=3, max_period=8, min_span=32)
+    assert guard.window >= 32 + 7
+    detection = first_detection(list(range(10)) + [1, 2, 3, 4, 5, 6, 7, 8] * 20, guard)
+    assert detection is not None and detection.loop.period == 8
+
+
 class CharacterTokenizer:
     """A character-level stand-in for a Qwen tokenizer: `</think>` and `<|im_end|>` are single tokens."""
 
@@ -257,6 +264,18 @@ def test_replay_counts_loops_and_tokens_saved_per_condition():
     assert [table.loc["json", column] for column in ("traces", "loops", "loop_rate")] == [2, 1, 0.5]
     assert table.loc["json", "saved_in_run"] == 512 - 24 and table.loc["json", "saved_at_4096"] == 4096 - 24
     assert table.loc["all", "traces"] == 2
+
+
+def test_replay_keeps_each_variant_and_never_saves_negative_tokens():
+    late = "abcdefgh" * 600  # a loop found long after token 4096 is not caught earlier
+    rows = [
+        record("json", "q1", variant="s0", reasoning="x" * 512, reasoning_tokens=512),
+        record("json", "q1", variant="s1", reasoning="y" * 512, reasoning_tokens=512),
+        record("json", "q2", variant="s0", reasoning=TRIPLES * 6 + late, reasoning_tokens=8000),
+    ]
+    replay = replay_rows(rows, lambda model, text: characters(text), LoopGuard())
+    assert len(replay) == 3
+    assert (replay["saved_at_4096"] >= 0).all()
 
 
 def test_loops_command_parses_guard_settings():

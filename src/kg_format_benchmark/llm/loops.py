@@ -5,6 +5,7 @@ loop again, so the rest of its thinking budget is wasted. The guard never change
 not loop: it only stops generation early.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
@@ -59,8 +60,15 @@ class LoopGuard:
 
     @property
     def window(self) -> int:
-        """How many of the latest ids one check looks at: `min_repeats` copies of the longest period."""
-        return self.max_period * self.min_repeats
+        """How many of the latest ids one check looks at: enough for any qualifying loop plus a partial copy.
+
+        A period needs `max(min_repeats, ceil(min_span / period))` whole copies, so a long `min_span` with short
+        periods can need more than `min_repeats` copies of the longest period.
+        """
+        return max(
+            period * max(self.min_repeats, math.ceil(self.min_span / period)) + period - 1
+            for period in range(1, self.max_period + 1)
+        )
 
     def find(self, token_ids: Sequence[int]) -> Loop | None:
         """`find_loop` with this guard's settings."""

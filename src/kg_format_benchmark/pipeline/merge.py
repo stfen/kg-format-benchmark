@@ -71,8 +71,8 @@ def conflict_lines(union: PredictionUnion) -> list[str]:
 def merge_runs(out: Path, sources: Sequence[Path]) -> PredictionUnion:
     """Copy the session files of run folders made elsewhere into `out` and return the union of their predictions.
 
-    Every source (and `out`, if it exists) must have the same `config_hash` and the same slice checksums. A source's
-    single `predictions.jsonl` (an older run) becomes `predictions/<source name>.jsonl`.
+    Every source (and `out`, if it exists) must have the same `config_hash`, slice checksums and alias files. A
+    source's single `predictions.jsonl` (an older run) becomes `predictions/<source name>.jsonl`.
     """
     runs = [RunDirectory(path) for path in sources]
     target = RunDirectory(out)
@@ -88,19 +88,20 @@ def merge_runs(out: Path, sources: Sequence[Path]) -> PredictionUnion:
 
 
 def _check_same_inputs(runs: Sequence[RunDirectory]) -> None:
-    """Raise `MergeError` unless every run has the same config hash and slice checksums."""
+    """Raise `MergeError` unless every run has the same config hash, slice checksums and alias files."""
     hashes = {run.path: config_hash(run.read_config()) for run in runs}
     if len(set(hashes.values())) > 1:
         raise MergeError("different configs: " + ", ".join(f"{path} ({digest})" for path, digest in hashes.items()))
     slices = {run.path: _slice_checksums(run) for run in runs}
     if len({tuple(sorted(checksums.items())) for checksums in slices.values()}) > 1:
-        raise MergeError("different slice files: " + ", ".join(f"{path} {checksums}" for path, checksums in slices.items()))
+        listing = ", ".join(f"{path} {checksums}" for path, checksums in slices.items())
+        raise MergeError(f"different slice or alias files: {listing}")
 
 
-def _slice_checksums(run: RunDirectory) -> dict[str, str]:
-    """Benchmark -> sha256 of the slice file the run used, from its manifest."""
+def _slice_checksums(run: RunDirectory) -> dict[str, tuple[str, str | None]]:
+    """Benchmark -> sha256 of the slice file and of the alias file (None: no aliases) the run used, from its manifest."""
     slices = run.read_run_manifest().get("slices", {})
-    return {name: entry["sha256"] for name, entry in slices.items()}
+    return {name: (entry["sha256"], (entry.get("aliases") or {}).get("sha256")) for name, entry in slices.items()}
 
 
 def _copy_session_files(source: RunDirectory, target: RunDirectory) -> None:

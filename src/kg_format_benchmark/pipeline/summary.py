@@ -9,7 +9,7 @@ from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.variants import LEGACY_VARIANT_ID
 from kg_format_benchmark.pipeline.config import RunConfig
 from kg_format_benchmark.pipeline.merge import union_rows
-from kg_format_benchmark.pipeline.run_dir import RunDirectory
+from kg_format_benchmark.pipeline.run_dir import RunDirectory, write_atomic
 
 GROUP_COLUMNS = ["benchmark", "variant", "model", "condition"]
 KEY_COLUMNS = ["benchmark", "question_id", "variant", "model", "condition"]
@@ -71,10 +71,10 @@ def summarize(run_dir: RunDirectory) -> pd.DataFrame:
 
 
 def write_summary(run_dir: RunDirectory) -> pd.DataFrame:
-    """Write `summary.csv` and `summary.md` into the run folder and return the summary table."""
+    """Write `summary.csv` and `summary.md` into the run folder, each at once, and return the summary table."""
     table = summarize(run_dir)
-    table.to_csv(run_dir.file(RunDirectory.SUMMARY_CSV), index=False)
-    run_dir.file(RunDirectory.SUMMARY_MARKDOWN).write_text(summary_markdown(run_dir, table), encoding="utf-8")
+    write_atomic(run_dir.file(RunDirectory.SUMMARY_CSV), table.to_csv(index=False))
+    write_atomic(run_dir.file(RunDirectory.SUMMARY_MARKDOWN), summary_markdown(run_dir, table))
     return table
 
 

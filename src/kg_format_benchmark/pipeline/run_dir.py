@@ -10,7 +10,7 @@ import logging
 import os
 import socket
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
@@ -185,7 +185,7 @@ class PredictionWriter:
         self.close()
 
 
-def row_key(row: dict[str, Any]) -> PredictionKey:
+def row_key(row: Mapping[str, Any]) -> PredictionKey:
     """The work-unit key of a raw prediction row; rows from before subgraph variants get `LEGACY_VARIANT_ID`."""
     return (row["benchmark"], row["question_id"], row.get("variant", LEGACY_VARIANT_ID), row["model"], row["condition"])
 

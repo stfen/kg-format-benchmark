@@ -13,6 +13,7 @@ from transformers import AutoTokenizer, PreTrainedTokenizerBase
 
 from kg_format_benchmark.llm.budget_forcing import DEFAULT_THINKING_BUDGET
 from kg_format_benchmark.llm.loops import LoopGuard, first_detection
+from kg_format_benchmark.pipeline.run_dir import row_key
 
 type Tokenize = Callable[[str, str], list[int]]  # (model Hub id, text) -> token ids
 GROUP_COLUMNS = ["model", "condition"]
@@ -37,7 +38,7 @@ def replay_rows(records: Iterable[Mapping[str, Any]], tokenize: Tokenize, guard:
     would have saved in this run, and `saved_at_<budget>` those it saves if the loop had gone on to the default
     thinking budget.
     """
-    latest = {(row["benchmark"], row["question_id"], row["model"], row["condition"]): row for row in records}
+    latest = {row_key(row): row for row in records}
     rows = []
     for row in latest.values():
         if not row.get("reasoning"):
@@ -53,7 +54,7 @@ def replay_rows(records: Iterable[Mapping[str, Any]], tokenize: Tokenize, guard:
                 "period": detection.loop.period if detection else None,
                 "stopped_at": detection.at_token if detection else None,
                 "saved_in_run": max(0, generated - detection.at_token) if detection else 0,
-                SAVED_AT_BUDGET: DEFAULT_THINKING_BUDGET - detection.at_token if detection else 0,
+                SAVED_AT_BUDGET: max(0, DEFAULT_THINKING_BUDGET - detection.at_token) if detection else 0,
             }
         )
     frame = pd.DataFrame(rows)

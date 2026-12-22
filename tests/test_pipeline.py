@@ -735,6 +735,36 @@ def test_a_lock_is_exclusive_until_its_heartbeat_is_stale(tmp_path):
     assert not path.exists()
 
 
+def test_a_late_heartbeat_after_a_takeover_keeps_the_new_owner(tmp_path):
+    now = [1000.0]
+    path = tmp_path / "locks" / "model.lock"
+    first = ModelLock(path, "station-a", "s1", clock=lambda: now[0], heartbeat_seconds=3600)
+    second = ModelLock(path, "station-b", "s2", clock=lambda: now[0], heartbeat_seconds=3600)
+    assert first.acquire() is None
+    now[0] += STALE_SECONDS + 1
+    assert second.acquire() is None
+    first.beat()
+    assert first.lost and second.holds()
+    second.release()
+
+
+@pytest.mark.parametrize(
+    ("held", "wanted", "blocked"),
+    [(None, Shard(1, 2), True), (Shard(1, 2), None, True), (Shard(1, 2), Shard(1, 3), True), (Shard(1, 2), Shard(2, 2), False)],
+)
+def test_a_lock_blocks_overlapping_shards_of_the_same_model(tmp_path, held, wanted, blocked):
+    folder = tmp_path / "locks"
+    first = ModelLock(folder / lock_file_name(MODEL_A, held), "station-a", "s1", heartbeat_seconds=3600)
+    second = ModelLock(folder / lock_file_name(MODEL_A, wanted), "station-b", "s2", heartbeat_seconds=3600)
+    other_model = ModelLock(folder / lock_file_name(MODEL_B, wanted), "station-c", "s3", heartbeat_seconds=3600)
+    assert first.acquire() is None
+    assert (second.acquire() is not None) is blocked
+    assert not second.path.exists() or not blocked
+    assert other_model.acquire() is None
+    for lock in (first, second, other_model):
+        lock.release()
+
+
 def test_a_model_locked_by_a_live_session_is_skipped_and_a_stale_lock_is_taken_over(config, tmp_path):
     run_dir = open_run(config, tmp_path / "run")
     lock = run_dir.file(RunDirectory.LOCKS_DIR) / lock_file_name(MODEL_B)
@@ -746,7 +776,8 @@ def test_a_model_locked_by_a_live_session_is_skipped_and_a_stale_lock_is_taken_o
     assert run_dir.read_sessions()[-1]["reason"] == f"held by another session: {MODEL_B}"
     assert "station-b pid 1, heartbeat" in status_report(run_dir)
 
-    lock.write_text(json.dumps(holder | {"heartbeat": time.time() - STALE_SECONDS - 1}), encoding="utf-8")
+    stale = time.time() - STALE_SECONDS - 1
+    os.utime(lock, (stale, stale))
     assert run(run_dir, llm_factory=FakeLLM, options=session()) == "finished"
     assert FakeLLM.loaded == [MODEL_A, MODEL_B] and not lock.exists()
     assert {row_key(row) for row in run_dir.read_predictions()} == all_keys(config)
@@ -833,6 +864,14 @@ def test_a_resume_refuses_slice_files_that_changed(config, tmp_path):
     assert run_dir.read_sessions()[-1]["status"] == "failed"
 
 
+def test_a_resume_refuses_alias_files_that_changed(config, tmp_path):
+    run_dir = open_run(config, tmp_path / "run")
+    run(run_dir, llm_factory=FakeLLM, options=session())
+    write_aliases(config.aliases_dir / "BioStrat-QA.json", {"Comedy": AliasEntry("Q1", ("Drama",))})
+    with pytest.raises(SliceMismatchError, match="BioStrat-QA"):
+        run(run_dir, llm_factory=FakeLLM, options=session())
+
+
 def test_status_counts_units_per_model_and_benchmark(config, tmp_path):
     run_dir = open_run(config, tmp_path / "run")
     clock = FakeClock()
@@ -880,3 +919,13 @@ def test_merge_unites_copied_run_folders_and_refuses_other_configs(config, tmp_p
     other = open_run(config.model_copy(update={"name": "other"}), tmp_path / "other")
     with pytest.raises(MergeError, match="different configs"):
         merge_runs(tmp_path / "merged-other", [here.path, other.path])
+
+
+def test_merge_refuses_run_folders_scored_with_other_alias_files(config, tmp_path):
+    here = open_run(config, tmp_path / "here")
+    run(here, llm_factory=FakeLLM, options=session())
+    write_aliases(config.aliases_dir / "BioStrat-QA.json", {"Comedy": AliasEntry("Q1", ("Drama",))})
+    there = open_run(config, tmp_path / "there")
+    run(there, llm_factory=FakeLLM, options=session(station="station-b"))
+    with pytest.raises(MergeError, match="alias"):
+        merge_runs(tmp_path / "merged", [here.path, there.path])
