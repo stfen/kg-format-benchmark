@@ -5,6 +5,7 @@ import pytest
 
 from kg_format_benchmark.analysis.frame import prediction_frame
 from kg_format_benchmark.analysis.metrics import cell_metrics, cluster_bootstrap_ci
+from kg_format_benchmark.analysis.paired import cochran_q, cochran_table, holm, mcnemar_exact, mcnemar_table
 from kg_format_benchmark.models.variants import FILL_TO_40, Ablation, Variant
 
 
@@ -94,3 +95,50 @@ def test_cell_metrics_average_over_seeds_and_report_their_spread():
     assert (hits["questions"], hits["seeds"]) == (2, 2)
     assert 0.5 <= hits["ci_low"] <= hits["ci_high"] <= 1.0
     assert set(table["metric"]) == {"hits_at_1", "hits_at_1_alias", "f1", "f1_alias"}
+
+
+# --- paired tests ---------------------------------------------------------------------------------
+
+
+def test_exact_mcnemar_by_hand():
+    # 1 vs 6 discordant pairs: p = 2 * P(X <= 1 | n = 7, 1/2) = 2 * (1 + 7) / 128
+    assert mcnemar_exact(1, 6) == pytest.approx(0.125)
+    assert mcnemar_exact(6, 1) == pytest.approx(0.125)
+    assert mcnemar_exact(0, 0) == 1.0
+    assert mcnemar_exact(3, 3) == 1.0
+
+
+def test_cochran_q_by_hand():
+    hits = np.array([[1, 1, 0], [1, 0, 0], [1, 1, 1], [0, 0, 0], [1, 1, 0]])
+    statistic, p_value = cochran_q(hits)
+    # Q = (k - 1) (k * sum C^2 - N^2) / (k N - sum R^2) = 2 (3 * 26 - 64) / (24 - 18); chi2 with 2 df: exp(-Q / 2)
+    assert statistic == pytest.approx(28 / 6)
+    assert p_value == pytest.approx(math.exp(-28 / 12))
+    assert cochran_q(np.array([[1, 1], [0, 0]])) == (0.0, 1.0)
+
+
+def test_holm_is_step_down_and_monotone():
+    assert holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+    assert holm([0.5, 0.9]) == pytest.approx([1.0, 1.0])
+
+
+def test_mcnemar_table_pairs_each_condition_with_the_reference():
+    reference_hits = [1, 0, 0, 0, 0, 0, 0]  # question 0 only the reference gets right, 1-6 only json
+    rows = [record(f"q{number}", "edge_list", hit) for number, hit in enumerate(reference_hits)]
+    rows += [record(f"q{number}", "json", 1 - hit) for number, hit in enumerate(reference_hits)]
+    rows += [record(f"q{number}", "no_kg", 0) for number in range(7)]
+    table = mcnemar_table(prediction_frame(rows), reference="edge_list")
+    assert table["condition"].tolist() == ["no_kg", "json"]
+    json_row = table[table["condition"] == "json"].iloc[0]
+    assert (json_row["reference_only"], json_row["condition_only"], json_row["questions"]) == (1, 6, 7)
+    assert json_row["p_value"] == pytest.approx(0.125)
+    assert json_row["p_holm"] == pytest.approx(0.25)
+
+
+def test_cochran_table_leaves_out_no_kg_and_incomplete_questions():
+    rows = [record(f"q{number}", condition, hit) for number, hit in enumerate([1, 1, 0]) for condition in ("json", "turtle")]
+    rows += [record("q0", "no_kg", 0), record("q9", "json", 1)]
+    table = cochran_table(prediction_frame(rows))
+    assert table["conditions"].tolist() == ["json turtle"]
+    assert table["questions"].tolist() == [3]
+    assert table["p_value"].tolist() == [1.0]
