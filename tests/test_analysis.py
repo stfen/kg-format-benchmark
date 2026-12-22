@@ -1,5 +1,7 @@
+import json
 import math
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -14,7 +16,12 @@ from kg_format_benchmark.analysis.paired import cochran_q, cochran_table, holm, 
 from kg_format_benchmark.analysis.ranks import FORMATS_AXIS, SEEDS_AXIS, kendall_tau, rank_stability
 from kg_format_benchmark.analysis.regression import GEE_METHOD, MIXED, hit_models
 from kg_format_benchmark.analysis.replies import ReplyClass, classify_reply, reply_class_table, with_reply_classes
+from kg_format_benchmark.analysis.report import REPORT_FILE, SECTIONS, format_value
 from kg_format_benchmark.analysis.thinking import thinking_table
+from kg_format_benchmark.benchmarks.jsonl import write_slice
+from kg_format_benchmark.cli import build_parser
+from kg_format_benchmark.cli.commands import analyze_command
+from kg_format_benchmark.main import main
 from kg_format_benchmark.models.questions.open_question import OpenQuestion
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.models.variants import FILL_TO_40, Ablation, Variant, materialize, subgraph_sha256
@@ -364,3 +371,58 @@ def test_thinking_stop_of_runs_before_the_loop_guard_comes_from_thinking_forced(
     stops = prediction_frame(rows)["thinking_stop"].tolist()
     assert stops[:2] == ["budget", "closed"]
     assert pd.isna(stops[2])
+
+
+# --- report and CLI -------------------------------------------------------------------------------
+
+
+def test_analyze_options():
+    args = build_parser().parse_args(["analyze", "runs/a", "runs/b", "--out", "reports/x"])
+    assert (args.handler, args.run_dirs, args.out) == (analyze_command, [Path("runs/a"), Path("runs/b")], Path("reports/x"))
+    assert (args.reference, args.slices_dir) == ("edge_list", Path("data/slices"))
+    assert build_parser().parse_args(["analyze", "runs/a", "--out", "x", "--reference", "json"]).reference == "json"
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["analyze", "runs/a", "--out", "x", "--reference", "no_kg"])
+
+
+def synthetic_run(path):
+    """A run folder with an old-style `predictions.jsonl`: 6 questions x 2 models x `no_kg`, `edge_list`, `json`."""
+    hits = {"no_kg": lambda number: 0, "edge_list": lambda number: number % 2, "json": lambda number: int(number % 3 != 0)}
+    rows = [
+        record(f"q{number}", condition, hit(number) if model == "m1" else 1 - hit(number), model=model, gold=["Drama_Film"])
+        for number in range(1, 7)
+        for model in ("m1", "m2")
+        for condition, hit in hits.items()
+    ]
+    path.mkdir()
+    (path / "predictions.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return path
+
+
+def test_analyze_writes_every_table_and_the_report(tmp_path, capsys):
+    run = synthetic_run(tmp_path / "run")
+    write_slice(tmp_path / "slices" / "BioStrat-QA.jsonl", [QUESTION])
+    out = tmp_path / "report"
+    main(["analyze", str(run), "--out", str(out), "--slices-dir", str(tmp_path / "slices")])
+    assert str(out / REPORT_FILE) in capsys.readouterr().out
+    assert {path.stem for path in out.glob("*.csv")} == set(SECTIONS)
+    report = (out / REPORT_FILE).read_text()
+    assert all(f"## {title}" in report for title, _ in SECTIONS.values())
+    mcnemar = pd.read_csv(out / "mcnemar.csv")
+    assert sorted(mcnemar["condition"].unique()) == ["json", "no_kg"]
+    assert set(mcnemar["reference"]) == {"edge_list"}
+    assert len(pd.read_csv(out / "cells.csv")) == 2 * 3 * 4  # models x conditions x scores
+    assert pd.read_csv(out / "reply_classes.csv")["replies"].sum() == 2 * 3  # only q1 is in the slice
+
+
+def test_analyze_refuses_folders_without_predictions(tmp_path):
+    (tmp_path / "empty").mkdir()
+    for folder in ("empty", "missing"):
+        with pytest.raises(SystemExit, match="kgfb analyze: error"):
+            main(["analyze", str(tmp_path / folder), "--out", str(tmp_path / "report")])
+
+
+def test_format_value_for_markdown():
+    values = (float("nan"), None, 0.12345, 1234.5, 0.00002, 0.0, 3, "a|b")
+    expected = ["-", "-", "0.123", "1234", "2.0e-05", "0.000", "3", "a\\|b"]
+    assert [format_value(value) for value in values] == expected

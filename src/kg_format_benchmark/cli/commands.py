@@ -6,6 +6,7 @@ import sys
 from pydantic import ValidationError
 
 from kg_format_benchmark.aliases import build_aliases
+from kg_format_benchmark.analysis.report import write_analysis
 from kg_format_benchmark.benchmarks.build import build_slices
 from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.pipeline import (
@@ -120,6 +121,18 @@ def loops_command(args: argparse.Namespace) -> None:
     table = loop_table(replay_rows(RunDirectory(args.run_dir).read_predictions(), model_token_ids, guard))
     print(f"loop guard: {guard}")
     print("no stored reasoning" if table.empty else table.to_string(index=False, float_format="{:.2f}".format))
+
+
+def analyze_command(args: argparse.Namespace) -> None:
+    """`kgfb analyze`: write the analysis tables of the run folders as CSV files and `analysis.md` into `--out`."""
+    missing = [str(path) for path in args.run_dirs if not path.is_dir()]
+    if missing:
+        sys.exit(f"kgfb analyze: error: not a run folder: {', '.join(missing)}")
+    try:
+        report = write_analysis([RunDirectory(path) for path in args.run_dirs], args.out, args.slices_dir, args.reference)
+    except ValueError as error:
+        sys.exit(f"kgfb analyze: error: {error}")
+    print(f"analysis written to {report}")
 
 
 def _print_conflicts(run_dir: RunDirectory) -> None:
