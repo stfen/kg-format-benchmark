@@ -349,3 +349,24 @@ def test_a_typo_in_a_saved_section_is_still_rejected(config):
     run_dir.file(RunDirectory.CONFIG).write_text(yaml.safe_dump(saved), encoding="utf-8")
     with pytest.raises(ValidationError):
         run_dir.read_config()
+
+
+def test_a_top_level_typo_in_a_saved_config_is_rejected(config):
+    run_dir = start_run(config)
+    saved = yaml.safe_load(run_dir.file(RunDirectory.CONFIG).read_text(encoding="utf-8"))
+    run_dir.file(RunDirectory.CONFIG).write_text(yaml.safe_dump(saved | {"triple_oder": "as_built"}), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        run_dir.read_config()
+
+
+def test_resumed_pre_alias_rows_get_the_strict_score_as_alias_score(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+    rows = run_dir.read_predictions()
+    older = [{key: value for key, value in row.items() if not key.endswith("_alias")} for row in rows[:2]]
+    run_dir.file(RunDirectory.PREDICTIONS).write_text(
+        "".join(json.dumps(row) + "\n" for row in older + rows[2:]), encoding="utf-8"
+    )
+    table = summarize(run_dir)
+    assert table["hits_at_1_alias"].notna().all()
+    assert "alias=nan" not in describe_question(run_dir, older[0]["question_id"])

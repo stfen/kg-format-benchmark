@@ -49,7 +49,7 @@ import json, re, sys
 from pathlib import Path
 name, limit = sys.argv[1], sys.argv[2]
 def same_limit(path):
-    found = re.search(r"_limit(\d+)$", path.name)
+    found = re.search(r"_limit(\d+)(?:_\d+)?$", path.name)
     return (found.group(1) if found else "") == limit
 runs = [path for path in Path("runs").glob(f"*_{name}_*") if path.is_dir() and same_limit(path)]
 runs.sort(key=lambda path: path.stat().st_mtime)

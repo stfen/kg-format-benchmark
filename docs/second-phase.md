@@ -51,13 +51,18 @@ Defaults: `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `google/gemma-4-E2B-it` (small
   otherwise `enable_thinking=False` is passed explicitly, since some models (Qwen3.5-4B/9B) think by
   default. The same Hub model can appear twice, with and without thinking; its key in results is
   `<hub id>+thinking`, and its run-folder alias gets `-think`.
-- Thinking models get `generation.thinking_max_new_tokens` (default 1024) instead of `max_new_tokens`.
+- Thinking models generate in two phases (budget forcing, `llm/thinking.py`): the thinking gets at most
+  `generation.thinking_max_new_tokens` (default 512) tokens; if it has not ended by then it is closed
+  for the model, and the answer is generated separately with the usual `max_new_tokens`, so every
+  condition keeps the same answer budget. A model that answers without opening a thinking block is
+  also held to `max_new_tokens`.
 - Replies are decoded with special tokens kept, then split into reasoning and answer
   (`llm/reasoning.py`: Qwen `<think>…</think>`, Gemma 4 `<|channel>thought…<channel|>`). Only the
-  answer is scored. `reasoning` and `reasoning_tokens` are stored in every prediction. A reply cut off
-  while thinking has an empty answer: a parse failure that also shows in `truncated_rate`.
+  answer is scored. `reasoning` and `reasoning_tokens` are stored in every prediction.
 - Decoding stays greedy in both modes, to keep the "only the representation changes" rule. Model
-  authors recommend sampling for thinking mode, because greedy thinking can loop. Watch `truncated_rate`.
+  authors recommend sampling for thinking mode, because greedy thinking can loop. Watch
+  `thinking_forced_rate` (thinking hit its budget and was closed) apart from `truncated_rate` (the
+  answer hit its budget).
 - `generation.dtype` (`auto | float32 | bfloat16 | float16`) lets Gemma 4 E2B (5.1B parameters with
   its per-layer embeddings) fit in CPU memory as bfloat16.
 

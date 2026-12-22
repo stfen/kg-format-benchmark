@@ -223,8 +223,11 @@ a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless fact
 
 Thinking is switched explicitly in the chat template (`enable_thinking`), so models that think by
 default are really off when `thinking: false`. Decoding stays greedy in both modes. The thinking text is
-stored apart from the answer and only the answer is scored; a reply cut off while thinking has no answer
-and counts as a parse failure (see `truncated_rate`).
+stored apart from the answer and only the answer is scored. Thinking models generate in two phases
+(budget forcing): the thinking gets at most `generation.thinking_max_new_tokens` tokens and is then
+closed for the model, after which the answer gets the same `max_new_tokens` as without thinking.
+`thinking_forced_rate` is the share of replies whose thinking hit its budget; `truncated_rate` the share
+whose answer hit the answer budget.
 
 ## Layout
 

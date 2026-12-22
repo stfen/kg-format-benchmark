@@ -51,7 +51,9 @@ def _prompt_lines(run_dir: RunDirectory, question_id: str) -> list[str]:
 
 def _reply_line(row: Any) -> str:
     """One prediction: condition, scores (or the error), prompt tokens, what was parsed and the shortened reply."""
-    alias_hits = getattr(row, "hits_at_1_alias", row.hits_at_1)
+    alias_hits = getattr(row, "hits_at_1_alias", None)
+    if alias_hits is None or pd.isna(alias_hits):
+        alias_hits = row.hits_at_1
     outcome = f"error: {row.error}" if row.error else f"hits={row.hits_at_1:.0f} alias={alias_hits:.0f} f1={row.f1:.2f}"
     reply = textwrap.shorten(str(row.reply), REPLY_WIDTH, placeholder=" …")
     return f"  {row.condition:16s} {outcome:20s} tokens={row.prompt_tokens}  parsed={list(row.parsed)}  {reply!r}"

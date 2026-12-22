@@ -93,6 +93,9 @@ def think_then_answer(rendered: str, complete: Complete, thinking_budget: int, a
     first = complete(rendered, thinking_budget, True)
     delimiters = _delimiters(rendered, first.text)
     if delimiters is None:
+        if first.tokens > answer_budget:
+            # Greedy decoding: regenerating with the answer budget gives the same answer cut at that budget.
+            first = complete(rendered, answer_budget, False)
         return ThinkingReply(None, first.text, first.tokens, None, False, first.stop_reason is StopReason.LENGTH)
     closed = delimiters.closing in first.text
     thinking = first.text.split(delimiters.closing, 1)[0] if closed else first.text + FORCED_END_NOTE

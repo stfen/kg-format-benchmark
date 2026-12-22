@@ -122,10 +122,9 @@ def _hits_grids(benchmark: str, rows: pd.DataFrame) -> list[str]:
 
 
 def _with_columns_of_older_runs(frame: pd.DataFrame) -> pd.DataFrame:
-    """Add the columns older runs do not have: alias scores equal to the strict ones, empty thinking columns."""
+    """Fill what older runs (or their rows in a resumed run) lack: alias scores from the strict ones, empty thinking columns."""
     for column, fallback in ALIAS_COLUMN_FALLBACKS.items():
-        if column not in frame:
-            frame[column] = frame[fallback]
+        frame[column] = frame[column].fillna(frame[fallback]) if column in frame else frame[fallback]
     for column in THINKING_COLUMNS:
         frame[column] = pd.to_numeric(frame.get(column, pd.Series(index=frame.index)), errors="coerce")
     return frame

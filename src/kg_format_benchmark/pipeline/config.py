@@ -15,6 +15,7 @@ from kg_format_benchmark.models.ordering import TripleOrder
 DEFAULT_RUN_NAME = "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
 RUN_NAME_FIELDS = ("timestamp", "name", "benchmarks", "questions", "models", "conditions", "max_new_tokens", "device", "order")
 THINKING_SUFFIX = "+thinking"
+REMOVED_SETTINGS = frozenset({"kge_dir"})  # top-level keys older saved configs may still have
 
 
 class StrictModel(BaseModel):
@@ -203,7 +204,7 @@ def load_saved_config(path: Path) -> RunConfig:
     Every other key is still validated strictly, so a saved config never runs with a typo.
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return RunConfig.model_validate({key: value for key, value in data.items() if key in RunConfig.model_fields})
+    return RunConfig.model_validate({key: value for key, value in data.items() if key not in REMOVED_SETTINGS})
 
 
 def dump_config(config: RunConfig) -> str:

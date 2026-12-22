@@ -48,3 +48,10 @@ def test_reply_without_thinking_needs_no_answer_phase():
     reply = think_then_answer(GEMMA_PROMPT, complete, thinking_budget=512, answer_budget=48)
     assert (reply.reasoning, reply.answer, reply.thinking_forced) == (None, "Esocidae", False)
     assert len(calls) == 1
+
+
+def test_long_reply_without_thinking_is_cut_at_the_answer_budget():
+    complete, calls = fake_complete(Completion("Esocidae " * 50, 100, StopReason.END_OF_TURN))
+    reply = think_then_answer(GEMMA_PROMPT, complete, thinking_budget=512, answer_budget=48)
+    assert (reply.answer, reply.reasoning_tokens, reply.thinking_forced) == ("Esocidae", None, False)
+    assert calls == [(GEMMA_PROMPT, 512, True), (GEMMA_PROMPT, 48, False)]

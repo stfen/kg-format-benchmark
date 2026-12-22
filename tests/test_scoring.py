@@ -1,5 +1,6 @@
 import pytest
 
+from kg_format_benchmark.models.formats.turtle import local_name
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.scoring import Score, parse, score
@@ -144,3 +145,8 @@ def test_score_and_parse_accept_aliases():
 def test_turtle_escapes_are_normalized_away():
     assert normalize(r"ex:Hooker\'s") == normalize("Hooker's")
     assert normalize(r"ex:U\.S\.") == normalize("U.S.")
+
+
+@pytest.mark.parametrize("name", ['Say "hi"', "Star Wars: Episode IV", "100% Pure", "Łódź \u2013 Kraków"])
+def test_names_round_trip_through_turtle_local_names(name):
+    assert normalize(f"ex:{local_name(name)}") == normalize(name)
