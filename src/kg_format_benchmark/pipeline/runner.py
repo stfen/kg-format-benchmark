@@ -230,7 +230,7 @@ def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig
                     variant,
                     triples,
                     condition,
-                    build_prompt(question, condition, config.triple_order, triples),
+                    build_prompt(question, condition, config.triple_order, triples, variant.seed),
                     aliases,
                 )
                 for condition in config.conditions

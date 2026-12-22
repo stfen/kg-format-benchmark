@@ -28,7 +28,7 @@ CHOICE = MultipleChoiceQuestion(
 
 def prompt_for(question, condition, order=TripleOrder.AS_BUILT):
     """The prompt of a question that shows its evidence triples."""
-    return build_prompt(question, condition, order, question.evidence)
+    return build_prompt(question, condition, order, question.evidence, seed=0)
 
 
 def test_open_question_with_facts():
@@ -83,7 +83,8 @@ def test_triple_order_applies_to_every_format():
     mixed = (Triple("A", "r", "x"), Triple("B", "r", "y"), Triple("A", "s", "z"))
     question = OpenQuestion(id="q3", text="?", q_entities=("A",), evidence=mixed, answers=("x",))
     grouped = prompt_for(question, Condition.EDGE_LIST, TripleOrder.GROUPED_BY_SUBJECT).user
-    assert grouped.index("(A, s, z)") < grouped.index("(B, r, y)")
+    first_a, second_a = sorted((grouped.index("(A, r, x)"), grouped.index("(A, s, z)")))
+    assert not first_a < grouped.index("(B, r, y)") < second_a
     as_built = prompt_for(question, Condition.EDGE_LIST).user
     assert as_built.index("(B, r, y)") < as_built.index("(A, s, z)")
 
@@ -92,5 +93,5 @@ def test_the_prompt_shows_the_given_triples_not_the_whole_question():
     question = OpenQuestion(
         id="q4", text="?", q_entities=(), evidence=SUBGRAPH, distractor_pool=(Triple("X", "r", "Y"),), answers=("x",)
     )
-    user = build_prompt(question, Condition.EDGE_LIST, TripleOrder.AS_BUILT, SUBGRAPH[1:]).user
+    user = build_prompt(question, Condition.EDGE_LIST, TripleOrder.AS_BUILT, SUBGRAPH[1:], seed=0).user
     assert "Jason Friedberg" in user and "Action" not in user and "(X, r, Y)" not in user

@@ -180,11 +180,24 @@ def test_empty_subgraph(name):
 
 
 def test_order_as_built_keeps_the_slice_order():
-    assert order_triples(TRIPLES, TripleOrder.AS_BUILT) == tuple(TRIPLES)
+    assert order_triples(TRIPLES, TripleOrder.AS_BUILT, 0, "q1") == tuple(TRIPLES)
 
 
-def test_grouped_order_matches_the_grouping_of_json_and_turtle():
-    grouped = order_triples(TRIPLES, TripleOrder.GROUPED_BY_SUBJECT)
-    assert grouped == (TRIPLES[0], TRIPLES[2], TRIPLES[3], TRIPLES[1])
-    assert Json().render(grouped) == Json().render(TRIPLES)
-    assert Turtle().render(grouped) == Turtle().render(TRIPLES)
+def test_grouped_order_keeps_subjects_and_relations_together_whatever_the_input_order():
+    grouped = order_triples(TRIPLES, TripleOrder.GROUPED_BY_SUBJECT, 0, "q1")
+    heads = [triple.head for triple in grouped]
+    assert heads == sorted(heads, key=heads.index)  # each subject in one block
+    assert grouped == order_triples(TRIPLES[::-1], TripleOrder.GROUPED_BY_SUBJECT, 0, "q1")
+    assert Json().render(grouped) == Json().render(order_triples(grouped, TripleOrder.GROUPED_BY_SUBJECT, 0, "q1"))
+
+
+def test_grouped_order_of_shared_triples_does_not_depend_on_added_ones():
+    for seed in range(20):
+        subset = order_triples(TRIPLES[1:3], TripleOrder.GROUPED_BY_SUBJECT, seed, "q1")
+        full = order_triples(TRIPLES, TripleOrder.GROUPED_BY_SUBJECT, seed, "q1")
+        assert subset == tuple(triple for triple in full if triple in subset)
+
+
+def test_grouped_order_of_subjects_depends_on_the_seed():
+    orders = {order_triples(TRIPLES, TripleOrder.GROUPED_BY_SUBJECT, seed, "q1")[0].head for seed in range(20)}
+    assert orders == {"Spy Hard", "Epic Movie"}

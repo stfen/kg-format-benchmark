@@ -237,7 +237,10 @@ A variant id names the variant in prompts, predictions and summaries: `s{seed}`,
 the noise is `fill_to_40`, plus `.a-{ablation}` unless it is `none`. Examples: `s0` (seed 0, `fill_to_40`),
 `s1.n2` (seed 1, `r2`), `s0.n0` (evidence only), `s2.a-drop_answer_hop`. Predictions from before variants
 existed are read as variant `v1`. With `triple_order: grouped_by_subject`, the variant's triples are grouped
-by subject (subjects in order of first appearance) instead of shown in the hashed order.
+by subject instead of shown in the hashed order: subjects, and relations within a subject, are ranked by a
+hash of seed, question id and name, so triples shared by two noise levels or ablations keep their relative
+order there too. JSON and Turtle group by subject themselves (in order of first appearance), so noise and
+ablation experiments use `grouped_by_subject`.
 
 **Contamination check.** A model may already know a benchmark that was public before it was trained.
 Every benchmark has a release date (its preprint) and every model a release date (`llm/catalog.py`, or
@@ -300,15 +303,17 @@ a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless fact
 | `Qwen/Qwen3.5-4B` | 2026-03-02 | yes (off by default) | default; ~9.3 GB in bfloat16 |
 | `google/gemma-4-E2B-it` | 2026-04-02 | yes | default; 2.3B effective, 5.1B with per-layer embeddings |
 | `google/gemma-4-E4B-it` | 2026-04-02 | yes | default; ~16 GB in bfloat16, 5.6 GB of it the per-layer embedding table: on a 12 GB GPU use `offload: per_layer_embeddings` |
-| `google/gemma-4-E4B-it-qat-w4a16-ct` | 2026-06-05 | yes | not a default; Google's 4-bit QAT checkpoint of E4B, the fallback if the offload does not fit or changes the replies; a different model (run-folder alias `gemma4b-qat`) |
+| `google/gemma-4-E4B-it-qat-w4a16-ct` | 2026-06-05 | yes | not a default; Google's 4-bit QAT checkpoint of E4B (11.5 GB, the per-layer table still in bfloat16, so it needs the offload too), only if E4B with offload runs out of memory; a different model (run-folder alias `gemma4b-qat`) |
 | Qwen2.5, Llama 3.2, OLMo 2 (legacy defaults) | 2024–2025 | no | still in the catalog |
 
 Release dates are checked against the Hub (repository creation and commit history). With `dtype: auto`
 models load in bfloat16 on CUDA, float16 on Apple GPUs and float32 on the CPU; the manifest records the
 precision actually used. `offload: per_layer_embeddings` (per model, Gemma 4 only) keeps the per-layer
 embedding table (`embed_tokens_per_layer`) on the CPU and the rest on the GPU; only the looked-up rows
-cross to the GPU. `scripts/check_offload.py` compares the greedy replies of E4B with and without offload
-on 20 fixed prompts and prints peak VRAM and tokens/s.
+cross to the GPU. Image and audio encoders (Gemma 4's `vision_tower`, `audio_tower`) always stay on the
+CPU, since prompts are text only. `scripts/check_offload.py` checks on a GPU station that the offloaded
+lookup is bit-identical to the same lookup on the GPU for every token id (so the offload cannot change a
+reply), then prints peak VRAM and tokens/s on 20 fixed prompts.
 
 Thinking is switched explicitly in the chat template (`enable_thinking`), so models that think by
 default are really off when `thinking: false`. Decoding stays greedy in both modes. The thinking text is

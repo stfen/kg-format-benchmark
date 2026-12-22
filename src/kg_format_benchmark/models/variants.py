@@ -13,6 +13,7 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from kg_format_benchmark.models.ordering import order_key
 from kg_format_benchmark.models.questions import Question
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.scoring.normalize import normalize
@@ -125,12 +126,6 @@ def kept_evidence(question: Question, variant: Variant) -> tuple[Triple, ...]:
             return evidence[:dropped] + evidence[dropped + 1 :]
         case Ablation.DROP_ALL_EVIDENCE:
             return ()
-
-
-def order_key(seed: int, question_id: str, triple: Triple) -> str:
-    """Sort key of a triple in a variant: depends on the triple only, not on which other triples are shown."""
-    text = json.dumps(triple.as_list(), ensure_ascii=False)
-    return hashlib.sha256(f"{seed}|{question_id}|{text}".encode()).hexdigest()
 
 
 def subgraph_sha256(triples: Sequence[Triple]) -> str:

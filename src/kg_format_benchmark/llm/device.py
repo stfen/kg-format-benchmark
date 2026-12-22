@@ -10,6 +10,7 @@ type Offload = Literal["per_layer_embeddings"]
 type DeviceMap = dict[str, str]  # module name -> device; "" is every module not listed
 
 PER_LAYER_EMBEDDING_MODULE = "embed_tokens_per_layer"  # Gemma 4's per-layer embedding table in `transformers`
+UNUSED_TOWERS = frozenset({"vision_tower", "audio_tower"})  # encoders of image/audio inputs; prompts are text only
 
 
 def pick_device() -> str:
@@ -40,16 +41,20 @@ def effective_dtype(name: str, device: str) -> torch.dtype:
 
 
 def offload_device_map(module_names: Iterable[str], device: str, offload: Offload | None) -> DeviceMap:
-    """Where each part of a model goes: everything on `device`, except the offloaded modules on the CPU.
+    """Where each part of a model goes: everything on `device`, except the modules kept on the CPU.
 
-    `per_layer_embeddings` keeps every per-layer embedding table (`embed_tokens_per_layer`) on the CPU.
+    Image and audio encoders (`UNUSED_TOWERS`) always stay on the CPU, since text prompts never run them.
+    `per_layer_embeddings` also keeps every per-layer embedding table (`embed_tokens_per_layer`) on the CPU.
     """
+    names = list(module_names)
+    towers = [name for name in names if name.rpartition(".")[2] in UNUSED_TOWERS]
+    device_map = {"": device} | dict.fromkeys(towers, "cpu")
     if offload is None:
-        return {"": device}
-    offloaded = [name for name in module_names if name.rpartition(".")[2] == PER_LAYER_EMBEDDING_MODULE]
+        return device_map
+    offloaded = [name for name in names if name.rpartition(".")[2] == PER_LAYER_EMBEDDING_MODULE]
     if not offloaded:
         raise ValueError(f"offload {offload!r}: the model has no `{PER_LAYER_EMBEDDING_MODULE}` module")
-    return {"": device} | dict.fromkeys(offloaded, "cpu")
+    return device_map | dict.fromkeys(offloaded, "cpu")
 
 
 def place_modules(model: nn.Module, device_map: DeviceMap) -> nn.Module:
@@ -90,9 +95,9 @@ def _run_on(module: nn.Module, device: str, output_device: str) -> None:
         """The positional inputs, with tensors moved to the module's device."""
         return tuple(value.to(device) if isinstance(value, torch.Tensor) else value for value in inputs)
 
-    def output_to_device(_module: nn.Module, _inputs: tuple[Any, ...], output: torch.Tensor) -> torch.Tensor:
-        """The output, moved to the device of the rest of the model."""
-        return output.to(output_device)
+    def output_to_device(_module: nn.Module, _inputs: tuple[Any, ...], output: Any) -> Any:
+        """The output, moved to the device of the rest of the model if it is a tensor."""
+        return output.to(output_device) if isinstance(output, torch.Tensor) else output
 
     module.register_forward_pre_hook(inputs_to_device)
     module.register_forward_hook(output_to_device)

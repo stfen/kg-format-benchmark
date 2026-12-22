@@ -27,15 +27,15 @@ class Prompt:
     user: str
 
 
-def build_prompt(question: Question, condition: Condition, order: TripleOrder, triples: Sequence[Triple]) -> Prompt:
+def build_prompt(question: Question, condition: Condition, order: TripleOrder, triples: Sequence[Triple], seed: int) -> Prompt:
     """Build the prompt for a question: context instruction, question, options (if any), answer instruction.
 
     Only the context instruction depends on the condition: no facts for `NO_KG`, otherwise `triples`
     (a subgraph variant of the question, from `models.variants.materialize`) rendered in that
-    condition's format. Every condition sees the triples in the same `order`.
+    condition's format. Every condition sees the triples in the same `order` (`seed` is the variant's).
     """
     lines = [
-        _context_instruction(order_triples(triples, order), condition),
+        _context_instruction(order_triples(triples, order, seed, question.id), condition),
         QUESTION_LINE.format(text=question.text),
         *_option_lines(question),
         _answer_instruction(question),

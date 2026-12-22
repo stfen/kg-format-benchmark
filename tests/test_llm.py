@@ -190,6 +190,15 @@ def test_offload_device_map_rejects_a_model_without_per_layer_embeddings():
         device_module.offload_device_map(["", "model", "model.embed_tokens", "lm_head"], "cuda", "per_layer_embeddings")
 
 
+def test_image_and_audio_encoders_always_stay_on_the_cpu():
+    modules = [*GEMMA4_MODULES, "model.vision_tower", "model.audio_tower", "model.vision_tower.encoder"]
+    expected = {"": "cuda", "model.vision_tower": "cpu", "model.audio_tower": "cpu"}
+    assert device_module.offload_device_map(modules, "cuda", None) == expected
+    assert device_module.offload_device_map(modules, "cuda", "per_layer_embeddings") == expected | {
+        "model.language_model.embed_tokens_per_layer": "cpu"
+    }
+
+
 def tiny_gemma4():
     """A randomly initialised two-layer Gemma 4 text model with per-layer embeddings (nothing downloaded)."""
     from transformers import Gemma4ForCausalLM, Gemma4TextConfig

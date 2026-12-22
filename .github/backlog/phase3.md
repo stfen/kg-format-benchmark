@@ -66,11 +66,25 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
 - **O6** `triple_order: grouped_by_subject` regroups a variant by subject in order of first appearance, so an added
   distractor can move whole groups: "same relative order across noise levels" holds only for `as_built`. Accept, or
   order subjects by a seeded hash?
+  → **D16** (user, 2026-12-22): seeded hash. `order_triples` ranks subjects, then relations, by
+  `sha256(seed|question id|name)`, triples inside a relation keep the variant's hash order. Measured on the slices:
+  evidence order changed between r0 and r8 in 25 / 76 / 22 questions (Bio / HPQA / Chrono) before, 0 after. Triple
+  order is a controlled factor, not a studied one: the 3 subgraph seeds average over it, and noise and ablation
+  configs (T09) use `grouped_by_subject`, since JSON and Turtle group by first appearance on their own.
 - **O7** ChronoQG `r8`: 10 questions have evidence of 26–35 triples and need 208–280 distractors (> pool 200). Raise
   the pool for ChronoQG, drop `r8`, or report them as capped (`distractor_triples` records the real count)?
+  → **D15** (user, 2026-12-22): keep them with fewer distractors (the whole pool). The README says so; T10 marks
+  these questions as capped in the noise curves (real ratio = `distractor_triples / evidence_triples`).
 - **O8** D2 equivalence: a CPU reference can differ from CUDA for reasons unrelated to offload. Is "same greedy
   output" checked against CPU (`scripts/check_offload.py --reference-device cpu`) good enough, or do we accept the
   QAT fallback without that check?
+  → **D17** (user, 2026-12-22): Gemma 4B is **E4B bf16 with the per-layer-embedding offload**. Safetensors headers:
+  E4B 15.99 GB = per-layer table 5.64 + language model 8.06 + `embed_tokens` 1.34 + audio 0.62 + vision 0.34; QAT
+  11.51 GB with the per-layer table still bf16, so QAT needs the offload as well. Image and audio encoders always stay
+  on the CPU (~9.4 GB of weights on the GPU). Equivalence is checked where it is exact: `scripts/check_offload.py`
+  compares the offloaded lookup with the GPU lookup bit for bit for every token id (a lookup and one bf16 multiply,
+  so it must match), instead of whole replies against a CPU model. QAT only if T11 shows an OOM at 4.8k tokens; it is
+  then reported as a separate model.
 
 ## Parked (not planned; the user may come back to it)
 
@@ -409,7 +423,8 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 - **Status:** todo · **Agent:** human (prepared by the scrum master) · **Depends:** T09, T10
 - **Brief:** One night: `configs/phase3/pilot.yaml` (10 questions per benchmark, all 10 model configs, seed 0, main
   conditions) on two stations, with the canary compared across them. Measure: the rate at which thinking closes on
-  its own at 4k, the loop rate, mean tokens, seconds per unit, OOMs, and equal canaries. The scrum master then freezes
+  its own at 4k, the loop rate, mean tokens, seconds per unit, OOMs, and equal canaries. Before the pilot, run
+  `uv run python scripts/check_offload.py` once on a station (D17: 0 differing token ids; peak VRAM of E4B). The scrum master then freezes
   the loop-guard parameters and the backend, updates the Compute budget, and starts P1.
 - **Acceptance:** a pilot report in `docs/phase3.md`, frozen parameters in the configs, and the user's go for P1.
 
