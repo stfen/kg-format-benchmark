@@ -134,6 +134,8 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 - **Round B:** T03 starts from `main` after T06 is merged, so it builds on `config.variants()` instead of rebasing.
 - The development machine is a Mac without CUDA: GPU measurements of T02 (peak VRAM, tokens/s) are reported as
   "not measured" and move to T05/T11.
+- **Result:** wave 1 done on 2026-12-22 (T02 `cbfcec6`, T04 `dd70bfd`, T06 `04a18b4`, T03 `67c5b0c`; DoD green,
+  344 tests). Next: wave 2 (T05 needs a GPU station; T08b, T07, T10 can run here).
 
 ---
 
@@ -192,7 +194,7 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 
 ## T03: Run architecture for nights on several stations
 
-- **Status:** in-progress · **Agent:** kgfb-worker · **Depends:** T01 (rebase onto T06 before merge) · **Owns:**
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T01 (rebase onto T06 before merge) · **Owns:**
   `pipeline/runner.py`, `pipeline/run_dir.py`, `pipeline/manifest.py`, new `pipeline/schedule.py` and
   `pipeline/merge.py`, `cli/`, `scripts/`, `configs/reasoning_*.yaml` (to consolidate), `tests/test_pipeline.py`,
   `tests/test_cli.py`
@@ -233,6 +235,12 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   truncated last line, a lock conflict and a stale lock, two sessions writing to one run folder concurrently (a fake
   LLM in two processes), shard disjointness and union, a duplicate/merge conflict report, and dedupe. The README
   has a "Night runs" section. The DoD is green.
+- **Outcome:** merged in `67c5b0c` (branch commits `ff3f4d1`, `ef453e6`, `d89c98c`; started from `main` after T06,
+  so no rebase). New modules `schedule.py`, `locks.py`, `canary.py`, `merge.py`, `status.py`. Run folder: `sessions/`,
+  `predictions/<host>-<session>.jsonl` (fsync per record), `locks/`, `canary/`, `logs/`; old `predictions.jsonl`
+  still read. `kgfb run CONFIG --run-dir … --models … --shard K/N --until HH:MM`, `kgfb status`, `kgfb merge`.
+  Per-model `configs/reasoning_*.yaml` and `scripts/run_reasoning.sh` replaced by `configs/reasoning.yaml` and
+  `scripts/night.sh`. Windows signals out of scope (D11). 344 tests.
 
 ## T04: 4k thinking and the loop guard
 
