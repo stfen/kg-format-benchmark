@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from kg_format_benchmark.benchmarks import BENCHMARKS, BenchmarkName
 from kg_format_benchmark.llm.catalog import KNOWN_MODELS
+from kg_format_benchmark.llm.device import Offload
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 
@@ -43,7 +44,8 @@ class ModelSpec(StrictModel):
 
     `alias` is its short name in run folder names; `thinking` switches the chat template's reasoning
     mode on; `released` is needed for models not in `llm.catalog.KNOWN_MODELS` (contamination check);
-    `max_new_tokens` overrides the generation settings for this model only.
+    `max_new_tokens` overrides the generation settings for this model only; `offload: per_layer_embeddings`
+    keeps the per-layer embedding table on the CPU (Gemma 4 E4B on a 12 GB GPU).
     """
 
     name: str
@@ -51,6 +53,7 @@ class ModelSpec(StrictModel):
     thinking: bool = False
     released: date | None = None
     max_new_tokens: int | None = Field(default=None, ge=1)
+    offload: Offload | None = None
 
     @property
     def key(self) -> str:
@@ -77,7 +80,7 @@ class GenerationSettings(StrictModel):
     max_new_tokens: int = Field(default=48, ge=1)
     thinking_max_new_tokens: int = Field(default=512, ge=1)
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
-    dtype: Literal["auto", "float32", "bfloat16", "float16"] = "auto"  # auto: float16 on GPUs, float32 on CPU
+    dtype: Literal["auto", "float32", "bfloat16", "float16"] = "auto"  # auto: bfloat16 on CUDA, float16 on MPS, float32 on CPU
 
 
 class OutputSettings(StrictModel):

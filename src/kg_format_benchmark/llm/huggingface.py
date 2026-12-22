@@ -17,10 +17,12 @@ from transformers.utils.hub import cached_file
 
 from kg_format_benchmark.llm.base import LLM, Generation
 from kg_format_benchmark.llm.device import (
-    dtype_for,
+    Offload,
+    effective_dtype,
     empty_cache,
+    offload_device_map,
     pick_device,
-    resolve_dtype,
+    place_modules,
 )
 from kg_format_benchmark.llm.reasoning import (
     opens_thinking,
@@ -86,7 +88,7 @@ class HuggingFaceLLM(LLM):
     With `thinking`, the chat template's reasoning mode is switched on (`enable_thinking=True`), the thinking
     is capped at `thinking_budget` tokens and then closed so that the model answers (see `llm.thinking`);
     without it, it is switched off explicitly, since some models think by default. `max_new_tokens` is the
-    answer budget in both modes.
+    answer budget in both modes. `offload` keeps part of the model on the CPU (see `llm.device`).
     """
 
     def __init__(
@@ -97,6 +99,7 @@ class HuggingFaceLLM(LLM):
         thinking: bool = False,
         dtype: str = "auto",
         thinking_budget: int = DEFAULT_THINKING_BUDGET,
+        offload: Offload | None = None,
     ):
         """Download (first time only) and load the model `name`; `device` defaults to `pick_device()`."""
         self.name = name
@@ -104,11 +107,12 @@ class HuggingFaceLLM(LLM):
         self.max_new_tokens = max_new_tokens
         self.thinking = thinking
         self.thinking_budget = thinking_budget
-        self.dtype = resolve_dtype(dtype) or dtype_for(self.device)
+        self.dtype = effective_dtype(dtype, self.device)
         self._tokenizer = AutoTokenizer.from_pretrained(name)
         # Any: the `transformers` annotations of `.to()` and `.generate()` do not type-check on loaded models
-        self._model: Any = AutoModelForCausalLM.from_pretrained(name, dtype=self.dtype)
-        self._model = self._model.to(self.device).eval()
+        self._model: Any = AutoModelForCausalLM.from_pretrained(name, dtype=self.dtype)  # on the CPU
+        module_names = [module_name for module_name, _module in self._model.named_modules()]
+        self._model = place_modules(self._model, offload_device_map(module_names, self.device, offload)).eval()
         self.revision = hub_revision(name)
 
     def generate(self, prompt: Prompt) -> Generation:

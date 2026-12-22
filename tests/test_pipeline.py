@@ -160,6 +160,9 @@ def test_with_limit_caps_every_benchmark(config):
         ("Qwen/Qwen2.5-1.5B-Instruct", "qwen1.5b"),
         ("unsloth/Llama-3.2-1B-Instruct", "llama1b"),
         ("allenai/OLMo-2-0425-1B-Instruct", "olmo1b"),
+        ("Qwen/Qwen3.5-4B", "qwen4b"),
+        ("google/gemma-4-E4B-it", "gemma4b"),
+        ("google/gemma-4-E4B-it-qat-w4a16-ct", "gemma4b-qat"),
         ("org/no-size-here", "no-size-here"),
     ],
 )

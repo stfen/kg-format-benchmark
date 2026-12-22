@@ -1,3 +1,5 @@
+import copy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -19,8 +21,10 @@ from kg_format_benchmark.llm.reasoning import (
     split_reasoning,
     strip_special_tokens,
 )
+from kg_format_benchmark.pipeline.config import load_config
 from kg_format_benchmark.prompts import Prompt
 
+CONFIGS = Path(__file__).parent.parent / "configs"
 PROMPT = Prompt(system="You are a question answering assistant.", user="Question: who?")
 
 
@@ -144,10 +148,105 @@ def test_pick_device_prefers_cuda_then_mps(monkeypatch, cuda, mps, expected):
     assert device_module.pick_device() == expected
 
 
-def test_dtype_half_on_gpus_full_on_cpu():
-    assert device_module.dtype_for("cuda") is torch.float16
+def test_dtype_bfloat16_on_cuda_half_on_mps_full_on_cpu():
+    assert device_module.dtype_for("cuda") is torch.bfloat16
     assert device_module.dtype_for("mps") is torch.float16
     assert device_module.dtype_for("cpu") is torch.float32
+
+
+@pytest.mark.parametrize(
+    ("name", "device", "dtype"),
+    [("auto", "cuda", torch.bfloat16), ("auto", "cpu", torch.float32), ("float16", "cuda", torch.float16)],
+)
+def test_effective_dtype_is_the_configured_one_else_the_device_default(name, device, dtype):
+    assert device_module.effective_dtype(name, device) is dtype
+
+
+GEMMA4_MODULES = [  # module names of `google/gemma-4-E4B-it` as loaded by AutoModelForCausalLM (shortened)
+    "",
+    "model",
+    "model.language_model",
+    "model.language_model.embed_tokens",
+    "model.language_model.embed_tokens_per_layer",
+    "model.language_model.layers.0.per_layer_projection",
+    "model.language_model.per_layer_model_projection",
+    "lm_head",
+]
+
+
+def test_offload_device_map_without_offload_puts_everything_on_the_device():
+    assert device_module.offload_device_map(GEMMA4_MODULES, "cuda", None) == {"": "cuda"}
+
+
+def test_offload_device_map_keeps_only_the_per_layer_embedding_table_on_the_cpu():
+    assert device_module.offload_device_map(GEMMA4_MODULES, "cuda", "per_layer_embeddings") == {
+        "": "cuda",
+        "model.language_model.embed_tokens_per_layer": "cpu",
+    }
+
+
+def test_offload_device_map_rejects_a_model_without_per_layer_embeddings():
+    with pytest.raises(ValueError, match="embed_tokens_per_layer"):
+        device_module.offload_device_map(["", "model", "model.embed_tokens", "lm_head"], "cuda", "per_layer_embeddings")
+
+
+def tiny_gemma4():
+    """A randomly initialised two-layer Gemma 4 text model with per-layer embeddings (nothing downloaded)."""
+    from transformers import Gemma4ForCausalLM, Gemma4TextConfig
+
+    config = Gemma4TextConfig(
+        vocab_size=64,
+        vocab_size_per_layer_input=64,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=2,
+        num_key_value_heads=1,
+        head_dim=16,
+        hidden_size_per_layer_input=8,
+        num_kv_shared_layers=0,
+        layer_types=["sliding_attention", "full_attention"],
+        sliding_window=16,
+    )
+    torch.manual_seed(0)
+    return Gemma4ForCausalLM(config).eval()
+
+
+def test_offloaded_per_layer_embeddings_give_the_same_greedy_tokens():
+    device = device_module.pick_device()  # crosses devices on a GPU, else checks the hooks on the CPU only
+    model = tiny_gemma4()
+    module_names = [name for name, _module in model.named_modules()]
+    prompt = torch.tensor([[1, 5, 7, 9, 11]], device=device)
+
+    reference = device_module.place_modules(copy.deepcopy(model), device_module.offload_device_map(module_names, device, None))
+    offloaded = device_module.place_modules(model, device_module.offload_device_map(module_names, device, "per_layer_embeddings"))
+
+    assert offloaded.get_submodule("model.embed_tokens_per_layer").weight.device.type == "cpu"
+    assert offloaded.get_submodule("model.embed_tokens").weight.device.type == torch.device(device).type
+    with torch.no_grad():
+        expected = reference.generate(prompt, max_new_tokens=12, do_sample=False)  # pyright: ignore[reportCallIssue]
+        produced = offloaded.generate(prompt, max_new_tokens=12, do_sample=False)  # pyright: ignore[reportCallIssue]
+    assert torch.equal(produced, expected)
+
+
+def test_catalog_has_the_phase_3_models_and_the_qat_fallback_older_than_every_benchmark():
+    from kg_format_benchmark.benchmarks import BENCHMARKS, DEFAULT_BENCHMARKS
+
+    assert set(DEFAULT_MODELS) == {
+        "Qwen/Qwen3.5-0.8B",
+        "Qwen/Qwen3.5-2B",
+        "Qwen/Qwen3.5-4B",
+        "google/gemma-4-E2B-it",
+        "google/gemma-4-E4B-it",
+    }
+    qat = KNOWN_MODELS["google/gemma-4-E4B-it-qat-w4a16-ct"]
+    assert qat.supports_thinking
+    assert all(BENCHMARKS[name].released > qat.released for name in DEFAULT_BENCHMARKS)
+
+
+@pytest.mark.parametrize("path", sorted(CONFIGS.glob("*.yaml")), ids=lambda path: path.name)
+def test_configs_load_and_pass_the_contamination_check(path):
+    assert load_config(path).models
 
 
 class ClosingLLM(LLM):

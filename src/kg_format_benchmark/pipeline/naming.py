@@ -23,7 +23,8 @@ HASH_LENGTH = 6
 def model_alias(model: ModelSpec) -> str:
     """The model's configured alias, else family + size from its Hub id ('Qwen/Qwen2.5-1.5B-Instruct' -> 'qwen1.5b').
 
-    Without an alias, a model with thinking on gets '-think' ('Qwen/Qwen3.5-2B' -> 'qwen2b-think').
+    Without an alias, a quantization-aware-trained checkpoint gets '-qat' ('google/gemma-4-E4B-it-qat-w4a16-ct'
+    -> 'gemma4b-qat') and a model with thinking on gets '-think' ('Qwen/Qwen3.5-2B' -> 'qwen2b-think').
     """
     if model.alias:
         return slugify(model.alias)
@@ -31,6 +32,8 @@ def model_alias(model: ModelSpec) -> str:
     family = re.match(r"[a-z]+", repository)
     sizes = re.findall(r"(\d+(?:\.\d+)?)b(?![a-z])", repository)
     alias = f"{family.group()}{sizes[-1]}b" if family and sizes else slugify(repository)
+    if family and sizes and "-qat" in repository:
+        alias += "-qat"
     return f"{alias}-think" if model.thinking else alias
 
 
