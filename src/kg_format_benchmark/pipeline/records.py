@@ -29,11 +29,12 @@ class PredictionRecord:
     `parsed` is what the scorer read from the reply (chosen letter or entity names); empty means the
     model did not follow the answer format. `hits_at_1` / `f1` accept only the gold names;
     `hits_at_1_alias` / `f1_alias` also accept the aliases in `gold_aliases`. `reasoning` is the
-    thinking of a reasoning model, kept apart from `reply`. On a generation error the scores are None
-    and `error` is set.
+    thinking of a reasoning model, kept apart from `reply` (after a loop, only up to the loop's first
+    copy). On a generation error the scores are None and `error` is set.
 
     Readers work on the raw JSON rows, so older prediction files with fields this class no longer has
-    (`soft_tokens` of the KG embedding condition, removed in phase 3) still summarize and show.
+    (`soft_tokens` of the KG embedding condition, removed in phase 3) still summarize and show, and so do
+    files without fields added later (the loop fields of phase 3).
     """
 
     run: str
@@ -58,8 +59,12 @@ class PredictionRecord:
     hits_at_1_alias: float | None = None
     f1_alias: float | None = None
     reasoning: str | None = None
-    reasoning_tokens: int | None = None
-    thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model
+    reasoning_tokens: int | None = None  # thinking tokens kept (a loop cut after its first copy)
+    thinking_forced: bool | None = None  # thinking hit its budget or a loop and was closed for the model
+    thinking_stop: str | None = None  # "closed", "budget" or "loop"; None without a thinking block
+    loop_period: int | None = None  # tokens per copy of the loop the thinking was cut at
+    loop_start_token: int | None = None  # where that loop began, in the generated thinking tokens
+    reasoning_tokens_generated: int | None = None  # thinking tokens generated, a cut-off loop included
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     hit_max_new_tokens: bool | None = None

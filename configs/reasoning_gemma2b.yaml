@@ -2,7 +2,7 @@
 # (same slices, same formats, same answer budget and triple order). Run with: bash scripts/run_reasoning.sh gemma2b
 # About 10 GB in float16 (per-layer embeddings), so it needs a 12 GB GPU or more.
 name: reasoning_gemma2b
-description: Gemma 4 E2B with thinking (budget forcing at 512 tokens), every text format.
+description: Gemma 4 E2B with thinking (budget forcing at 4096 tokens, loop guard), every text format.
 
 benchmarks:
   BioStrat-QA:
@@ -17,4 +17,4 @@ triple_order: as_built
 
 generation:
   max_new_tokens: 48
-  thinking_max_new_tokens: 512   # thinking budget; then the thinking is closed and the answer gets max_new_tokens
+  thinking_max_new_tokens: 4096  # thinking budget (or a loop); then the thinking is closed and the answer gets max_new_tokens

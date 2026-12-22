@@ -15,7 +15,7 @@ from kg_format_benchmark.llm.huggingface import (
     chat_messages,
     pad_token_id,
 )
-from kg_format_benchmark.llm.reasoning import (
+from kg_format_benchmark.llm.reasoning_split import (
     SplitReply,
     opens_thinking,
     split_reasoning,

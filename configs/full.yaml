@@ -33,7 +33,7 @@ triple_order: as_built   # or grouped_by_subject: every format gets the subject-
 
 generation:
   max_new_tokens: 48
-  thinking_max_new_tokens: 1024
+  thinking_max_new_tokens: 4096
   device: auto          # auto | cuda | mps | cpu
   dtype: auto           # auto | float32 | bfloat16 | float16
 

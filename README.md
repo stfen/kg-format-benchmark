@@ -85,7 +85,7 @@ uv run kgfb run configs/pilot.yaml
 ```
 
 **7. Reasoning.** `configs/reasoning.yaml` runs the same models with thinking off and on. Thinking
-replies are hundreds of tokens long, so try a few questions first:
+replies can be up to 4096 tokens long, so try a few questions first:
 
 ```bash
 uv run kgfb run configs/reasoning.yaml --limit 5
@@ -120,6 +120,7 @@ uv run kgfb run --resume runs/<run>
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
 | `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from `predictions.jsonl` |
 | `uv run kgfb show RUN_DIR --question ID [--prompts]` | one question across models and conditions |
+| `uv run kgfb loops RUN_DIR [--min-repeats 3] [--max-period 256] [--min-span 24]` | replay the loop guard on a run's stored thinking: loops found and tokens saved per condition |
 
 ## Experiments
 
@@ -151,7 +152,8 @@ triple_order: as_built                               # or grouped_by_subject (sa
 
 generation:
   max_new_tokens: 48
-  thinking_max_new_tokens: 1024                      # for models with thinking: true
+  thinking_max_new_tokens: 4096                      # for models with thinking: true
+  loop_guard: {enabled: true, min_repeats: 3, max_period: 256, min_span: 24}   # cut looping thinking early
   device: auto                                       # auto | cuda | mps | cpu
   dtype: auto                                        # auto (bfloat16 on CUDA, float16 on MPS, float32 on CPU) | float32 | bfloat16 | float16
 
@@ -181,8 +183,8 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | `config.yaml` | the exact config, defaults and `--limit` included |
 | `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget, precision, offload and release date; slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
 | `prompts.jsonl` | the exact prompt of every question × condition |
-| `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
-| `summary.csv` | per benchmark × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, errors |
+| `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens` kept, `reasoning_tokens_generated`, `thinking_stop`, `loop_period`, `loop_start_token`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
+| `summary.csv` | per benchmark × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, thinking forced rate, loop rate and how the thinking ended (`thinking_closed` / `thinking_budget` / `thinking_loop`), errors |
 | `summary.md` | the same as readable tables plus Hits@1 grids (models × conditions; strict and with aliases) per benchmark |
 | `run.log` | progress and per-generation details with timestamps, full tracebacks of failures |
 
@@ -234,9 +236,14 @@ on 20 fixed prompts and prints peak VRAM and tokens/s.
 Thinking is switched explicitly in the chat template (`enable_thinking`), so models that think by
 default are really off when `thinking: false`. Decoding stays greedy in both modes. The thinking text is
 stored apart from the answer and only the answer is scored. Thinking models generate in two phases
-(budget forcing): the thinking gets at most `generation.thinking_max_new_tokens` tokens and is then
-closed for the model, after which the answer gets the same `max_new_tokens` as without thinking.
-`thinking_forced_rate` is the share of replies whose thinking hit its budget; `truncated_rate` the share
+(budget forcing): the thinking gets at most `generation.thinking_max_new_tokens` tokens (default 4096) and is
+then closed for the model, after which the answer gets the same `max_new_tokens` as without thinking. Greedy
+thinking often loops, so a loop guard (`generation.loop_guard`) checks every 8 tokens whether the thinking ends
+in at least 3 back-to-back copies of one block (at most 256 tokens long, at least 24 tokens in all); if so, the
+thinking is cut after the first copy and closed exactly as at the budget. The guard never changes a trace that
+does not loop. Every prediction records `thinking_stop` (`closed`, `budget` or `loop`).
+`thinking_forced_rate` is the share of replies whose thinking was closed for the model (budget or loop),
+`loop_rate` the share cut at a loop; `truncated_rate` the share
 whose answer hit the answer budget.
 
 ## Layout
@@ -248,7 +255,7 @@ src/kg_format_benchmark/
   prompts/       prompt wording (templates.py) and build_prompt(question, condition, order)
   scoring/       normalization, open-answer (with aliases) and multiple-choice scoring
   aliases/       answer aliases from Wikidata and their files
-  llm/           LLM backend (Hugging Face transformers), model catalog, thinking split and budget forcing, devices
+  llm/           LLM backend (Hugging Face transformers), model catalog, reasoning split, budget forcing, loop guard, devices
   pipeline/      run configs, runner, run folders (records, manifest, logs), summaries
   cli/           command-line arguments (parser.py) and what each command does (commands.py)
   main.py        entry point: parse the command line, call the command's handler

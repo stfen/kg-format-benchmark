@@ -24,7 +24,9 @@ from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 from kg_format_benchmark.pipeline.naming import config_hash
 
 PACKAGES = ("kg-format-benchmark", "torch", "transformers", "pydantic", "pandas")
-THINKING_POLICY = "budget forcing: thinking capped at thinking_max_new_tokens, then closed"
+THINKING_POLICY = (
+    "budget forcing: thinking capped at thinking_max_new_tokens, or cut after the first copy of a loop (loop_guard), then closed"
+)
 
 type Manifest = dict[str, Any]
 
