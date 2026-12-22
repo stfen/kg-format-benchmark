@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from kg_format_benchmark.aliases import build_aliases
 from kg_format_benchmark.benchmarks.build import build_slices
+from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.pipeline import (
     RunDirectory,
     describe_question,
@@ -15,6 +16,7 @@ from kg_format_benchmark.pipeline import (
     start_run,
     write_summary,
 )
+from kg_format_benchmark.pipeline.loop_replay import loop_table, model_token_ids, replay_rows
 
 
 def slices_command(args: argparse.Namespace) -> None:
@@ -56,3 +58,11 @@ def summarize_command(args: argparse.Namespace) -> None:
 def show_command(args: argparse.Namespace) -> None:
     """`kgfb show`: print one question's replies across models and conditions."""
     print(describe_question(RunDirectory(args.run_dir), args.question, with_prompts=args.prompts))
+
+
+def loops_command(args: argparse.Namespace) -> None:
+    """`kgfb loops`: replay the loop guard on a run's stored reasoning; print loops found and tokens saved."""
+    guard = LoopGuard(args.min_repeats, args.max_period, args.min_span)
+    table = loop_table(replay_rows(RunDirectory(args.run_dir).read_predictions(), model_token_ids, guard))
+    print(f"loop guard: {guard}")
+    print("no stored reasoning" if table.empty else table.to_string(index=False, float_format="{:.2f}".format))

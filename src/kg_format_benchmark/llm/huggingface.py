@@ -12,31 +12,33 @@ from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
     PreTrainedTokenizerBase,
+    StoppingCriteriaList,
 )
 from transformers.utils.hub import cached_file
 
 from kg_format_benchmark.llm.base import LLM, Generation
+from kg_format_benchmark.llm.budget_forcing import (
+    DEFAULT_THINKING_BUDGET,
+    Completion,
+    think_then_answer,
+    thinking_stop_ids,
+    to_completion,
+)
 from kg_format_benchmark.llm.device import (
     dtype_for,
     empty_cache,
     pick_device,
     resolve_dtype,
 )
-from kg_format_benchmark.llm.reasoning import (
+from kg_format_benchmark.llm.loops import DEFAULT_LOOP_GUARD, LoopCriteria, LoopGuard
+from kg_format_benchmark.llm.reasoning_split import (
     opens_thinking,
     split_reasoning,
     strip_special_tokens,
 )
-from kg_format_benchmark.llm.thinking import (
-    Completion,
-    think_then_answer,
-    thinking_stop_ids,
-    to_completion,
-)
 from kg_format_benchmark.prompts import Prompt
 
 DEFAULT_MAX_NEW_TOKENS = 48
-DEFAULT_THINKING_BUDGET = 512
 # Some chat templates (Llama 3.x) write "Today Date: <date of the run>" into the system message, which
 # changes the prompt, and so greedy replies, from day to day. Templates that read `date_string` use this
 # fixed date instead (the Llama 3.x template's own fallback); other templates ignore it.
@@ -84,9 +86,9 @@ class HuggingFaceLLM(LLM):
     """A causal LM from the Hugging Face Hub, loaded on one device, answering one prompt at a time.
 
     With `thinking`, the chat template's reasoning mode is switched on (`enable_thinking=True`), the thinking
-    is capped at `thinking_budget` tokens and then closed so that the model answers (see `llm.thinking`);
-    without it, it is switched off explicitly, since some models think by default. `max_new_tokens` is the
-    answer budget in both modes.
+    is capped at `thinking_budget` tokens, cut after the first copy of a loop if `loop_guard` finds one, and
+    then closed so that the model answers (see `llm.budget_forcing`); without it, it is switched off
+    explicitly, since some models think by default. `max_new_tokens` is the answer budget in both modes.
     """
 
     def __init__(
@@ -97,6 +99,7 @@ class HuggingFaceLLM(LLM):
         thinking: bool = False,
         dtype: str = "auto",
         thinking_budget: int = DEFAULT_THINKING_BUDGET,
+        loop_guard: LoopGuard | None = DEFAULT_LOOP_GUARD,
     ):
         """Download (first time only) and load the model `name`; `device` defaults to `pick_device()`."""
         self.name = name
@@ -104,6 +107,7 @@ class HuggingFaceLLM(LLM):
         self.max_new_tokens = max_new_tokens
         self.thinking = thinking
         self.thinking_budget = thinking_budget
+        self.loop_guard = loop_guard
         self.dtype = resolve_dtype(dtype) or dtype_for(self.device)
         self._tokenizer = AutoTokenizer.from_pretrained(name)
         # Any: the `transformers` annotations of `.to()` and `.generate()` do not type-check on loaded models
@@ -135,7 +139,7 @@ class HuggingFaceLLM(LLM):
         empty_cache(self.device)
 
     def _generate_with_thinking(self, rendered: str, started: float) -> Generation:
-        """Think for at most the thinking budget, close the thinking if needed, then answer (budget forcing)."""
+        """Think within the budget, cut at a loop, close the thinking if needed, then answer (budget forcing)."""
         reply = think_then_answer(rendered, self._complete, self.thinking_budget, self.max_new_tokens)
         return Generation(
             text=self._clean(reply.answer),
@@ -146,6 +150,10 @@ class HuggingFaceLLM(LLM):
             reasoning_tokens=reply.reasoning_tokens,
             thinking_forced=reply.thinking_forced,
             truncated=reply.answer_truncated,
+            thinking_stop=reply.thinking_stop,
+            loop_period=reply.loop.period if reply.loop else None,
+            loop_start_token=reply.loop.start if reply.loop else None,
+            reasoning_tokens_generated=reply.reasoning_tokens_generated,
         )
 
     def _generate_without_thinking(self, rendered: str, started: float) -> Generation:
@@ -161,11 +169,13 @@ class HuggingFaceLLM(LLM):
             reasoning_tokens=self._token_count(split.reasoning) if split.reasoning else None,
         )
 
-    def _complete(self, rendered: str, budget: int, stop_at_thinking_end: bool) -> Completion:
-        """Greedy `generate` on rendered text, optionally also stopping at the end of a thinking block."""
+    def _complete(self, rendered: str, budget: int, thinking_phase: bool) -> Completion:
+        """Greedy `generate` on rendered text; in the thinking phase also stop at the thinking end and at a loop."""
         end_ids = self._stop_ids()
-        thinking_ids = thinking_stop_ids(self._tokenizer) if stop_at_thinking_end else set()
+        thinking_ids = thinking_stop_ids(self._tokenizer) if thinking_phase else set()
         input_ids = tokenize_text(self._tokenizer, rendered).to(self.device)
+        guard = self.loop_guard if thinking_phase else None
+        loop_criteria = LoopCriteria(guard, input_ids.shape[1]) if guard else None
         with torch.no_grad():
             output = self._model.generate(
                 input_ids=input_ids,
@@ -177,9 +187,11 @@ class HuggingFaceLLM(LLM):
                 top_k=None,
                 eos_token_id=sorted(end_ids | thinking_ids),
                 pad_token_id=pad_token_id(self._tokenizer),
+                stopping_criteria=StoppingCriteriaList([loop_criteria]) if loop_criteria else None,
             )
         new_ids: Sequence[int] = output[0, input_ids.shape[1] :].tolist()
-        return to_completion(self._tokenizer, new_ids, end_ids, thinking_ids, budget)
+        loop = loop_criteria.guard.find(new_ids) if loop_criteria and loop_criteria.looping else None
+        return to_completion(self._tokenizer, new_ids, end_ids, thinking_ids, budget, loop)
 
     def _stop_ids(self) -> set[int]:
         """Token ids that end a reply: the tokenizer's and the generation config's end-of-sequence ids."""

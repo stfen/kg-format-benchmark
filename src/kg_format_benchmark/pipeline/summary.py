@@ -4,6 +4,7 @@ from typing import Any
 
 import pandas as pd
 
+from kg_format_benchmark.llm.budget_forcing import ThinkingStop
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.pipeline.config import RunConfig
 from kg_format_benchmark.pipeline.run_dir import RunDirectory
@@ -25,6 +26,8 @@ METRICS = {  # summary column -> (prediction column, aggregation over the succes
     "parse_failure_rate": ("parse_failure", "mean"),
     "truncated_rate": ("hit_max_new_tokens", "mean"),
     "thinking_forced_rate": ("thinking_forced", "mean"),
+    "loop_rate": ("looped", "mean"),  # of the replies with a thinking block
+    **{f"thinking_{stop}": (f"thinking_{stop}", "sum") for stop in ThinkingStop},  # how the thinking ended
 }
 GRID_METRICS = {"hits_at_1": "Hits@1", "hits_at_1_alias": "Hits@1 with answer aliases"}
 
@@ -92,6 +95,13 @@ def _run_facts(config: RunConfig, manifest: dict[str, Any]) -> list[str]:
     """Bullet lines on the run: status and times, git commit, decoding settings and triple order."""
     git = (manifest.get("environment") or {}).get("git") or {}
     generation = config.generation
+    guard = generation.loop_guard
+    loop_guard = (
+        f"cut after the first copy of a loop (min_repeats={guard.min_repeats}, max_period={guard.max_period}, "
+        f"min_span={guard.min_span}) or "
+        if guard.enabled
+        else ""
+    )
     return [
         (
             f"- status: {manifest.get('status', 'unknown')}, started {manifest.get('started_at')}, "
@@ -100,7 +110,7 @@ def _run_facts(config: RunConfig, manifest: dict[str, Any]) -> list[str]:
         f"- git: {git.get('commit', 'unknown')}{' (uncommitted changes)' if git.get('dirty') else ''}",
         (
             f"- decoding: greedy, max_new_tokens={generation.max_new_tokens} "
-            f"(thinking: at most {generation.thinking_max_new_tokens} tokens, then the answer is forced), "
+            f"(thinking: {loop_guard}at most {generation.thinking_max_new_tokens} tokens, then the answer is forced), "
             f"triple order: {config.triple_order}"
         ),
     ]
@@ -122,12 +132,24 @@ def _hits_grids(benchmark: str, rows: pd.DataFrame) -> list[str]:
 
 
 def _with_columns_of_older_runs(frame: pd.DataFrame) -> pd.DataFrame:
-    """Fill what older runs (or their rows in a resumed run) lack: alias scores from the strict ones, empty thinking columns."""
+    """Fill what older runs (or their rows in a resumed run) lack: alias scores from the strict ones, thinking columns."""
     for column, fallback in ALIAS_COLUMN_FALLBACKS.items():
         frame[column] = frame[column].fillna(frame[fallback]) if column in frame else frame[fallback]
     for column in THINKING_COLUMNS:
         frame[column] = pd.to_numeric(frame.get(column, pd.Series(index=frame.index)), errors="coerce")
+    stops = _thinking_stops(frame)
+    for stop in ThinkingStop:
+        frame[f"thinking_{stop}"] = stops == stop
+    frame["looped"] = (stops == ThinkingStop.LOOP).astype(float).where(stops.notna())
     return frame
+
+
+def _thinking_stops(frame: pd.DataFrame) -> pd.Series:
+    """How each reply's thinking ended; rows from before the loop guard get `budget` or `closed` from `thinking_forced`."""
+    forced = frame["thinking_forced"]
+    without_guard = pd.Series(ThinkingStop.BUDGET, index=frame.index).where(forced == 1, ThinkingStop.CLOSED)
+    without_guard = without_guard.where(forced.notna() & frame["reasoning_tokens"].notna())
+    return frame["thinking_stop"].fillna(without_guard) if "thinking_stop" in frame else without_guard
 
 
 def _markdown_table(header: list[str], rows: list[list]) -> list[str]:

@@ -8,7 +8,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from kg_format_benchmark.benchmarks import BENCHMARKS, BenchmarkName
+from kg_format_benchmark.llm.budget_forcing import DEFAULT_THINKING_BUDGET
 from kg_format_benchmark.llm.catalog import KNOWN_MODELS
+from kg_format_benchmark.llm.loops import MAX_PERIOD, MIN_REPEATS, MIN_SPAN, LoopGuard
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 
@@ -66,16 +68,31 @@ class ModelSpec(StrictModel):
         return info.released if info else None
 
 
+class LoopGuardSettings(StrictModel):
+    """The loop guard of the thinking phase: what counts as a loop (see `llm.loops.find_loop`), and whether it is on."""
+
+    enabled: bool = True
+    min_repeats: int = Field(default=MIN_REPEATS, ge=2)
+    max_period: int = Field(default=MAX_PERIOD, ge=1)
+    min_span: int = Field(default=MIN_SPAN, ge=1)
+
+    def guard(self) -> LoopGuard | None:
+        """The guard to give a thinking model, or None when it is switched off."""
+        return LoopGuard(self.min_repeats, self.max_period, self.min_span) if self.enabled else None
+
+
 class GenerationSettings(StrictModel):
     """Decoding settings shared by every model and condition (decoding itself is always greedy).
 
     `max_new_tokens` is the answer budget. Models with `thinking: true` first think for at most
-    `thinking_max_new_tokens` tokens; the thinking is then closed for them and they answer with the
-    answer budget (budget forcing, see `llm.thinking`).
+    `thinking_max_new_tokens` tokens, or until `loop_guard` finds the thinking looping (it is then cut after
+    the loop's first copy); the thinking is then closed for them and they answer with the answer budget
+    (budget forcing, see `llm.budget_forcing`).
     """
 
     max_new_tokens: int = Field(default=48, ge=1)
-    thinking_max_new_tokens: int = Field(default=512, ge=1)
+    thinking_max_new_tokens: int = Field(default=DEFAULT_THINKING_BUDGET, ge=1)
+    loop_guard: LoopGuardSettings = LoopGuardSettings()
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     dtype: Literal["auto", "float32", "bfloat16", "float16"] = "auto"  # auto: float16 on GPUs, float32 on CPU
 
@@ -169,6 +186,10 @@ class RunConfig(StrictModel):
         """The thinking budget of a thinking model; None for models without thinking."""
         return self.generation.thinking_max_new_tokens if model.thinking else None
 
+    def loop_guard_for(self, model: ModelSpec) -> LoopGuard | None:
+        """The loop guard of a thinking model; None for models without thinking or with the guard off."""
+        return self.generation.loop_guard.guard() if model.thinking else None
+
     def with_limit(self, limit: int) -> "RunConfig":
         """The same config with at most `limit` questions per benchmark (for quick trial runs)."""
         benchmarks = {
@@ -201,9 +222,13 @@ def load_config(path: Path) -> RunConfig:
 def load_saved_config(path: Path) -> RunConfig:
     """Read the config saved in a run folder, dropping top-level settings that were removed after the run was made.
 
-    Every other key is still validated strictly, so a saved config never runs with a typo.
+    A saved config without `generation.loop_guard` is from before the guard existed, so the run had none: it
+    gets `enabled: false`. Every other key is still validated strictly, so a saved config never runs with a typo.
     """
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    generation = data.get("generation") or {}
+    if "loop_guard" not in generation:
+        data["generation"] = {**generation, "loop_guard": {"enabled": False}}
     return RunConfig.model_validate({key: value for key, value in data.items() if key not in REMOVED_SETTINGS})
 
 

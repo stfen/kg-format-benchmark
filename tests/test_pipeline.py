@@ -10,6 +10,7 @@ from kg_format_benchmark.aliases import AliasEntry, write_aliases
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.benchmarks.jsonl import write_slice
 from kg_format_benchmark.llm import LLM, Generation
+from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
@@ -50,13 +51,29 @@ class FakeLLM(LLM):
     loaded: ClassVar[list[str]] = []
     settings: ClassVar[list[dict]] = []
 
-    def __init__(self, name, device=None, max_new_tokens=48, thinking=False, dtype="auto", thinking_budget=None, fail_on=None):
+    def __init__(
+        self,
+        name,
+        device=None,
+        max_new_tokens=48,
+        thinking=False,
+        dtype="auto",
+        thinking_budget=None,
+        loop_guard=None,
+        fail_on=None,
+    ):
         self.name, self.device, self.max_new_tokens, self.revision = name, device or "cpu", max_new_tokens, "abc123"
         self.thinking = thinking
         self.fail_on = fail_on
         FakeLLM.loaded.append(name)
         FakeLLM.settings.append(
-            {"max_new_tokens": max_new_tokens, "thinking": thinking, "dtype": dtype, "thinking_budget": thinking_budget}
+            {
+                "max_new_tokens": max_new_tokens,
+                "thinking": thinking,
+                "dtype": dtype,
+                "thinking_budget": thinking_budget,
+                "loop_guard": loop_guard,
+            }
         )
 
     def generate(self, prompt):
@@ -185,7 +202,7 @@ def test_same_model_with_and_without_thinking_is_allowed(tmp_path):
     )
     config = load_config(path)
     assert [config.max_new_tokens_for(model) for model in config.models] == [48, 48]
-    assert [config.thinking_budget_for(model) for model in config.models] == [None, 512]
+    assert [config.thinking_budget_for(model) for model in config.models] == [None, 4096]
 
 
 def test_configured_alias_wins():
@@ -241,6 +258,7 @@ def test_run_writes_a_complete_run_folder(config):
     assert set(manifest["models"]) == {"org/Model-A-1B-Instruct", "org/other"}
     assert manifest["slices"]["HiddenPathQA"]["questions"] == ["hpqa-1"]
     assert manifest["generation"]["chat_template_date"]
+    assert manifest["generation"]["loop_guard"] == {"enabled": True, "min_repeats": 3, "max_period": 256, "min_span": 24}
 
     for name in (RunDirectory.CONFIG, RunDirectory.SUMMARY_CSV, RunDirectory.SUMMARY_MARKDOWN, RunDirectory.LOG):
         assert run_dir.file(name).exists(), name
@@ -321,6 +339,7 @@ def test_thinking_model_records_reasoning_and_gets_the_thinking_budget(config):
     assert FakeLLM.settings[0]["thinking"] is True
     assert FakeLLM.settings[0]["max_new_tokens"] == thinking.generation.max_new_tokens
     assert FakeLLM.settings[0]["thinking_budget"] == thinking.generation.thinking_max_new_tokens
+    assert FakeLLM.settings[0]["loop_guard"] == LoopGuard(min_repeats=3, max_period=256, min_span=24)
     row = run_dir.read_predictions()[0]
     assert row["model"] == "Qwen/Qwen3.5-2B+thinking" and row["model_name"] == "Qwen/Qwen3.5-2B"
     assert row["reasoning"] == "Let me look at the facts." and row["reasoning_tokens"] == 6

@@ -113,7 +113,7 @@ def run(run_dir: RunDirectory, llm_factory: LLMFactory = HuggingFaceLLM) -> None
 
 
 def _model_settings(config: RunConfig, model: ModelSpec) -> dict[str, Any]:
-    """The keyword arguments the LLM factory gets for one model: device, precision, thinking and token budgets."""
+    """The keyword arguments the LLM factory gets for one model: device, precision, thinking, token budgets, loop guard."""
     settings: dict[str, Any] = {
         "device": None if config.generation.device == "auto" else config.generation.device,
         "max_new_tokens": config.max_new_tokens_for(model),
@@ -122,6 +122,7 @@ def _model_settings(config: RunConfig, model: ModelSpec) -> dict[str, Any]:
     }
     if model.thinking:
         settings["thinking_budget"] = config.thinking_budget_for(model)
+        settings["loop_guard"] = config.loop_guard_for(model)
     return settings
 
 
@@ -230,6 +231,10 @@ def _scored_record(record: PredictionRecord, generation: Generation, task: Task,
         reasoning=generation.reasoning,
         reasoning_tokens=generation.reasoning_tokens,
         thinking_forced=generation.thinking_forced,
+        thinking_stop=generation.thinking_stop,
+        loop_period=generation.loop_period,
+        loop_start_token=generation.loop_start_token,
+        reasoning_tokens_generated=generation.reasoning_tokens_generated,
         prompt_tokens=generation.prompt_tokens,
         completion_tokens=generation.completion_tokens,
         hit_max_new_tokens=_hit_max_new_tokens(generation, max_new_tokens),

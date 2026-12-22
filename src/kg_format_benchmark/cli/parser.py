@@ -6,11 +6,13 @@ from pathlib import Path
 from kg_format_benchmark.benchmarks import DEFAULT_BENCHMARKS, BenchmarkName
 from kg_format_benchmark.cli.commands import (
     aliases_command,
+    loops_command,
     run_command,
     show_command,
     slices_command,
     summarize_command,
 )
+from kg_format_benchmark.llm.loops import MAX_PERIOD, MIN_REPEATS, MIN_SPAN
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,6 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_run(commands)
     _add_summarize(commands)
     _add_show(commands)
+    _add_loops(commands)
     return parser
 
 
@@ -75,3 +78,13 @@ def _add_show(commands: argparse._SubParsersAction) -> None:
     show.add_argument("--question", required=True, help="question id, e.g. hpqa-795")
     show.add_argument("--prompts", action="store_true", help="also print the prompt of every condition")
     show.set_defaults(handler=show_command)
+
+
+def _add_loops(commands: argparse._SubParsersAction) -> None:
+    """`kgfb loops RUN_DIR [--min-repeats N] [--max-period N] [--min-span N]`."""
+    loops = commands.add_parser("loops", help="replay the loop guard on a run's stored reasoning (to tune it)")
+    loops.add_argument("run_dir", type=Path)
+    loops.add_argument("--min-repeats", type=int, default=MIN_REPEATS, help="back-to-back copies that make a loop")
+    loops.add_argument("--max-period", type=int, default=MAX_PERIOD, help="longest repeated block, in tokens")
+    loops.add_argument("--min-span", type=int, default=MIN_SPAN, help="fewest tokens the copies must cover")
+    loops.set_defaults(handler=loops_command)

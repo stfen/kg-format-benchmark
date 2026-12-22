@@ -21,9 +21,13 @@ class Generation:
     completion_tokens: int  # newly generated tokens (thinking included), end-of-sequence token included
     seconds: float  # encoding + generation + decoding
     reasoning: str | None = None
-    reasoning_tokens: int | None = None
-    thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model (thinking only)
+    reasoning_tokens: int | None = None  # thinking tokens kept (a loop cut after its first copy)
+    thinking_forced: bool | None = None  # thinking hit its budget or a loop and was closed for the model (thinking only)
     truncated: bool | None = None  # the answer hit its token budget; None: the backend did not say
+    thinking_stop: str | None = None  # "closed", "budget" or "loop" (`llm.budget_forcing.ThinkingStop`)
+    loop_period: int | None = None  # tokens per copy of the loop the thinking was cut at
+    loop_start_token: int | None = None  # where that loop began, in the generated thinking tokens
+    reasoning_tokens_generated: int | None = None  # thinking tokens generated, a cut-off loop included
 
 
 class LLM(ABC):
