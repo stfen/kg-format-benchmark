@@ -133,7 +133,7 @@ Readers              summary/show/analyze accept records without these fields (o
 | --- | --- | --- |
 | 0 | T01 (alone in the code) · T08a (data only) | T01, then T08a |
 | 1 | T02 · T04 · T06 · T03 | T02 → T04 → T06 → T03 |
-| 2 | T05 · T07 · T08b · T10 | T05 → T08b → T07 → T10 |
+| 2 | T08v (data) · T07 · T10, then T08b · T05a; T05b (human) | T08v → T07 → T10 → T08b → T05a |
 | 3 | T09 → T11 (human) → T12 | – |
 
 ### Wave 1 plan (2026-12-22)
@@ -150,6 +150,23 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   "not measured" and move to T05/T11.
 - **Result:** wave 1 done on 2026-12-22 (T02 `cbfcec6`, T04 `dd70bfd`, T06 `04a18b4`, T03 `67c5b0c`; DoD green,
   344 tests). Next: wave 2 (T05 needs a GPU station; T08b, T07, T10 can run here).
+  Merged to `origin/main` as PR #14 (`7152273`, squash), together with D16/D17 and the Copilot review fixes.
+
+### Wave 2 plan (2026-12-22)
+
+Base: `main` at `7152273`. Worktrees and symlinks as in wave 1. At most 3 cards at once.
+
+- **Coverage gap found while planning:** the v2 distractor pools use relations the T08a templates never saw.
+  BioStrat-QA 18/18 covered; HiddenPathQA 481 relations in evidence + pools, **158 without a template**; ChronoQG
+  118, **46 without a template**. That is the new data card T08v, which T08b's check depends on.
+- **Round A (parallel):** T08v (verbalizer, data only: `data/verbalization/*.yaml`), T07 (noise audit), T10
+  (analysis). T07 and T10 both create the `analysis/` package: T10 owns `analysis/__init__.py`; T07 adds only
+  `analysis/noise.py` and its CLI command. Both add one CLI command each (small, additive; conflicts at merge only).
+- **Round B:** T08b after T08v is merged (its check must report 0 problems), and T05a in parallel (disjoint files:
+  `llm/` backends vs `models/formats/`).
+- **Human, needs the RTX 4070 Ti station:** T05b (throughput and equivalence measurements with the T05a script),
+  plus `scripts/check_offload.py` (D17). These two gate T09's compute estimates and T11.
+- The worker instructions no longer ask for a `Co-authored-by` trailer (user preference: commits are the user's).
 
 ---
 
@@ -291,7 +308,13 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 
 ## T05: Throughput gate
 
-- **Status:** todo · **Agent:** kgfb-worker, plus a human for GPU measurements · **Depends:** T02, T04 (Linux: D11)
+Split on 2026-12-22, because the development machine has no CUDA: **T05a** (worker, here) builds the backends, the
+benchmark script and the equivalence harness and tests them with a fake model; **T05b** (human, on an RTX 4070 Ti
+station) runs `scripts/bench_throughput.py`, and the scrum master picks the backend from its table. The Brief and
+Acceptance below apply to both together; vLLM (d) is implemented in T05a only as an optional dependency group and is
+measured on Linux in T05b.
+
+- **Status:** todo (T05a, T05b) · **Agent:** kgfb-worker (T05a), human (T05b) · **Depends:** T02, T04 (Linux: D11)
   · **Owns:** new `llm/` backend modules, `generation.backend` / `generation.batch_size` in config, new
   `scripts/bench_throughput.py`, `pyproject.toml` optional dependency group
 - **Brief:** 15.7 tokens/s makes the thinking grid infeasible (see Compute budget). On one RTX 4070 Ti, measure
@@ -373,10 +396,21 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 - **Acceptance:** 0 relations without a template. Every template inserts `{head}` and `{tail}` once and verbatim.
   The self-review counts are reported (100 sentences per benchmark, 0 `wrong`).
 
+## T08v: Templates for the relations of the v2 distractor pools (data)
+
+- **Status:** todo · **Agent:** verbalizer · **Depends:** T06, T08a · **Owns:** `data/verbalization/*.yaml`
+- **Brief:** Follow the verbalizer agent's procedure for every relation that occurs in `evidence` or
+  `distractor_pool` of `data/slices/{HiddenPathQA,ChronoQG}.jsonl` and has no template yet (158 HiddenPathQA, 46
+  ChronoQG on 2026-12-22; BioStrat-QA is complete). ChronoQG relations get `template`, `template_time` and
+  `template_point`; the D10 rendering rules apply. Do not change existing templates unless one is `wrong`.
+- **Acceptance:** 0 relations of evidence + pools without a template; every template inserts `{head}` and `{tail}`
+  once and verbatim; self-review of 100 sentences per benchmark drawn from the new relations only (`Random(0)`),
+  0 `wrong`, counts reported.
+
 ## T08b: `natural_language` condition from templates
 
 - **Status:** todo · **Agent:** kgfb-worker (asks the verbalizer to fill coverage gaps) · **Depends:** T01, T06,
-  T08a · **Owns:** `models/formats/natural_language.py`, new `models/formats/natural_language_naive.py`,
+  T08a, T08v · **Owns:** `models/formats/natural_language.py`, new `models/formats/natural_language_naive.py`,
   `models/conditions.py`, `models/formats/__init__.py`, `prompts/` (passing the benchmark to the format),
   `kgfb verbalization check` in `cli/`, `tests/test_formats.py`
 - **Brief:** Implement D7. `natural_language` renders each triple with its benchmark's template, in the given order,
@@ -414,6 +448,9 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   - Noise curves (Hits@1 against r per format) and the ablation reply classes from D6. Replies are classified from
     the records plus `materialize`, as a pure function `classify_reply`.
   - Loop rate and `thinking_stop` per format, and Hits@1 at equal prompt-token budget.
+  - D15: questions whose pool cannot reach a noise level are flagged as capped; noise curves use the real ratio
+    `distractor_triples / evidence_triples`. D16: triple order is controlled, not studied, so it is not a factor of
+    the model (the seeds average over it).
   Everything must be recomputable from `predictions.jsonl` and the slices alone.
 - **Acceptance:** unit tests on small synthetic records with known answers (a McNemar value checked by hand,
   bootstrap determinism, the classification cases). The DoD is green.
