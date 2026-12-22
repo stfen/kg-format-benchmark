@@ -17,6 +17,11 @@ dependencies = [
 kg-format-benchmark = "kg_format_benchmark:main"
 kgfb = "kg_format_benchmark:main"
 
+[project.optional-dependencies]
+fast-kernels = [
+    "flash-linear-attention>=0.6.2 ; sys_platform == 'linux'",
+]
+
 # PyPI ships only CPU builds of torch for Windows; take the CUDA 13.2 build there (needs an NVIDIA
 # driver that supports CUDA 13.2). macOS and Linux keep the PyPI builds.
 [tool.uv.sources]

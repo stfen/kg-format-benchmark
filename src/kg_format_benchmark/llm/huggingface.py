@@ -20,6 +20,7 @@ from kg_format_benchmark.llm.base import LLM, Generation
 from kg_format_benchmark.llm.budget_forcing import (
     DEFAULT_THINKING_BUDGET,
     Completion,
+    ThinkingReply,
     think_then_answer,
     thinking_stop_ids,
     to_completion,
@@ -69,6 +70,12 @@ def pad_token_id(tokenizer: PreTrainedTokenizerBase) -> int:
 def tokenize_text(tokenizer: PreTrainedTokenizerBase, text: str) -> torch.Tensor:
     """Token ids [1, n] of already-templated text (the template wrote every special token itself)."""
     return tokenizer(text, add_special_tokens=False, return_tensors="pt")["input_ids"]
+
+
+def end_of_turn_ids(tokenizer: PreTrainedTokenizerBase, configured: int | list[int] | None) -> set[int]:
+    """Token ids that end a reply: the tokenizer's and the generation config's (`configured`) end-of-sequence ids."""
+    configured_ids = configured if isinstance(configured, list) else [configured]
+    return {token_id for token_id in [cast(int | None, tokenizer.eos_token_id), *configured_ids] if token_id is not None}
 
 
 def hub_revision(name: str) -> str | None:
@@ -125,8 +132,10 @@ class HuggingFaceLLM(LLM):
         started = time.perf_counter()
         rendered = self.render(prompt)
         if self.thinking:
-            return self._generate_with_thinking(rendered, started)
-        return self._generate_without_thinking(rendered, started)
+            reply = think_then_answer(rendered, self._complete, self.thinking_budget, self.max_new_tokens)
+            return self._thinking_generation(rendered, reply, time.perf_counter() - started)
+        completion = self._complete(rendered, self.max_new_tokens, False)
+        return self._plain_generation(rendered, completion, time.perf_counter() - started)
 
     def render(self, prompt: Prompt) -> str:
         """The prompt as text through the model's chat template, without a system role if the template rejects one."""
@@ -143,14 +152,13 @@ class HuggingFaceLLM(LLM):
         gc.collect()
         empty_cache(self.device)
 
-    def _generate_with_thinking(self, rendered: str, started: float) -> Generation:
-        """Think within the budget, cut at a loop, close the thinking if needed, then answer (budget forcing)."""
-        reply = think_then_answer(rendered, self._complete, self.thinking_budget, self.max_new_tokens)
+    def _thinking_generation(self, rendered: str, reply: ThinkingReply, seconds: float) -> Generation:
+        """The generation of a budget-forced thinking reply (see `llm.budget_forcing`)."""
         return Generation(
             text=self._clean(reply.answer),
             prompt_tokens=self._token_count(rendered),
             completion_tokens=reply.completion_tokens,
-            seconds=time.perf_counter() - started,
+            seconds=seconds,
             reasoning=reply.reasoning,
             reasoning_tokens=reply.reasoning_tokens,
             thinking_forced=reply.thinking_forced,
@@ -161,15 +169,14 @@ class HuggingFaceLLM(LLM):
             reasoning_tokens_generated=reply.reasoning_tokens_generated,
         )
 
-    def _generate_without_thinking(self, rendered: str, started: float) -> Generation:
-        """Answer within the answer budget; thinking the model does anyway is split off from the answer."""
-        completion = self._complete(rendered, self.max_new_tokens, False)
+    def _plain_generation(self, rendered: str, completion: Completion, seconds: float) -> Generation:
+        """The generation of a reply without thinking; thinking the model does anyway is split off from the answer."""
         split = split_reasoning(completion.text, opened_in_prompt=opens_thinking(rendered))
         return Generation(
             text=self._clean(split.answer),
             prompt_tokens=self._token_count(rendered),
             completion_tokens=completion.tokens,
-            seconds=time.perf_counter() - started,
+            seconds=seconds,
             reasoning=split.reasoning,
             reasoning_tokens=self._token_count(split.reasoning) if split.reasoning else None,
         )
@@ -181,28 +188,38 @@ class HuggingFaceLLM(LLM):
         input_ids = tokenize_text(self._tokenizer, rendered).to(self.device)
         guard = self.loop_guard if thinking_phase else None
         loop_criteria = LoopCriteria(guard, input_ids.shape[1]) if guard else None
+        output = self._greedy(input_ids, torch.ones_like(input_ids), budget, end_ids | thinking_ids, loop_criteria)
+        new_ids: Sequence[int] = output[0].tolist()
+        loop = loop_criteria.guard.find(new_ids) if loop_criteria and loop_criteria.looping else None
+        return to_completion(self._tokenizer, new_ids, end_ids, thinking_ids, budget, loop)
+
+    def _greedy(
+        self,
+        input_ids: torch.Tensor,
+        attention_mask: torch.Tensor,
+        budget: int,
+        stop_ids: set[int],
+        loop_criteria: LoopCriteria | None,
+    ) -> torch.Tensor:
+        """Greedy `generate` of at most `budget` tokens per row, stopping at `stop_ids` (and loops); only the new ids."""
         with torch.no_grad():
             output = self._model.generate(
                 input_ids=input_ids,
-                attention_mask=torch.ones_like(input_ids),
+                attention_mask=attention_mask,
                 max_new_tokens=budget,
                 do_sample=False,
                 temperature=None,  # greedy: unset the model's sampling defaults instead of ignoring them
                 top_p=None,
                 top_k=None,
-                eos_token_id=sorted(end_ids | thinking_ids),
+                eos_token_id=sorted(stop_ids),
                 pad_token_id=pad_token_id(self._tokenizer),
                 stopping_criteria=StoppingCriteriaList([loop_criteria]) if loop_criteria else None,
             )
-        new_ids: Sequence[int] = output[0, input_ids.shape[1] :].tolist()
-        loop = loop_criteria.guard.find(new_ids) if loop_criteria and loop_criteria.looping else None
-        return to_completion(self._tokenizer, new_ids, end_ids, thinking_ids, budget, loop)
+        return output[:, input_ids.shape[1] :]
 
     def _stop_ids(self) -> set[int]:
-        """Token ids that end a reply: the tokenizer's and the generation config's end-of-sequence ids."""
-        configured = self._model.generation_config.eos_token_id
-        configured_ids = configured if isinstance(configured, list) else [configured]
-        return {token_id for token_id in [self._tokenizer.eos_token_id, *configured_ids] if token_id is not None}
+        """Token ids that end a reply (see `end_of_turn_ids`)."""
+        return end_of_turn_ids(self._tokenizer, self._model.generation_config.eos_token_id)
 
     def _token_count(self, text: str) -> int:
         """How many tokens `text` has in this model's tokenizer."""

@@ -140,11 +140,11 @@ class Pacer:
         """The mean time of a generated unit so far (0 before the first one)."""
         return sum(self.seconds) / len(self.seconds) if self.seconds else 0.0
 
-    def has_time(self) -> bool:
-        """Whether one more unit is likely to end before the deadline."""
+    def has_time(self, units: int = 1) -> bool:
+        """Whether `units` more units (generated together) are likely to end before the deadline."""
         if self.deadline is None:
             return True
-        return self.clock() + timedelta(seconds=SAFETY_FACTOR * self.mean_seconds) < self.deadline
+        return self.clock() + timedelta(seconds=SAFETY_FACTOR * self.mean_seconds * units) < self.deadline
 
     def record(self, seconds: float) -> None:
         """Add the time of a unit that was generated (reused replies take no time and are not added)."""
