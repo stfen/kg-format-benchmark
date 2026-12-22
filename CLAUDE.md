@@ -49,8 +49,9 @@ Only the serializer changes. Consequences for the code:
 - **Distractor safety** – a distractor must not share `(head, relation)` or `(relation, tail)` with an
   evidence triple, otherwise it may introduce an alternative correct answer.
 - **Multi-hop** – answering needs a chain of ≥2 triples (e.g. writer → film → genre).
-- **Formats / serializations** (implemented in legacy): `edge_list`, `natural_language` (naive
-  template), `json` (grouped by subject), `turtle` (RDF, `ex:` IRIs). Candidates from the literature:
+- **Formats / serializations** (implemented): `edge_list`, `natural_language` (reviewed per-relation
+  templates, `data/verbalization/`), `natural_language_naive` (the old `head relation tail.` template,
+  = phase 2's `natural_language`), `json` (grouped by subject), `turtle` (RDF, `ex:` IRIs). Candidates from the literature:
   YAML, JSON-LD, N-Triples, CSV/Markdown tables, adjacency lists, Cypher, paths
   (`A -r1-> B -r2-> C`), LLM/KG-to-text verbalization, graph images, KG embeddings / soft prompts
   (white-box models + training only). A KG embedding condition (TransE vectors through a trained
