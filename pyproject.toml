@@ -18,6 +18,8 @@ kg-format-benchmark = "kg_format_benchmark:main"
 kgfb = "kg_format_benchmark:main"
 
 [project.optional-dependencies]
+# Fast kernels for Qwen3.5's linear-attention layers (Linux + CUDA): `uv sync --extra fast-kernels`. vLLM is no extra:
+# every release pins older torch and transformers than this project, so it gets its own venv (scripts/bench_throughput.py).
 fast-kernels = [
     "flash-linear-attention>=0.6.2 ; sys_platform == 'linux'",
 ]
