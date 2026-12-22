@@ -27,6 +27,8 @@ def question_to_dict(question: Question) -> dict[str, Any]:
 def question_from_dict(data: dict[str, Any]) -> Question:
     """Rebuild a question from `question_to_dict` output; JSON lists become tuples, triples become `Triple`s."""
     question_class = QUESTION_CLASSES[QuestionKind(data["kind"])]
-    fields = {key: tuple(value) if isinstance(value, list) else value for key, value in data.items() if key != "kind"}
+    fields: dict[str, Any] = {
+        key: tuple(value) if isinstance(value, list) else value for key, value in data.items() if key != "kind"
+    }
     fields["subgraph"] = tuple(Triple(*triple) for triple in fields["subgraph"])
     return question_class(**fields)

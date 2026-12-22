@@ -3,8 +3,9 @@
 import argparse
 from pathlib import Path
 
-from kg_format_benchmark.benchmarks import BenchmarkName
+from kg_format_benchmark.benchmarks import DEFAULT_BENCHMARKS, BenchmarkName
 from kg_format_benchmark.cli.commands import (
+    aliases_command,
     run_command,
     show_command,
     slices_command,
@@ -17,6 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kgfb", description="KG serialization format benchmark")
     commands = parser.add_subparsers(dest="command", required=True)
     _add_slices(commands)
+    _add_aliases(commands)
     _add_run(commands)
     _add_summarize(commands)
     _add_show(commands)
@@ -29,10 +31,24 @@ def _add_slices(commands: argparse._SubParsersAction) -> None:
     slices.add_argument("--num-questions", type=int, default=100, help="questions per benchmark")
     slices.add_argument("--seed", type=int, default=0)
     slices.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
-    slices.add_argument(
-        "--benchmarks", nargs="+", type=BenchmarkName, choices=list(BenchmarkName), default=list(BenchmarkName)
-    )
+    _add_benchmarks_option(slices)
     slices.set_defaults(handler=slices_command)
+
+
+def _add_aliases(commands: argparse._SubParsersAction) -> None:
+    """`kgfb aliases [--slices-dir DIR] [--aliases-dir DIR] [--benchmarks ...]`."""
+    aliases = commands.add_parser("aliases", help="fetch other names of the gold answers from Wikidata")
+    aliases.add_argument("--slices-dir", type=Path, default=Path("data/slices"))
+    aliases.add_argument("--aliases-dir", type=Path, default=Path("data/aliases"))
+    _add_benchmarks_option(aliases)
+    aliases.set_defaults(handler=aliases_command)
+
+
+def _add_benchmarks_option(command: argparse.ArgumentParser) -> None:
+    """`--benchmarks ...`, defaulting to the open-answer benchmarks."""
+    command.add_argument(
+        "--benchmarks", nargs="+", type=BenchmarkName, choices=list(BenchmarkName), default=list(DEFAULT_BENCHMARKS)
+    )
 
 
 def _add_run(commands: argparse._SubParsersAction) -> None:

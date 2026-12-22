@@ -17,13 +17,37 @@ dependencies = [
 kg-format-benchmark = "kg_format_benchmark:main"
 kgfb = "kg_format_benchmark:main"
 
+# PyPI ships only CPU builds of torch for Windows; take the CUDA 13.2 build there (needs an NVIDIA
+# driver that supports CUDA 13.2). macOS and Linux keep the PyPI builds.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
 [build-system]
 requires = ["uv_build>=0.12.17,<0.13.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "pyrefly>=1.4.1",
+    "pandas-stubs>=3.1.2.261202",
+    "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.5",
 ]
+
+[tool.ruff]
+line-length = 130
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# RUF012: benchmark subclasses set `files = {...}`; the base class already declares it `ClassVar[Mapping]`.
+ignore = ["RUF012"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "standard"

@@ -2,10 +2,14 @@ import pytest
 
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.formats import FORMATS
+from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.prompts import build_prompt
-from kg_format_benchmark.prompts.templates import OPEN_ANSWER_INSTRUCTION, SYSTEM_PROMPT
+from kg_format_benchmark.prompts.templates import (
+    OPEN_ANSWER_INSTRUCTION,
+    SYSTEM_PROMPT,
+)
 
 SUBGRAPH = (
     Triple("Spy Hard", "has_genre", "Action"),
@@ -36,7 +40,10 @@ def test_open_question_with_facts():
 
 def test_no_kg_has_no_facts():
     prompt = build_prompt(OPEN, Condition.NO_KG)
-    assert prompt.user == f"Answer the question from your own knowledge.\nQuestion: what genre is Spy Hard\n{OPEN_ANSWER_INSTRUCTION}"
+    assert (
+        prompt.user
+        == f"Answer the question from your own knowledge.\nQuestion: what genre is Spy Hard\n{OPEN_ANSWER_INSTRUCTION}"
+    )
     assert "Friedberg" not in prompt.user
 
 
@@ -65,3 +72,12 @@ def test_facts_are_rendered_in_the_condition_format(condition):
     user = build_prompt(OPEN, condition).user
     assert FORMATS[condition].render(SUBGRAPH) in user
     assert f"written as {FORMATS[condition].description}." in user
+
+
+def test_triple_order_applies_to_every_format():
+    mixed = (Triple("A", "r", "x"), Triple("B", "r", "y"), Triple("A", "s", "z"))
+    question = OpenQuestion(id="q3", text="?", q_entities=("A",), subgraph=mixed, answers=("x",))
+    grouped = build_prompt(question, Condition.EDGE_LIST, TripleOrder.GROUPED_BY_SUBJECT).user
+    assert grouped.index("(A, s, z)") < grouped.index("(B, r, y)")
+    as_built = build_prompt(question, Condition.EDGE_LIST).user
+    assert as_built.index("(B, r, y)") < as_built.index("(A, s, z)")

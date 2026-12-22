@@ -6,6 +6,7 @@ from datetime import datetime
 
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 
 BENCHMARK_ALIASES = {
@@ -14,20 +15,23 @@ BENCHMARK_ALIASES = {
     BenchmarkName.LATAMQA_CINE: "latam",
     BenchmarkName.CHRONOQG: "chrono",
 }
+ORDER_ALIASES = {TripleOrder.AS_BUILT: "shuffled", TripleOrder.GROUPED_BY_SUBJECT: "grouped"}
 MAX_NAME_LENGTH = 100  # without the timestamp; longer names are shortened and end with a config hash
 HASH_LENGTH = 6
 
 
 def model_alias(model: ModelSpec) -> str:
-    """The model's configured alias, else family + size from its Hub id ('Qwen/Qwen2.5-1.5B-Instruct' -> 'qwen1.5b')."""
+    """The model's configured alias, else family + size from its Hub id ('Qwen/Qwen2.5-1.5B-Instruct' -> 'qwen1.5b').
+
+    Without an alias, a model with thinking on gets '-think' ('Qwen/Qwen3.5-2B' -> 'qwen2b-think').
+    """
     if model.alias:
         return slugify(model.alias)
     repository = model.name.split("/")[-1].lower()
     family = re.match(r"[a-z]+", repository)
     sizes = re.findall(r"(\d+(?:\.\d+)?)b(?![a-z])", repository)
-    if family and sizes:
-        return f"{family.group()}{sizes[-1]}b"
-    return slugify(repository)
+    alias = f"{family.group()}{sizes[-1]}b" if family and sizes else slugify(repository)
+    return f"{alias}-think" if model.thinking else alias
 
 
 def conditions_label(conditions: tuple[Condition, ...]) -> str:
@@ -63,6 +67,7 @@ def run_name(config: RunConfig, started: datetime, question_count: int, suffix: 
         "conditions": conditions_label(config.conditions),
         "max_new_tokens": config.generation.max_new_tokens,
         "device": config.generation.device,
+        "order": ORDER_ALIASES[config.triple_order],
     }
     name = slugify(config.output.run_name.format(**fields).replace("\0", "TIMESTAMP") + suffix)
     if len(name.replace("TIMESTAMP", "")) > MAX_NAME_LENGTH:

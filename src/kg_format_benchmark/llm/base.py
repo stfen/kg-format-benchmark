@@ -10,12 +10,20 @@ from kg_format_benchmark.prompts import Prompt
 
 @dataclass(frozen=True)
 class Generation:
-    """A model's reply with its cost: token counts in that model's tokenizer and wall-clock time."""
+    """A model's reply with its cost: token counts in that model's tokenizer and wall-clock time.
+
+    `text` is the final answer only; a reasoning model's thinking is kept apart in `reasoning`
+    (None when the model did not think).
+    """
 
     text: str
     prompt_tokens: int  # chat template included
-    completion_tokens: int  # newly generated tokens, end-of-sequence token included
+    completion_tokens: int  # newly generated tokens (thinking included), end-of-sequence token included
     seconds: float  # encoding + generation + decoding
+    reasoning: str | None = None
+    reasoning_tokens: int | None = None
+    thinking_forced: bool | None = None  # thinking hit its budget and was closed for the model (thinking only)
+    truncated: bool | None = None  # the answer hit its token budget; None: the backend did not say
 
 
 class LLM(ABC):
@@ -28,6 +36,7 @@ class LLM(ABC):
     name: str
     device: str
     max_new_tokens: int
+    thinking: bool = False  # reasoning mode switched on in the chat template
     revision: str | None = None  # exact model version (e.g. a Hub commit hash), if the backend knows it
 
     @abstractmethod
@@ -35,7 +44,7 @@ class LLM(ABC):
         """Answer one prompt."""
         raise NotImplementedError
 
-    def close(self) -> None:
+    def close(self) -> None:  # noqa: B027 - an optional hook, not an abstract method
         """Free the model's memory; backends that hold no resources can keep this no-op."""
 
     def __enter__(self) -> Self:

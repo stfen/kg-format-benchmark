@@ -1,15 +1,15 @@
-# The legacy pipeline setup: its 3 saved questions x 3 models x all conditions (45 generations).
+# One question per open-answer benchmark x the three default models (no thinking) x all text conditions.
 name: pilot
-description: Legacy pipeline questions (one per benchmark) with the three default small models.
+description: One question per benchmark with Qwen3.5-0.8B, Qwen3.5-2B and Gemma 4 E2B, every text format.
 
 benchmarks:
   BioStrat-QA:  {questions: [biostrat-test-3467]}
-  HiddenPathQA: {questions: [hpqa-795]}   # legacy hpqa-790 is not in the open-answer slice
-  LatamQA-Cine: {questions: [latamqa-cine-124693]}
+  HiddenPathQA: {questions: [hpqa-795]}
+  ChronoQG:     {questions: [chronoqg-cron-s-trtp-19_test_67]}
 
 models:
-  - Qwen/Qwen2.5-1.5B-Instruct
-  - unsloth/Llama-3.2-1B-Instruct   # ungated mirror of meta-llama/Llama-3.2-1B-Instruct
-  - allenai/OLMo-2-0425-1B-Instruct
+  - Qwen/Qwen3.5-0.8B     # released 2026-03-02
+  - Qwen/Qwen3.5-2B
+  - google/gemma-4-E2B-it # released 2026-04-02
 
 conditions: all

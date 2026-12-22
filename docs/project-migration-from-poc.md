@@ -59,27 +59,32 @@ what is known but still open.
 
 | Issue | Type | In legacy | Why it is not fixed / what is needed |
 | --- | --- | --- | --- |
-| `relation_label` keeps only the text after the last `.` (meant for Freebase ids like `people.person.place_of_birth`), which also cuts free-text relations: `"consideró a Mil nubes de paz... como un"` → `" como un"` | bug | yes | Affects 4 of 5293 LatamQA triples in every format. Fixing it changes format output vs legacy. **Recommended**: only split ids that look like `word.word.word`. |
-| Turtle turns names into IRIs by replacing non-word characters with `_`, so distinct names can collide (`Hooker's` and `Hooker s` → `ex:Hooker_s`) | bug | yes | 2 collisions across the 300 questions (HiddenPathQA, LatamQA). Needs a collision-free IRI scheme. |
-| JSON and Turtle group triples by subject, so they change the **order** of facts as well as the format | confound | yes | Kept for parity. **Needed**: make grouping optional, or apply the same ordering to every format, before claiming a pure format effect. |
 | The `natural_language` format is a naive `subject relation object.` template | limitation | yes | A real verbalizer (LLM or KG-to-text) is a separate condition, with its own quality as a variable. |
-| Open answers separated by commas instead of `\|` (`"Syria, Algeria, …"`) are read as one answer | edge case | yes | Splitting on commas would break names like `Washington, D.C.`. |
 | Lowercase option letters (`b)`) are only recognised after "answer is" | edge case | yes | Not seen in real replies; a lowercase `a` is ambiguous with the article. |
-| No answer aliases (`NYC` vs `New York City`) | limitation | parameter existed, never filled | The benchmarks ship no alias lists. |
 | No partial matching (gold answer contained in the reply, as in RoG's evaluation) | design choice | no | Gives false positives (`black comedy` contains `comedy`). |
 | Subgraphs are "oracle": the evidence is always included | design | yes | Results measure how well a model reads a format, not retrieval quality. |
 | LatamQA-Cine has no distractors and a different size cap (60, by word overlap with question and options); its subgraphs range from 15 to 60 triples | design | yes | Prompt length is not comparable across benchmarks, only across formats within one. |
-| BioStrat-QA stratification gives the remainder to the lowest hop counts and assumes hop counts are numbered from 1 | edge case | yes | True for the current data. |
 | Evidence is never cut, even if it exceeds the 40-triple cap | edge case | yes | Never happens in the current slices (all exactly 40). |
 | Benchmark labels are not audited | limitation | yes | Audits of popular KGQA datasets found substantial label noise; not checked for these three. |
 | Greedy replies can differ between hardware/precision (legacy: NVIDIA GPU; now also Apple `mps` and CPU float32) | reproducibility | yes | Qwen and OLMo reproduced the legacy CUDA replies exactly on `mps`, but this is not guaranteed; record the device with every run. |
 | Prompts are generated one at a time | performance | yes | Batching is faster, but padding can change greedy outputs slightly. |
 | Prompt token counts include the model's chat template, so they differ between models | design | yes | Compare token counts between formats within one model. |
 
+
+Fixed after the port (see [second-phase.md](second-phase.md)):
+
+| Issue | Type | In legacy | Status |
+| --- | --- | --- | --- |
+| `relation_label` cut free-text relations at the last `.` | bug | yes | **Fixed in the second phase**: only `word.word.word` ids are split ([second-phase.md](second-phase.md)). |
+| Turtle IRI collisions (`Hooker's` / `Hooker s` → `ex:Hooker_s`) | bug | yes | **Fixed in the second phase**: lossless, escaped local names. |
+| JSON and Turtle change the order of facts as well as the format | confound | yes | **Fixed in the second phase**: `triple_order: grouped_by_subject` gives every format the same order. |
+| Comma-separated open answers read as one answer | edge case | yes | **Fixed in the second phase**: comma fallback unless the whole reply is a known answer. |
+| No answer aliases | limitation | parameter existed, never filled | **Fixed in the second phase**: Wikidata aliases, scored separately (`*_alias`). |
+| BioStrat-QA stratification assumed hop counts numbered from 1 | edge case | yes | **Fixed in the second phase**: remainder by rank; same slice. |
+
 ## Future work
 
-- Fix `relation_label` and Turtle IRI collisions (both change format output, so do it as a deliberate, documented change).
-- Separate the ordering effect from the format effect (see grouping above).
 - Subgraph construction as an experiment setting (size, noise, equal token budget) instead of per-benchmark code.
-- More formats (YAML, JSON-LD, tables, paths, LLM verbalization) and more models.
+- More formats (YAML, JSON-LD, tables, paths, LLM verbalization).
+- Fine-tuned text baseline with the same training budget as the KG embedding encoder (RQ3).
 - Statistics over results (McNemar / bootstrap CIs) instead of raw differences of a few points.
