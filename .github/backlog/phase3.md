@@ -111,6 +111,19 @@ Readers              summary/show/analyze accept records without these fields (o
 | 2 | T05 · T07 · T08b · T10 | T05 → T08b → T07 → T10 |
 | 3 | T09 → T11 (human) → T12 | – |
 
+### Wave 1 plan (2026-12-22)
+
+Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` in `ee349a4`). Worktrees live in
+`../kgfb-wt/<ID>` on branches `phase3/<ID>`; the git-ignored `data/raw` and `runs` are symlinked from the main checkout.
+
+- **Round A (parallel):** T02, T04, T06. Shared files are split by section: `llm/huggingface.py` (T02 loading,
+  T04 generation), `pipeline/records.py` and `pipeline/config.py` (T04 thinking/`generation:`, T06 variant
+  fields/`subgraph:`), `configs/` (T02 model lists, T04 thinking budget). Conflicts are resolved at merge, in the
+  order T02 → T04 → T06.
+- **Round B:** T03 starts from `main` after T06 is merged, so it builds on `config.variants()` instead of rebasing.
+- The development machine is a Mac without CUDA: GPU measurements of T02 (peak VRAM, tokens/s) are reported as
+  "not measured" and move to T05/T11.
+
 ---
 
 ## T01: Clean up the branch, refactor, remove KGE
@@ -145,7 +158,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T02: New models, Qwen3.5-4B and Gemma 4 E4B
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/catalog.py`, `llm/device.py`,
+- **Status:** in-progress · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/catalog.py`, `llm/device.py`,
   model loading in `llm/huggingface.py`, `pipeline/naming.py` (aliases), `configs/` model lists, `tests/test_llm.py`
 - **Brief:** Make `Qwen/Qwen3.5-4B` and `google/gemma-4-E4B-it` first-class models (D2): run-folder aliases
   `qwen4b` / `gemma4b`, thinking on and off, and the release dates checked against the HF API (`createdAt`) and the
@@ -207,7 +220,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T04: 4k thinking and the loop guard
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/thinking.py`, `llm/reasoning.py`,
+- **Status:** in-progress · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `llm/thinking.py`, `llm/reasoning.py`,
   new `llm/loops.py`, the generation path in `llm/huggingface.py`, thinking fields in `pipeline/records.py`, the
   `generation:` section of `pipeline/config.py`, the loop columns in `pipeline/summary.py`, `tests/test_thinking.py`,
   new `tests/test_loops.py`
@@ -257,7 +270,7 @@ Readers              summary/show/analyze accept records without these fields (o
 
 ## T06: Slices v2: evidence, seeds, noise and ablation variants
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `benchmarks/**`, `models/questions/**`,
+- **Status:** in-progress · **Agent:** kgfb-worker · **Depends:** T01 · **Owns:** `benchmarks/**`, `models/questions/**`,
   `models/types.py`, new `models/variants.py`, `prompts/builder.py`, the `subgraph:` section and `variants()` in
   `pipeline/config.py`, the variant fields in `pipeline/records.py`, `data/slices/*.jsonl` (rebuilt),
   `tests/test_distractors.py`, `tests/test_slice_*.py`, new `tests/test_variants.py`
