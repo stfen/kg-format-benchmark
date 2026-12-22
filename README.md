@@ -140,6 +140,7 @@ benchmarks:
 models:
   - Qwen/Qwen3.5-2B                                  # any Hugging Face Hub chat model
   - {name: Qwen/Qwen3.5-2B, thinking: true}          # the same model with reasoning on
+  - {name: google/gemma-4-E4B-it, offload: per_layer_embeddings}  # per-layer embedding table on the CPU
   - name: org/some-new-model
     alias: newmodel                                  # optional short name for the run folder
     released: 2026-05-01                             # required for models not in llm/catalog.py
@@ -152,7 +153,7 @@ generation:
   max_new_tokens: 48
   thinking_max_new_tokens: 1024                      # for models with thinking: true
   device: auto                                       # auto | cuda | mps | cpu
-  dtype: auto                                        # auto | float32 | bfloat16 | float16
+  dtype: auto                                        # auto (bfloat16 on CUDA, float16 on MPS, float32 on CPU) | float32 | bfloat16 | float16
 
 output:
   dir: runs
@@ -178,7 +179,7 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | File | Content |
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
-| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget and release date; slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
+| `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget, precision, offload and release date; slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
 | `prompts.jsonl` | the exact prompt of every question × condition |
 | `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
 | `summary.csv` | per benchmark × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, errors |
@@ -217,9 +218,18 @@ a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless fact
 | --- | --- | --- | --- |
 | `Qwen/Qwen3.5-0.8B` | 2026-03-02 | yes (off by default) | default |
 | `Qwen/Qwen3.5-2B` | 2026-03-02 | yes (off by default) | default |
+| `Qwen/Qwen3.5-4B` | 2026-03-02 | yes (off by default) | default; ~9.3 GB in bfloat16 |
 | `google/gemma-4-E2B-it` | 2026-04-02 | yes | default; 2.3B effective, 5.1B with per-layer embeddings |
-| `Qwen/Qwen3.5-4B`, `google/gemma-4-E4B-it` | 2026-03 / 04 | yes | larger options |
+| `google/gemma-4-E4B-it` | 2026-04-02 | yes | default; ~16 GB in bfloat16, 5.6 GB of it the per-layer embedding table: on a 12 GB GPU use `offload: per_layer_embeddings` |
+| `google/gemma-4-E4B-it-qat-w4a16-ct` | 2026-06-05 | yes | not a default; Google's 4-bit QAT checkpoint of E4B, the fallback if the offload does not fit or changes the replies; a different model (run-folder alias `gemma4b-qat`) |
 | Qwen2.5, Llama 3.2, OLMo 2 (legacy defaults) | 2024–2025 | no | still in the catalog |
+
+Release dates are checked against the Hub (repository creation and commit history). With `dtype: auto`
+models load in bfloat16 on CUDA, float16 on Apple GPUs and float32 on the CPU; the manifest records the
+precision actually used. `offload: per_layer_embeddings` (per model, Gemma 4 only) keeps the per-layer
+embedding table (`embed_tokens_per_layer`) on the CPU and the rest on the GPU; only the looked-up rows
+cross to the GPU. `scripts/check_offload.py` compares the greedy replies of E4B with and without offload
+on 20 fixed prompts and prints peak VRAM and tokens/s.
 
 Thinking is switched explicitly in the chat template (`enable_thinking`), so models that think by
 default are really off when `thinking: false`. Decoding stays greedy in both modes. The thinking text is

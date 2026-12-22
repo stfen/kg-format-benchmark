@@ -122,6 +122,8 @@ def _model_settings(config: RunConfig, model: ModelSpec) -> dict[str, Any]:
     }
     if model.thinking:
         settings["thinking_budget"] = config.thinking_budget_for(model)
+    if model.offload:
+        settings["offload"] = model.offload
     return settings
 
 

@@ -1,6 +1,15 @@
-"""Pick where a model runs and in which precision."""
+"""Pick where a model runs and in which precision, and place its parts on devices."""
+
+from collections.abc import Iterable
+from typing import Any, Literal
 
 import torch
+from torch import nn
+
+type Offload = Literal["per_layer_embeddings"]
+type DeviceMap = dict[str, str]  # module name -> device; "" is every module not listed
+
+PER_LAYER_EMBEDDING_MODULE = "embed_tokens_per_layer"  # Gemma 4's per-layer embedding table in `transformers`
 
 
 def pick_device() -> str:
@@ -13,8 +22,8 @@ def pick_device() -> str:
 
 
 def dtype_for(device: str) -> torch.dtype:
-    """Half precision on GPUs (fits small GPUs, as in legacy), full precision on the CPU."""
-    return torch.float32 if device == "cpu" else torch.float16
+    """bfloat16 on NVIDIA GPUs, float16 on Apple GPUs, full precision on the CPU."""
+    return {"cpu": torch.float32, "mps": torch.float16}.get(device, torch.bfloat16)
 
 
 DTYPES = {"float32": torch.float32, "bfloat16": torch.bfloat16, "float16": torch.float16}
@@ -25,9 +34,65 @@ def resolve_dtype(name: str) -> torch.dtype | None:
     return None if name == "auto" else DTYPES[name]
 
 
+def effective_dtype(name: str, device: str) -> torch.dtype:
+    """The precision a model is loaded in: the configured one, or for 'auto' the device's default."""
+    return resolve_dtype(name) or dtype_for(device)
+
+
+def offload_device_map(module_names: Iterable[str], device: str, offload: Offload | None) -> DeviceMap:
+    """Where each part of a model goes: everything on `device`, except the offloaded modules on the CPU.
+
+    `per_layer_embeddings` keeps every per-layer embedding table (`embed_tokens_per_layer`) on the CPU.
+    """
+    if offload is None:
+        return {"": device}
+    offloaded = [name for name in module_names if name.rpartition(".")[2] == PER_LAYER_EMBEDDING_MODULE]
+    if not offloaded:
+        raise ValueError(f"offload {offload!r}: the model has no `{PER_LAYER_EMBEDDING_MODULE}` module")
+    return {"": device} | dict.fromkeys(offloaded, "cpu")
+
+
+def place_modules(model: nn.Module, device_map: DeviceMap) -> nn.Module:
+    """Move the model to `device_map[""]` and every listed module to its own device.
+
+    A listed module runs on its own device: its inputs are moved there and its output back to the main
+    device, so only the looked-up rows cross devices, never its weights.
+    """
+    main_device = device_map[""]
+    offloaded = {name: model.get_submodule(name) for name in device_map if name}
+    for name in offloaded:
+        _set_submodule(model, name, None)
+    model.to(main_device)
+    for name, module in offloaded.items():
+        _set_submodule(model, name, module.to(device_map[name]))
+        _run_on(module, device_map[name], main_device)
+    return model
+
+
 def empty_cache(device: str) -> None:
     """Release memory the device's allocator keeps cached after a model is deleted."""
     if device == "cuda":
         torch.cuda.empty_cache()
     elif device == "mps":
         torch.mps.empty_cache()
+
+
+def _set_submodule(model: nn.Module, name: str, module: nn.Module | None) -> None:
+    """Replace the submodule called `name` (a dotted path); None leaves its slot empty."""
+    parent, _, child = name.rpartition(".")
+    setattr(model.get_submodule(parent), child, module)
+
+
+def _run_on(module: nn.Module, device: str, output_device: str) -> None:
+    """Make `module` take its tensor inputs on `device` and hand its output to `output_device`."""
+
+    def inputs_to_device(_module: nn.Module, inputs: tuple[Any, ...]) -> tuple[Any, ...]:
+        """The positional inputs, with tensors moved to the module's device."""
+        return tuple(value.to(device) if isinstance(value, torch.Tensor) else value for value in inputs)
+
+    def output_to_device(_module: nn.Module, _inputs: tuple[Any, ...], output: torch.Tensor) -> torch.Tensor:
+        """The output, moved to the device of the rest of the model."""
+        return output.to(output_device)
+
+    module.register_forward_pre_hook(inputs_to_device)
+    module.register_forward_hook(output_to_device)

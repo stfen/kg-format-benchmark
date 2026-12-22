@@ -17,6 +17,7 @@ from typing import Any
 from kg_format_benchmark.aliases import alias_path
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.llm import LLM
+from kg_format_benchmark.llm.device import effective_dtype
 from kg_format_benchmark.llm.huggingface import CHAT_TEMPLATE_DATE
 from kg_format_benchmark.models.questions import Question
 from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
@@ -77,7 +78,7 @@ def alias_file(path: Path) -> dict[str, str] | None:
 
 
 def model_entry(config: RunConfig, model: ModelSpec, llm: LLM, load_seconds: float) -> dict[str, Any]:
-    """What was loaded for one model: Hub revision, device, token budgets, release date and load time."""
+    """What was loaded for one model: Hub revision, device, precision, offload, token budgets, release date and load time."""
     return {
         "name": model.name,
         "thinking": model.thinking,
@@ -85,6 +86,8 @@ def model_entry(config: RunConfig, model: ModelSpec, llm: LLM, load_seconds: flo
         "thinking_budget": config.thinking_budget_for(model),
         "revision": llm.revision,
         "device": llm.device,
+        "dtype": str(effective_dtype(config.generation.dtype, llm.device)).removeprefix("torch."),
+        "offload": model.offload,
         "load_seconds": round(load_seconds, 1),
         "released": str(model.release_date),
     }
