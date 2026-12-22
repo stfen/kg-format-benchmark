@@ -390,3 +390,237 @@
   template_time: "{head} worked in {tail} from {start} to {end}."
   template_point: "{head} worked in {tail} in {time}."
   examples: ["Wilhelm von Wright | work location | Stockholm | 1828 | 1828", "Albert Einstein | work location | Zürich | 1909 | 1911"]
+
+# Card T08v: relations that occur only in the v2 distractor pools (evidence + distractor_pool), alphabetical.
+"archives at":
+  template: "The archives of {head} are held at {tail}."
+  template_time: "The archives of {head} were held at {tail} from {start} to {end}."
+  template_point: "The archives of {head} were held at {tail} in {time}."
+  examples: ["J.E. Rombouts | archives at | Netherlands Photo Museum | 2014 | 2014"]
+"candidate":
+  template: "{tail} is a candidate in {head}."
+  template_time: "{tail} was a candidate in {head} from {start} to {end}."
+  template_point: "{tail} was a candidate in {head} in {time}."
+  examples: ["French presidential election 2017 | candidate | Nicolas Sarkozy | 2016 | 2016"]
+"canonization status":
+  template: "{head} has the canonization status {tail}."
+  template_time: "{head} had the canonization status {tail} from {start} to {end}."
+  template_point: "{head} had the canonization status {tail} in {time}."
+  examples: ["Mother Teresa | canonization status | saint | 2016 | 2016", "John Paul II | canonization status | blessed | 2011 | 2011"]
+"child":
+  template: "{head} is a parent of {tail}."
+  template_time: "{head} was a parent of {tail} from {start} to {end}."
+  template_point: "{head} was a parent of {tail} in {time}."
+  examples: ["Maria Louise Julie Mühlendorff | child | Elisabeth Henriette von Raison | 1883 | 1883", "Julius Heinrich Hermann von Raison | child | Theodor Alexander Emanuel von Raison | 1886 | 1886"]
+"commanded by":
+  template: "{head} is commanded by {tail}."
+  template_time: "{head} was commanded by {tail} from {start} to {end}."
+  template_point: "{head} was commanded by {tail} in {time}."
+  examples: ["Swedish Army | commanded by | Åke Sagrén | 1990 | 1996", "Naval Academy at Mürwik | commanded by | Otto Schuhart | 1956 | 1956"]
+"commander of (DEPRECATED)":
+  template: "{head} is the commander of {tail}."
+  template_time: "{head} was the commander of {tail} from {start} to {end}."
+  template_point: "{head} was the commander of {tail} in {time}."
+  examples: ["Ron Lloyd | commander of (DEPRECATED) | Maritime Forces Atlantic | 2008 | 2009"]
+"composer":
+  template: "{tail} is a composer of {head}."
+  template_time: "{tail} was a composer of {head} from {start} to {end}."
+  template_point: "{tail} was a composer of {head} in {time}."
+  examples: ["Name That Tune | composer | Oleg Litvishko | 2013 | 2013"]
+"conferred by":
+  template: "{head} is conferred by {tail}."
+  template_time: "{head} was conferred by {tail} from {start} to {end}."
+  template_point: "{head} was conferred by {tail} in {time}."
+  examples: ["Edward Harrison Memorial Prize | conferred by | Royal Society of Chemistry | 1980 | 2007", "Order of the White Lion | conferred by | President of Czechoslovakia | 1922 | 1992"]
+"connects with":
+  template: "{head} connects with {tail}."
+  template_time: "{head} connected with {tail} from {start} to {end}."
+  template_point: "{head} connected with {tail} in {time}."
+  examples: ["Neuenhagen substation | connects with | Berlin 380-kV electric line | 1998 | 1998", "Reuter substation | connects with | Berlin 380-kV electric line | 1978 | 1978"]
+"created":
+  template: "{head} created {tail}."
+  template_time: "{head} created {tail} from {start} to {end}."
+  template_point: "{head} created {tail} in {time}."
+  examples: ["Martin Schenkel | created | Fascht e Familie | 1994 | 1999", "Club Atlético River Plate (Montevideo) | created | Prostitution (1963 film) | 2015 | 2015"]
+"crew member":
+  template: "{tail} is a crew member of {head}."
+  template_time: "{tail} was a crew member of {head} from {start} to {end}."
+  template_point: "{tail} was a crew member of {head} in {time}."
+  examples: ["SMS Wacht | crew member | Lothar Persius | 1897 | 1897", "SMS Gneisenau (1879) | crew member | Lothar Persius | 1893 | 1894"]
+"dan/kyu rank":
+  template: "{head} holds the dan/kyu rank {tail}."
+  template_time: "{head} held the dan/kyu rank {tail} from {start} to {end}."
+  template_point: "{head} held the dan/kyu rank {tail} in {time}."
+  examples: ["Mi Yuting | dan/kyu rank | 4 dan | 2012 | 2013"]
+"described by source":
+  template: "{head} is described by the source {tail}."
+  template_time: "{head} was described by the source {tail} from {start} to {end}."
+  template_point: "{head} was described by the source {tail} in {time}."
+  examples: ["Paolo Veronese | described by source | Dizionario Biografico degli Italiani | 1973 | 1973", "Carl Francis Pilat | described by source | The National Cyclopaedia of American Biography | 1916 | 1916"]
+"editor":
+  template: "{tail} is an editor of {head}."
+  template_time: "{tail} was an editor of {head} from {start} to {end}."
+  template_point: "{tail} was an editor of {head} in {time}."
+  examples: ["Paulys Realenzyklopädie der klassischen Altertumswissenschaft | editor | Wilhelm Kroll | 1906 | 1939"]
+"editor-in-chief":
+  template: "{tail} is an editor-in-chief of {head}."
+  template_time: "{tail} was an editor-in-chief of {head} from {start} to {end}."
+  template_point: "{tail} was an editor-in-chief of {head} in {time}."
+  examples: ["Vigilia | editor-in-chief | László Mécs | 1941 | 1942", "Annual Review of Physiology | editor-in-chief | Mark T. Nelson | 2020 | 2020"]
+  notes: "'an editor-in-chief' because a journal can have several at the same time (Annual Review of Physiology | editor-in-chief | Mark T. Nelson | 2020, ... | Kenneth Walsh | 2020)."
+"field of work":
+  template: "{head} works in the field {tail}."
+  template_time: "{head} worked in the field {tail} from {start} to {end}."
+  template_point: "{head} worked in the field {tail} in {time}."
+  examples: ["Irving McNeil Ives | field of work | insurance | 1920 | 1930"]
+"followed by":
+  template: "{head} is followed by {tail}."
+  template_time: "{head} was followed by {tail} from {start} to {end}."
+  template_point: "{head} was followed by {tail} in {time}."
+  examples: ["Russian Soviet Federative Socialist Republic | followed by | Russia | 1991 | 1991"]
+"hair color":
+  template: "{head} has the hair color {tail}."
+  template_time: "{head} had the hair color {tail} from {start} to {end}."
+  template_point: "{head} had the hair color {tail} in {time}."
+  examples: ["Sheila Marie | hair color | Blond | 1985 | 1985", "Biff Tannen | hair color | Blond | 1985 | 1985"]
+"has edition or translation":
+  template: "{tail} is an edition or translation of {head}."
+  template_time: "{tail} is an edition or translation of {head} dated {start} to {end}."
+  template_point: "{tail} is an edition or translation of {head} dated {time}."
+  examples: ["Iliad | has edition or translation | Илиада | 1850 | 1850", "Iliad | has edition or translation | Homérova Ílias | 1934 | 1934"]
+  notes: "'dated {time}' as for 'notable work': 'was an edition of the Iliad in 1850' would suggest it stopped being one."
+"has facility":
+  template: "{head} has the facility {tail}."
+  template_time: "{head} had the facility {tail} from {start} to {end}."
+  template_point: "{head} had the facility {tail} in {time}."
+  examples: ["EcoBici (Buenos Aires) | has facility | Bicycle | 2013 | 2013"]
+"has parts of the class":
+  template: "{head} has parts of the class {tail}."
+  template_time: "{head} had parts of the class {tail} from {start} to {end}."
+  template_point: "{head} had parts of the class {tail} in {time}."
+  examples: ["Albanian submarine fleet | has parts of the class | Whiskey-class submarine | 1991 | 1995"]
+"home port":
+  template: "{tail} is the home port of {head}."
+  template_time: "{tail} was the home port of {head} from {start} to {end}."
+  template_point: "{tail} was the home port of {head} in {time}."
+  examples: ["Wilson Rye | home port | Bridgetown | 2003 | 2018", "Wilson Tyne | home port | Valletta | 1998 | 2017"]
+"made from material":
+  template: "{head} is made of {tail}."
+  template_time: "{head} was made of {tail} from {start} to {end}."
+  template_point: "{head} was made of {tail} in {time}."
+  examples: ["Half crown (British coin) | made from material | Cupronickel | 1947 | 1970", "Half crown (Irish coin) | made from material | Cupronickel | 1943 | 1943"]
+"medical condition":
+  template: "{head} has the medical condition {tail}."
+  template_time: "{head} had the medical condition {tail} from {start} to {end}."
+  template_point: "{head} had the medical condition {tail} in {time}."
+  examples: ["Dwight D. Eisenhower | medical condition | stroke | 1957 | 1957", "Steve Thompson (rugby union) | medical condition | Dementia | 2020 | 2020"]
+"musical conductor":
+  template: "{tail} is a musical conductor of {head}."
+  template_time: "{tail} was a musical conductor of {head} from {start} to {end}."
+  template_point: "{tail} was a musical conductor of {head} in {time}."
+  examples: ["Sydney Symphony Orchestra | musical conductor | Louis Frémaux | 1979 | 1982", "Sydney Symphony Orchestra | musical conductor | Willem van Otterloo | 1971 | 1978"]
+"noble title":
+  template: "{head} holds the noble title {tail}."
+  template_time: "{head} held the noble title {tail} from {start} to {end}."
+  template_point: "{head} held the noble title {tail} in {time}."
+  examples: ["Chilperic I | noble title | king of Franks | 561 | 584", "Louis the Stammerer | noble title | king of Franks | 877 | 879"]
+"on focus list of Wikimedia project":
+  template: "{head} is on the focus list of the Wikimedia project {tail}."
+  template_time: "{head} was on the focus list of the Wikimedia project {tail} from {start} to {end}."
+  template_point: "{head} was on the focus list of the Wikimedia project {tail} in {time}."
+  examples: ["Alice Hoschedé | on focus list of Wikimedia project | NL Gendergap maintenance | 2018 | 2018"]
+"owned by":
+  template: "{head} is owned by {tail}."
+  template_time: "{head} was owned by {tail} from {start} to {end}."
+  template_point: "{head} was owned by {tail} in {time}."
+  examples: ["Le Déjeuner sur l'herbe | owned by | Édouard Manet | 1863 | 1878", "Woman with a Parrot | owned by | Louisine Havemeyer | 1898 | 1929"]
+"participant":
+  template: "{tail} is a participant in {head}."
+  template_time: "{tail} was a participant in {head} from {start} to {end}."
+  template_point: "{tail} was a participant in {head} in {time}."
+  examples: ["Austria in the Eurovision Song Contest | participant | Nadine Beiler | 2011 | 2011", "Pechino Express | participant | Alessandro Passoni | 2018 | 2018"]
+"participant in":
+  template: "{head} participated in {tail}."
+  template_time: "{head} participated in {tail} from {start} to {end}."
+  template_point: "{head} participated in {tail} in {time}."
+  examples: ["Alejandra Solar | participant in | Sieraad Art Fair | 2016 | 2016", "Arata Fuchi | participant in | Sieraad Art Fair | 2010 | 2010"]
+"participating team":
+  template: "{tail} is a participating team in {head}."
+  template_time: "{tail} was a participating team in {head} from {start} to {end}."
+  template_point: "{tail} was a participating team in {head} in {time}."
+  examples: ["Cypriot Super Cup | participating team | Apollon Limassol | 1966 | 1966", "Cypriot Super Cup | participating team | AEL Limassol FC | 1953 | 1953"]
+"penalty":
+  template: "{head} received the penalty {tail}."
+  template_time: "{head} received the penalty {tail} from {start} to {end}."
+  template_point: "{head} received the penalty {tail} in {time}."
+  examples: ["Andrei Chikatilo | penalty | capital punishment | 1992 | 1992", "Jean-Louis Pindy | penalty | capital punishment | 1873 | 1873"]
+"place of detention":
+  template: "{head} was detained at {tail}."
+  template_time: "{head} was detained at {tail} from {start} to {end}."
+  template_point: "{head} was detained at {tail} in {time}."
+  examples: ["Curt Bejach | place of detention | Auschwitz concentration camp | 1944 | 1944"]
+"position played on team / speciality":
+  template: "{head} plays the position {tail}."
+  template_time: "{head} played the position {tail} from {start} to {end}."
+  template_point: "{head} played the position {tail} in {time}."
+  examples: ["Michael Jordan | position played on team / speciality | small forward | 2001 | 2003", "Michael Jordan | position played on team / speciality | outfielder | 1994 | 1995"]
+"presenter":
+  template: "{tail} is a presenter of {head}."
+  template_time: "{tail} was a presenter of {head} from {start} to {end}."
+  template_point: "{tail} was a presenter of {head} in {time}."
+  examples: ["Tagesthemen | presenter | Wolf von Lojewski | 1978 | 1979", "Bavarian TV Awards | presenter | Barbara Schöneberger | 2018 | 2018"]
+"professorship":
+  template: "{head} holds the professorship {tail}."
+  template_time: "{head} held the professorship {tail} from {start} to {end}."
+  template_point: "{head} held the professorship {tail} in {time}."
+  examples: ["William C. Stadie | professorship | John Herr Musser Professorship of Research Medicine | 1943 | 1956"]
+"record label":
+  template: "{head} has the record label {tail}."
+  template_time: "{head} had the record label {tail} from {start} to {end}."
+  template_point: "{head} had the record label {tail} in {time}."
+  examples: ["John Cale | record label | Columbia Records | 1970 | 1971", "Lady Gaga | record label | Def Jam Recordings | 2005 | 2005"]
+"recorded at studio or venue":
+  template: "{head} was recorded at {tail}."
+  template_time: "{head} was recorded at {tail} from {start} to {end}."
+  template_point: "{head} was recorded at {tail} in {time}."
+  examples: ["Au palais des congrès avec simplicité | recorded at studio or venue | Palais des congrès de Paris | 1981 | 1981"]
+"religion":
+  template: "{head} has the religion {tail}."
+  template_time: "{head} had the religion {tail} from {start} to {end}."
+  template_point: "{head} had the religion {tail} in {time}."
+  examples: ["Ludwig Feuerbach | religion | Protestantism | 1823 | 1823"]
+"secretary general":
+  template: "{tail} is the secretary general of {head}."
+  template_time: "{tail} was the secretary general of {head} from {start} to {end}."
+  template_point: "{tail} was the secretary general of {head} in {time}."
+  examples: ["Italian Republican Party | secretary general | Oronzo Reale | 1949 | 1974", "Communist Party of Spain | secretary general | Santiago Carrillo | 1960 | 1982"]
+"signatory":
+  template: "{tail} is a signatory of {head}."
+  template_time: "{tail} was a signatory of {head} from {start} to {end}."
+  template_point: "{tail} signed {head} in {time}."
+  examples: ["Treaty on the Prohibition of Nuclear Weapons | signatory | Brazil | 2017 | 2017", "Twenty-fifth Amendment to the United States Constitution | signatory | Ohio | 1967 | 1967"]
+"stock exchange":
+  template: "{head} is listed on the stock exchange {tail}."
+  template_time: "{head} was listed on the stock exchange {tail} from {start} to {end}."
+  template_point: "{head} was listed on the stock exchange {tail} in {time}."
+  examples: ["Teleste | stock exchange | Nasdaq Helsinki | 1999 | 1999", "Faith | stock exchange | Tokyo Stock Exchange | 2002 | 2002"]
+"subsidiary":
+  template: "{tail} is a subsidiary of {head}."
+  template_time: "{tail} was a subsidiary of {head} from {start} to {end}."
+  template_point: "{tail} was a subsidiary of {head} in {time}."
+  examples: ["General Electric | subsidiary | NBC | 1986 | 2004"]
+"test taken":
+  template: "{head} took the test {tail}."
+  template_time: "{head} took the test {tail} from {start} to {end}."
+  template_point: "{head} took the test {tail} in {time}."
+  examples: ["Joseph Bédier | test taken | Agrégation de Lettres | 1886 | 1886", "Maurice Rat | test taken | agrégation de grammaire | 1919 | 1919"]
+"victory":
+  template: "{head} won {tail}."
+  template_time: "{head} won {tail} from {start} to {end}."
+  template_point: "{head} won {tail} in {time}."
+  examples: ["Jackie Stewart | victory | Formula One World Champion | 1969 | 1969", "Sourouklis Troullon | victory | STOK Champion Clubs' Champion | 1999 | 1999"]
+"voice actor":
+  template: "{tail} is a voice actor in {head}."
+  template_time: "{tail} was a voice actor in {head} from {start} to {end}."
+  template_point: "{tail} was a voice actor in {head} in {time}."
+  examples: ["The Hall of Presidents | voice actor | Dal McKennon | 1971 | 1993"]
