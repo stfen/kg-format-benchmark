@@ -29,10 +29,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _add_slices(commands: argparse._SubParsersAction) -> None:
-    """`kgfb slices [--num-questions N] [--seed S] [--data-dir DIR] [--benchmarks ...]`."""
+    """`kgfb slices [--num-questions N] [--question-seed S] [--keep-question-ids] [--data-dir DIR] [--benchmarks ...]`."""
     slices = commands.add_parser("slices", help="download benchmarks and build a fixed question slice from each")
     slices.add_argument("--num-questions", type=int, default=100, help="questions per benchmark")
-    slices.add_argument("--seed", type=int, default=0)
+    slices.add_argument("--question-seed", type=int, default=0, help="picks the questions and their fallback distractors")
+    slices.add_argument(
+        "--keep-question-ids", action="store_true", help="rebuild the questions of the existing slice files instead of sampling"
+    )
     slices.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
     _add_benchmarks_option(slices)
     slices.set_defaults(handler=slices_command)

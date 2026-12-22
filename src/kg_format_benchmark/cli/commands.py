@@ -21,7 +21,7 @@ from kg_format_benchmark.pipeline.loop_replay import loop_table, model_token_ids
 
 def slices_command(args: argparse.Namespace) -> None:
     """`kgfb slices`: download the benchmarks and build their question slices."""
-    build_slices(args.benchmarks, args.num_questions, args.seed, args.data_dir)
+    build_slices(args.benchmarks, args.num_questions, args.question_seed, args.data_dir, args.keep_question_ids)
 
 
 def aliases_command(args: argparse.Namespace) -> None:

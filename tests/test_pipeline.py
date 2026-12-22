@@ -15,6 +15,7 @@ from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
+from kg_format_benchmark.models.variants import FILL_TO_40, LEGACY_VARIANT_ID, Ablation, Variant
 from kg_format_benchmark.pipeline import (
     RunDirectory,
     describe_question,
@@ -23,7 +24,7 @@ from kg_format_benchmark.pipeline import (
     start_run,
     summarize,
 )
-from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
+from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig, SubgraphSettings
 from kg_format_benchmark.pipeline.naming import (
     MAX_NAME_LENGTH,
     conditions_label,
@@ -33,13 +34,13 @@ from kg_format_benchmark.pipeline.naming import (
 
 SUBGRAPH = (Triple("Spy Hard", "written by", "Jason Friedberg"), Triple("Spy Hard", "has genre", "Comedy"))
 OPEN = OpenQuestion(
-    id="bio-1", text="genre of Spy Hard?", q_entities=("Spy Hard",), subgraph=SUBGRAPH, answers=("Comedy",), meta={"num_hops": 1}
+    id="bio-1", text="genre of Spy Hard?", q_entities=("Spy Hard",), evidence=SUBGRAPH, answers=("Comedy",), meta={"num_hops": 1}
 )
 CHOICE = MultipleChoiceQuestion(
     id="hpqa-1",
     text="who wrote Spy Hard?",
     q_entities=("Spy Hard",),
-    subgraph=SUBGRAPH,
+    evidence=SUBGRAPH,
     options={"A": "Leslie Nielsen", "B": "Jason Friedberg"},
     answer="B",
 )
@@ -137,6 +138,20 @@ def test_load_config_with_shorthands(tmp_path):
     assert config.triple_order is TripleOrder.AS_BUILT
     assert config.benchmarks[BenchmarkName.HIDDEN_PATH_QA].limit is None
     assert config.generation.max_new_tokens == 48
+    assert config.variants() == [Variant(0, FILL_TO_40, "none")]
+
+
+def test_variants_are_the_cartesian_product_of_the_subgraph_section(tmp_path):
+    subgraph = {"seeds": [0, 1], "noise": ["fill_to_40", "r2.0", "r0"], "ablation": ["none", "drop_answer_hop"]}
+    config = load_config(
+        write_yaml(
+            tmp_path, {"name": "x", "benchmarks": {"HiddenPathQA": None}, "models": ["Qwen/Qwen3.5-0.8B"], "subgraph": subgraph}
+        )
+    )
+    assert config.subgraph.noise == (FILL_TO_40, "r2", "r0")
+    assert [variant.id for variant in config.variants()] == [
+        f"s{seed}{noise}{ablation}" for seed in (0, 1) for noise in ("", ".n2", ".n0") for ablation in ("", ".a-drop_answer_hop")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -154,6 +169,14 @@ def test_load_config_with_shorthands(tmp_path):
         {"models": ["Qwen/Qwen3.5-0.8B", "Qwen/Qwen3.5-0.8B"]},
         {"models": [{"name": "Qwen/Qwen2.5-1.5B-Instruct", "thinking": True}]},  # no thinking mode
         {"triple_order": "alphabetical"},
+        {"subgraph": {"seed": [0]}},  # unknown key
+        {"subgraph": {"seeds": []}},
+        {"subgraph": {"seeds": [0, 0]}},
+        {"subgraph": {"seeds": [-1]}},
+        {"subgraph": {"noise": ["r-1"]}},
+        {"subgraph": {"noise": ["fill_to_30"]}},
+        {"subgraph": {"noise": ["r2", "r2.0"]}},  # the same level twice
+        {"subgraph": {"ablation": ["drop_everything"]}},
     ],
 )
 def test_invalid_configs_are_rejected(tmp_path, broken):
@@ -252,6 +275,15 @@ def test_run_writes_a_complete_run_folder(config):
     assert with_facts["model_revision"] == "abc123" and with_facts["subgraph_triples"] == 2
     assert by_condition[("bio-1", "no_kg", "org/other")]["hits_at_1"] == 0.0
     assert by_condition[("bio-1", "json", "org/other")]["meta"] == {"num_hops": 1}
+    closed_book = by_condition[("bio-1", "no_kg", "org/other")]  # the subgraph fields describe the variant anyway
+    assert {key: closed_book[key] for key in ("variant", "subgraph_seed", "noise", "ablation")} == {
+        "variant": "s0",
+        "subgraph_seed": 0,
+        "noise": FILL_TO_40,
+        "ablation": "none",
+    }
+    assert (closed_book["evidence_triples"], closed_book["distractor_triples"], closed_book["answer_in_context"]) == (2, 0, True)
+    assert len(closed_book["subgraph_sha256"]) == 64
 
     prompts = [json.loads(line) for line in run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()]
     assert len(prompts) == 2 * 2  # questions x conditions, independent of the model
@@ -262,10 +294,29 @@ def test_run_writes_a_complete_run_folder(config):
     assert manifest["slices"]["HiddenPathQA"]["questions"] == ["hpqa-1"]
     assert manifest["generation"]["chat_template_date"]
     assert manifest["generation"]["loop_guard"] == {"enabled": True, "min_repeats": 3, "max_period": 256, "min_span": 24}
+    assert manifest["subgraph"] == {"seeds": [0], "noise": [FILL_TO_40], "ablation": ["none"]}
 
     for name in (RunDirectory.CONFIG, RunDirectory.SUMMARY_CSV, RunDirectory.SUMMARY_MARKDOWN, RunDirectory.LOG):
         assert run_dir.file(name).exists(), name
-    assert "## HiddenPathQA: Hits@1" in run_dir.file(RunDirectory.SUMMARY_MARKDOWN).read_text()
+    assert "## HiddenPathQA, variant s0: Hits@1" in run_dir.file(RunDirectory.SUMMARY_MARKDOWN).read_text()
+
+
+def test_every_variant_is_asked_and_summarized_separately(config):
+    subgraph = SubgraphSettings(seeds=(0, 1), ablation=(Ablation.NONE, Ablation.DROP_ANSWER_HOP))
+    run_dir = start_run(config.model_copy(update={"subgraph": subgraph}))
+    run(run_dir, llm_factory=FakeLLM)
+
+    predictions = run_dir.read_predictions()
+    assert len(predictions) == 2 * 4 * 2 * 2  # questions x variants x models x conditions
+    assert len(run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()) == 2 * 4 * 2
+    assert FakeLLM.loaded == ["org/Model-A-1B-Instruct", "org/other"]
+    by_key = {(row["question_id"], row["variant"], row["condition"], row["model"]): row for row in predictions}
+    ablated = by_key[("hpqa-1", "s1.a-drop_answer_hop", "json", "org/other")]  # the answer's triple is gone
+    assert (ablated["evidence_triples"], ablated["answer_in_context"], ablated["hits_at_1"]) == (1, False, 0.0)
+    assert by_key[("hpqa-1", "s1", "json", "org/other")]["hits_at_1"] == 1.0
+    table = summarize(run_dir)
+    assert len(table) == 2 * 4 * 2 * 2
+    assert set(table["variant"]) == {"s0", "s1", "s0.a-drop_answer_hop", "s1.a-drop_answer_hop"}
 
 
 def test_summary_aggregates_per_benchmark_model_condition(config):
@@ -319,7 +370,7 @@ def test_describe_question(config):
     run(run_dir, llm_factory=FakeLLM)
     text = describe_question(run_dir, "hpqa-1", with_prompts=True)
     assert "gold: B" in text
-    assert "--- prompt: json ---" in text
+    assert "--- prompt: s0 json ---" in text
     assert "parsed=['B']" in text
 
 
@@ -362,6 +413,30 @@ def test_old_run_folders_with_removed_fields_still_summarize_and_show(config):
     assert len(summarize(run_dir)) == 2 * 2 * 2
     assert "parsed=['B']" in describe_question(run_dir, "hpqa-1")
     assert len(run_dir.completed_keys()) == len(rows)
+
+
+def test_rows_from_before_subgraph_variants_summarize_show_and_resume(config):
+    run_dir = start_run(config)
+    run(run_dir, llm_factory=FakeLLM)
+    variant_fields = {"variant", "subgraph_seed", "noise", "ablation", "evidence_triples", "distractor_triples"}
+    variant_fields |= {"subgraph_sha256", "answer_in_context"}
+    rows = [{key: value for key, value in row.items() if key not in variant_fields} for row in run_dir.read_predictions()]
+    run_dir.file(RunDirectory.PREDICTIONS).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    prompts = [json.loads(line) for line in run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()]
+    run_dir.file(RunDirectory.PROMPTS).write_text(
+        "".join(json.dumps({key: value for key, value in prompt.items() if key != "variant"}) + "\n" for prompt in prompts),
+        encoding="utf-8",
+    )
+
+    assert set(summarize(run_dir)["variant"]) == {LEGACY_VARIANT_ID}
+    text = describe_question(run_dir, "hpqa-1", with_prompts=True)
+    assert f"--- prompt: {LEGACY_VARIANT_ID} json ---" in text and "parsed=['B']" in text
+    assert {key[2] for key in run_dir.completed_keys()} == {LEGACY_VARIANT_ID}
+
+    FakeLLM.loaded = []
+    run(run_dir, llm_factory=FakeLLM)  # an old subgraph is not variant s0: resume asks s0 anew
+    assert FakeLLM.loaded == ["org/Model-A-1B-Instruct", "org/other"]
+    assert set(summarize(run_dir)["variant"]) == {LEGACY_VARIANT_ID, "s0"}
 
 
 def test_a_typo_in_a_saved_section_is_still_rejected(config):

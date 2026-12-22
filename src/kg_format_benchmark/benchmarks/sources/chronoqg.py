@@ -11,15 +11,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.benchmarks.distractors import (
-    MAX_TRIPLES,
-    add_distractors,
-    neighbour_index,
-)
+from kg_format_benchmark.benchmarks.distractors import distractor_pool, neighbour_index, question_rng
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName, rows_by_id
 from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
+from kg_format_benchmark.models.variants import FILL_TARGET
 
 REPO_URL = "https://anonymous.4open.science/api/repo/ChronoQG-AB85/file/data"  # anonymous review snapshot
 SPLITS = {"Cron-S": "cronkg-s", "Cron-M": "cronkg-m", "Event-S": "eventkg-s", "Event-M": "eventkg-m"}
@@ -32,8 +29,8 @@ class ChronoQG(Benchmark):
 
     Evidence is the record's support subgraph: every candidate fact the question's temporal constraints
     choose between, with its validity years. Only questions whose support subgraph fits the 40-triple cap
-    and has no unlabelled entity ids are used. Distractors are facts of other questions from the same
-    source KG.
+    and has no unlabelled entity ids are used. Distractor candidates are facts of other questions from the
+    same source KG.
     """
 
     name = BenchmarkName.CHRONOQG
@@ -41,19 +38,30 @@ class ChronoQG(Benchmark):
     released = date(2026, 7, 1)  # arXiv 2607.14770
     question_kind = QuestionKind.OPEN
 
-    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
-        """Sample usable questions per split and give each its support facts plus distractors."""
+    def build_slice(
+        self, raw_dir: Path, num_questions: int, question_seed: int, question_ids: Sequence[str] | None = None
+    ) -> list[OpenQuestion]:
+        """Sample usable questions per split and give each its support facts and distractor pool."""
         rows = {split: read_jsonl(raw_dir / f"chronoqg/{file_name}.jsonl") for split, file_name in SPLITS.items()}
         pools = {source: _pool(rows, source) for source in SOURCES}
         neighbours = {source: neighbour_index(pool) for source, pool in pools.items()}
-        rng = random.Random(seed)
-        questions: list[OpenQuestion] = []
-        for split, count in zip(rows, _split_counts(num_questions, len(rows)), strict=True):
-            usable = [row for row in rows[split] if is_usable(row)]
-            source = _source(split)
-            for row in rng.sample(usable, min(count, len(usable))):
-                questions.append(_question(split, row, pools[source], neighbours[source], rng))
-        return questions
+        if question_ids is None:
+            picked = _sample(rows, num_questions, random.Random(question_seed))
+        else:
+            every_row = [(split, row) for split, split_rows in rows.items() for row in split_rows]
+            picked = rows_by_id(every_row, question_ids, lambda split_row: _question_id(*split_row))
+        return [_question(split, row, pools[_source(split)], neighbours[_source(split)], question_seed) for split, row in picked]
+
+
+def _sample(
+    rows: Mapping[str, Sequence[Mapping[str, Any]]], num_questions: int, rng: random.Random
+) -> list[tuple[str, Mapping[str, Any]]]:
+    """Equally many random usable records per split, as `(split, record)` pairs."""
+    picked: list[tuple[str, Mapping[str, Any]]] = []
+    for split, count in zip(rows, _split_counts(num_questions, len(rows)), strict=True):
+        usable = [row for row in rows[split] if is_usable(row)]
+        picked += [(split, row) for row in rng.sample(usable, min(count, len(usable)))]
+    return picked
 
 
 def support_facts(row: Mapping[str, Any]) -> list[Triple]:
@@ -77,7 +85,7 @@ def is_usable(row: Mapping[str, Any]) -> bool:
     entities = {entity for fact in facts for entity in (fact.head, fact.tail)}
     return (
         row["metadata"].get("verified_pass") is True
-        and len(facts) <= MAX_TRIPLES
+        and len(facts) <= FILL_TARGET
         and not has_unlabelled_entity(facts)
         and row["answer"] in entities
     )
@@ -114,17 +122,28 @@ def _split_counts(num_questions: int, num_splits: int) -> list[int]:
     return [share + (index < remainder) for index in range(num_splits)]
 
 
+def _question_id(split: str, row: Mapping[str, Any]) -> str:
+    """The slice's id of a record of a split."""
+    return f"chronoqg-{split.lower()}-{row['id']}"
+
+
 def _question(
-    split: str, row: Mapping[str, Any], pool: Sequence[Triple], neighbours: Mapping[str, set[Triple]], rng: random.Random
+    split: str,
+    row: Mapping[str, Any],
+    pool: Sequence[Triple],
+    neighbours: Mapping[str, set[Triple]],
+    question_seed: int,
 ) -> OpenQuestion:
     """Turn one record into a question."""
+    question_id = _question_id(split, row)
     evidence = support_facts(row)
     metadata = row["metadata"]
     return OpenQuestion(
-        id=f"chronoqg-{split.lower()}-{row['id']}",
+        id=question_id,
         text=row["final_question"],
         q_entities=question_entities(row["final_question"], evidence, row["answer"]),
-        subgraph=tuple(add_distractors(evidence, pool, neighbours, rng)),
+        evidence=tuple(evidence),
+        distractor_pool=distractor_pool(evidence, pool, neighbours, question_rng(question_seed, question_id)),
         answers=(row["answer"],),
         meta={
             "split": split,

@@ -20,3 +20,7 @@ class Triple(NamedTuple):
     def is_temporal(self) -> bool:
         """Whether the fact carries a validity time."""
         return self.start is not None or self.end is not None
+
+    def as_list(self) -> list[str | None]:
+        """The triple as a JSON list: `[head, relation, tail]`, with `start, end` appended for temporal facts."""
+        return list(self) if self.is_temporal else list(self[:3])

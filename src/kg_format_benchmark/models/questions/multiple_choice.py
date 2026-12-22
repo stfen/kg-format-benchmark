@@ -12,3 +12,8 @@ class MultipleChoiceQuestion(Question):
 
     options: Mapping[str, str]  # option letter -> option text, e.g. {"A": "Louis Pasteur", ...}
     answer: str  # letter of the correct option
+
+    @property
+    def answer_names(self) -> tuple[str, ...]:
+        """The text of the correct option."""
+        return (self.options[self.answer],)

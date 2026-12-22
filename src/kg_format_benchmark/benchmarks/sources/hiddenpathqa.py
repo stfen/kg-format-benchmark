@@ -3,14 +3,14 @@
 import json
 import random
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
+from kg_format_benchmark.benchmarks.distractors import distractor_pool, neighbour_index, question_rng, unique_evidence
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName, rows_by_id
 from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
@@ -42,7 +42,7 @@ class HiddenPathQA(Benchmark):
     The answer is the text of the correct option. Only questions where that text is an entity on
     the gold path are kept: `cause_and_effect` questions (options are sentences) and questions
     whose answer is option E "None" (the true entity is not given) are dropped.
-    Evidence is the gold path; distractors come from the question's released candidate paths,
+    Evidence is the gold path; distractor candidates come from the question's released candidate paths,
     without Wikimedia bookkeeping relations, category/template pages and unlabelled ids.
     """
 
@@ -51,17 +51,23 @@ class HiddenPathQA(Benchmark):
     released = date(2026, 11, 9)  # arXiv 2611.11802
     question_kind = QuestionKind.OPEN
 
-    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
-        """Sample answerable questions at random and give each its gold path triples plus distractors."""
+    def build_slice(
+        self, raw_dir: Path, num_questions: int, question_seed: int, question_ids: Sequence[str] | None = None
+    ) -> list[OpenQuestion]:
+        """Sample answerable questions at random and give each its gold path triples and distractor pool."""
         eligible = [row for row in read_jsonl(raw_dir / "hiddenpathqa/benchmark.jsonl") if open_answer(row)]
-        rng = random.Random(seed)
-        candidates = rng.sample(eligible, min(CANDIDATE_FACTOR * num_questions, len(eligible)))
+        if question_ids is None:
+            rng = random.Random(question_seed)
+            candidates = rng.sample(eligible, min(CANDIDATE_FACTOR * num_questions, len(eligible)))
+        else:
+            candidates = rows_by_id(eligible, question_ids, _question_id)
+            num_questions = len(candidates)
         graphs = _read_graphs(raw_dir / "hiddenpathqa/question_graphs.jsonl", {row["question_id"] for row in candidates})
         questions: list[OpenQuestion] = []
         for row in candidates:
             if len(questions) == num_questions:
                 break
-            if question := _question(row, graphs[row["question_id"]], rng):
+            if question := _question(row, graphs[row["question_id"]], question_seed):
                 questions.append(question)
         return questions
 
@@ -116,25 +122,34 @@ def _read_graphs(path: Path, question_ids: Collection[int]) -> dict[int, dict[st
     return graphs
 
 
-def _question(row: dict[str, Any], graph: dict[str, Any], rng: random.Random) -> OpenQuestion | None:
+def _question_id(row: dict[str, Any]) -> str:
+    """The slice's id of a benchmark row."""
+    return f"hpqa-{row['question_id']}"
+
+
+def _question(row: dict[str, Any], graph: dict[str, Any], question_seed: int) -> OpenQuestion | None:
     """Turn one benchmark row and its graph into a question; None if the gold triples miss the answer."""
     answer = open_answer(row)
-    gold = [triple for start in graph["start_graphs"] for path in start["gold_paths"] for triple in parse_path(path)]
+    gold = unique_evidence(
+        triple for start in graph["start_graphs"] for path in start["gold_paths"] for triple in parse_path(path)
+    )
     gold_entities = {entity.lower() for triple in gold for entity in (triple.head, triple.tail)}
     if answer is None or answer.lower() not in gold_entities:
         return None
     pool = sorted({triple for path in graph["candidate_paths"] for triple in parse_path(path) if is_clean_triple(triple)})
+    question_id = _question_id(row)
     given_entity = row["given_entity"]
     path_end = path_entities(row["path"])[-1]
     return OpenQuestion(
-        id=f"hpqa-{row['question_id']}",
+        id=question_id,
         text=row["question"],
         q_entities=(given_entity,) if isinstance(given_entity, str) else tuple(given_entity),
-        subgraph=tuple(add_distractors(gold, pool, neighbour_index(pool), rng)),
+        evidence=gold,
+        distractor_pool=distractor_pool(gold, pool, neighbour_index(pool), question_rng(question_seed, question_id)),
         answers=(answer,),
         meta={
             "question_type": row["type"],
-            "num_hops": len(set(gold)),
+            "num_hops": len(gold),
             "answer_position": "end" if answer.lower() == path_end.lower() else "intermediate",
             "source_answer_option": row["answer"].upper(),
         },

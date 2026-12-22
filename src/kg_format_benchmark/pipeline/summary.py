@@ -6,11 +6,12 @@ import pandas as pd
 
 from kg_format_benchmark.llm.budget_forcing import ThinkingStop
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.variants import LEGACY_VARIANT_ID
 from kg_format_benchmark.pipeline.config import RunConfig
 from kg_format_benchmark.pipeline.run_dir import RunDirectory
 
-GROUP_COLUMNS = ["benchmark", "model", "condition"]
-KEY_COLUMNS = ["benchmark", "question_id", "model", "condition"]
+GROUP_COLUMNS = ["benchmark", "variant", "model", "condition"]
+KEY_COLUMNS = ["benchmark", "question_id", "variant", "model", "condition"]
 ALIAS_COLUMN_FALLBACKS = {"hits_at_1_alias": "hits_at_1", "f1_alias": "f1"}  # runs from before answer aliases
 THINKING_COLUMNS = ("reasoning_tokens", "thinking_forced")  # runs from before thinking / budget forcing lack them
 METRICS = {  # summary column -> (prediction column, aggregation over the successful generations of a group)
@@ -33,17 +34,21 @@ GRID_METRICS = {"hits_at_1": "Hits@1", "hits_at_1_alias": "Hits@1 with answer al
 
 
 def predictions_frame(run_dir: RunDirectory) -> pd.DataFrame:
-    """All predictions of a run, keeping only the latest attempt of each generation, conditions in canonical order."""
+    """All predictions of a run, keeping only the latest attempt of each generation, conditions in canonical order.
+
+    Rows from before subgraph variants get the variant `LEGACY_VARIANT_ID`.
+    """
     frame = pd.DataFrame(run_dir.read_predictions())
     if frame.empty:
         return frame
+    frame["variant"] = frame["variant"].fillna(LEGACY_VARIANT_ID) if "variant" in frame else LEGACY_VARIANT_ID
     frame = frame.drop_duplicates(subset=KEY_COLUMNS, keep="last")
     frame["condition"] = pd.Categorical(frame["condition"], categories=list(Condition), ordered=True)
     return frame
 
 
 def summarize(run_dir: RunDirectory) -> pd.DataFrame:
-    """One row per benchmark x model x condition: sample size, scores, costs and failure rates.
+    """One row per benchmark x subgraph variant x model x condition: sample size, scores, costs and failure rates.
 
     Scores and costs are over successful generations only; `errors` counts the failed ones.
     """
@@ -73,7 +78,10 @@ def write_summary(run_dir: RunDirectory) -> pd.DataFrame:
 
 
 def summary_markdown(run_dir: RunDirectory, table: pd.DataFrame) -> str:
-    """A readable report: run facts, Hits@1 grids (models x conditions; strict and with aliases) per benchmark, all metrics."""
+    """A readable report: run facts, Hits@1 grids (models x conditions; strict and with aliases) per benchmark and variant.
+
+    Ends with a table of all metrics.
+    """
     config = run_dir.read_config()
     lines = [f"# {run_dir.name}", ""]
     if config.description:
@@ -81,8 +89,8 @@ def summary_markdown(run_dir: RunDirectory, table: pd.DataFrame) -> str:
     lines += [*_run_facts(config, run_dir.read_manifest()), ""]
     if table.empty:
         return "\n".join([*lines, "No predictions yet.", ""])
-    for benchmark, rows in table.groupby("benchmark", sort=False):
-        lines += _hits_grids(str(benchmark), rows)
+    for (benchmark, variant), rows in table.groupby(["benchmark", "variant"], sort=False):
+        lines += _hits_grids(f"{benchmark}, variant {variant}", rows)
     lines += ["## All metrics", ""]
     lines += _markdown_table(
         list(table.columns),
@@ -116,13 +124,13 @@ def _run_facts(config: RunConfig, manifest: dict[str, Any]) -> list[str]:
     ]
 
 
-def _hits_grids(benchmark: str, rows: pd.DataFrame) -> list[str]:
-    """One models x conditions table per metric in `GRID_METRICS`, for the summary rows of one benchmark."""
+def _hits_grids(title_prefix: str, rows: pd.DataFrame) -> list[str]:
+    """One models x conditions table per metric in `GRID_METRICS`, for the summary rows of one benchmark and variant."""
     sample_sizes = rows.groupby("model", observed=True)["n"].max().to_dict()
     lines: list[str] = []
     for metric, title in GRID_METRICS.items():
         grid = rows.pivot(index="model", columns="condition", values=metric)
-        lines += [f"## {benchmark}: {title}", ""]
+        lines += [f"## {title_prefix}: {title}", ""]
         lines += _markdown_table(
             ["model", "n", *map(str, grid.columns)],
             [[model, sample_sizes[model], *(f"{value:.2f}" for value in values)] for model, values in grid.iterrows()],

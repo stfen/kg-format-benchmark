@@ -22,7 +22,7 @@ def parse(*arguments):
 def test_slices_defaults():
     args = parse("slices")
     assert args.handler is slices_command
-    assert (args.num_questions, args.seed, args.data_dir) == (100, 0, Path("data"))
+    assert (args.num_questions, args.question_seed, args.keep_question_ids, args.data_dir) == (100, 0, False, Path("data"))
     assert args.benchmarks == list(DEFAULT_BENCHMARKS)
     assert BenchmarkName.LATAMQA_CINE not in args.benchmarks  # multiple choice: only when named
 

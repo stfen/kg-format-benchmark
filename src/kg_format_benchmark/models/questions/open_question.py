@@ -10,3 +10,8 @@ class OpenQuestion(Question):
     kind = QuestionKind.OPEN
 
     answers: tuple[str, ...]  # every accepted gold entity name
+
+    @property
+    def answer_names(self) -> tuple[str, ...]:
+        """Every gold entity name."""
+        return self.answers

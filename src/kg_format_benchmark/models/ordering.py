@@ -10,7 +10,8 @@ from kg_format_benchmark.models.types import Triple
 class TripleOrder(StrEnum):
     """How a subgraph's triples are ordered before any format renders them.
 
-    `AS_BUILT` keeps the shuffled order of the slice. JSON and Turtle group facts by subject anyway,
+    `AS_BUILT` keeps the order of the subgraph variant (`models.variants.materialize`: a seeded hash
+    order). JSON and Turtle group facts by subject anyway,
     so under `AS_BUILT` they differ from the line-based formats in order as well as in syntax.
     `GROUPED_BY_SUBJECT` gives every format the grouped order, which removes that confound.
     """

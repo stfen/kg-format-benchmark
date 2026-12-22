@@ -4,13 +4,15 @@ import json
 import random
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
+from kg_format_benchmark.benchmarks.distractors import question_rng
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName, rows_by_id
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
@@ -23,8 +25,9 @@ CUE_WORD = re.compile(r"\w{4,}")
 class LatamQACine(Benchmark):
     """Questions from the `cine` category, 4-option multiple choice with shuffled options.
 
-    The subgraph is every triple extracted from the question's source article (no distractors),
-    capped by word overlap with the question and all four options so the cap does not favour the answer.
+    The evidence is every triple extracted from the question's source article, in source order, capped
+    by word overlap with the question and all four options so the cap does not favour the answer. There
+    is no distractor pool, so every noise level shows just the evidence.
     """
 
     name = BenchmarkName.LATAMQA_CINE
@@ -35,17 +38,23 @@ class LatamQACine(Benchmark):
     released = date(2026, 9, 1)  # arXiv 2609.18317
     question_kind = QuestionKind.MULTIPLE_CHOICE
 
-    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[MultipleChoiceQuestion]:
+    def build_slice(
+        self, raw_dir: Path, num_questions: int, question_seed: int, question_ids: Sequence[str] | None = None
+    ) -> list[MultipleChoiceQuestion]:
         """Take shuffled articles in order and keep the first `num_questions` that have extracted triples."""
-        articles = pd.read_csv(raw_dir / "latamqa/cine_articles.csv").sample(frac=1, random_state=seed)
+        articles = list(
+            pd.read_csv(raw_dir / "latamqa/cine_articles.csv").sample(frac=1, random_state=question_seed).itertuples()
+        )
+        if question_ids is not None:
+            articles = rows_by_id(articles, question_ids, _question_id)
+            num_questions = len(articles)
         triples_by_article = _triples_by_article(raw_dir / "latamqa/cine_provenance.json")
-        rng = random.Random(seed)
         questions: list[MultipleChoiceQuestion] = []
-        for article in articles.itertuples():
+        for article in articles:
             triples = list(dict.fromkeys(triples_by_article.get(article.article_id, [])))
             if not triples:
                 continue
-            questions.append(_question(article, triples, rng))
+            questions.append(_question(article, triples, question_rng(question_seed, _question_id(article))))
             if len(questions) == num_questions:
                 break
         return questions
@@ -72,19 +81,24 @@ def _triples_by_article(path: Path) -> dict[Any, list[Triple]]:
     return triples_by_article
 
 
+def _question_id(article: Any) -> str:
+    """The slice's id of an article row."""
+    return f"latamqa-cine-{article.article_id}"
+
+
 def _question(article: Any, triples: list[Triple], rng: random.Random) -> MultipleChoiceQuestion:
-    """Turn one article row into a question: cap and shuffle its triples, then shuffle the options."""
+    """Turn one article row into a question: cap its triples (keeping their order), then shuffle the options."""
     choices = [article.answer, article.distractor1, article.distractor2, article.distractor3]  # correct one first
     if len(triples) > MAX_ARTICLE_TRIPLES:
         cue = cue_words(" ".join(map(str, [article.question, *choices])))
-        triples = sorted(triples, key=lambda triple: -len(cue_words(" ".join(triple[:3])) & cue))[:MAX_ARTICLE_TRIPLES]
-    rng.shuffle(triples)
+        kept = set(sorted(triples, key=lambda triple: -len(cue_words(" ".join(triple[:3])) & cue))[:MAX_ARTICLE_TRIPLES])
+        triples = [triple for triple in triples if triple in kept]
     order = rng.sample(range(len(choices)), len(choices))  # order[position] = index into `choices`
     return MultipleChoiceQuestion(
-        id=f"latamqa-cine-{article.article_id}",
+        id=_question_id(article),
         text=article.question,
         q_entities=(article.title.replace("_", " "),),
-        subgraph=tuple(triples),
+        evidence=tuple(triples),
         options={OPTION_LETTERS[position]: str(choices[source]) for position, source in enumerate(order)},
         answer=OPTION_LETTERS[order.index(0)],
     )

@@ -2,6 +2,7 @@ import random
 
 import pytest
 
+from kg_format_benchmark.benchmarks.sources.base import rows_by_id
 from kg_format_benchmark.benchmarks.sources.biostrat import _stratify_by_hops
 from kg_format_benchmark.benchmarks.sources.chronoqg import (
     _split_counts,
@@ -165,6 +166,13 @@ def test_stratify_gives_the_remainder_to_the_lowest_hops_whatever_their_numberin
     picked = _stratify_by_hops(rows, 7, random.Random(0))
     counts = {hops: sum(row["num_hops"] == hops for row in picked) for hops in (2, 3, 4)}
     assert counts == {2: 3, 3: 2, 4: 2}
+
+
+def test_rows_by_id_keeps_the_requested_order():
+    rows = [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+    assert rows_by_id(rows, ["c", "a"], lambda row: row["id"]) == [{"id": "c"}, {"id": "a"}]
+    with pytest.raises(ValueError, match="'x'"):
+        rows_by_id(rows, ["x"], lambda row: row["id"])
 
 
 def test_default_benchmarks_are_open_answer_and_newer_than_the_default_models():

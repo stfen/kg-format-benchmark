@@ -26,5 +26,8 @@ def write_slice(path: Path, questions: Iterable[Question]) -> None:
 
 
 def read_slice(path: Path) -> list[Question]:
-    """Read a JSONL file written by `write_slice` back into questions."""
-    return [question_from_dict(row) for row in read_jsonl(path)]
+    """Read a JSONL file written by `write_slice` back into questions; a slice of another schema raises `ValueError`."""
+    try:
+        return [question_from_dict(row) for row in read_jsonl(path)]
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error

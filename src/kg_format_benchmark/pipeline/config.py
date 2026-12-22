@@ -14,6 +14,7 @@ from kg_format_benchmark.llm.device import Offload
 from kg_format_benchmark.llm.loops import MAX_PERIOD, MIN_REPEATS, MIN_SPAN, LoopGuard
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
+from kg_format_benchmark.models.variants import FILL_TO_40, Ablation, Variant, canonical_noise
 
 DEFAULT_RUN_NAME = "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
 RUN_NAME_FIELDS = ("timestamp", "name", "benchmarks", "questions", "models", "conditions", "max_new_tokens", "device", "order")
@@ -100,6 +101,45 @@ class GenerationSettings(StrictModel):
     dtype: Literal["auto", "float32", "bfloat16", "float16"] = "auto"  # auto: bfloat16 on CUDA, float16 on MPS, float32 on CPU
 
 
+class SubgraphSettings(StrictModel):
+    """Which subgraph variants every question is asked with: the cartesian product of seeds, noise levels and ablations.
+
+    A seed chooses the distractors and the triple order; `noise` is `fill_to_40` or `r<ratio>`
+    (`ratio * |evidence|` distractors); `ablation` leaves evidence triples out (see `models.variants`).
+    """
+
+    seeds: tuple[int, ...] = (0,)
+    noise: tuple[str, ...] = (FILL_TO_40,)
+    ablation: tuple[Ablation, ...] = (Ablation.NONE,)
+
+    @field_validator("seeds")
+    @classmethod
+    def valid_seeds(cls, seeds: tuple[int, ...]) -> tuple[int, ...]:
+        """Reject an empty or repeated seed list and negative seeds."""
+        if any(seed < 0 for seed in seeds):
+            raise ValueError("subgraph seeds must not be negative")
+        return _distinct(seeds, "seeds")
+
+    @field_validator("noise")
+    @classmethod
+    def valid_noise(cls, noise: tuple[str, ...]) -> tuple[str, ...]:
+        """Write every noise level canonically (`r2.0` -> `r2`); reject unknown, empty or repeated levels."""
+        return _distinct(tuple(canonical_noise(level) for level in noise), "noise")
+
+    @field_validator("ablation")
+    @classmethod
+    def valid_ablation(cls, ablation: tuple[Ablation, ...]) -> tuple[Ablation, ...]:
+        """Reject an empty or repeated ablation list."""
+        return _distinct(ablation, "ablation")
+
+
+def _distinct[Value](values: tuple[Value, ...], name: str) -> tuple[Value, ...]:
+    """The values, if there is at least one and none repeats; raises `ValueError` otherwise."""
+    if not values or len(set(values)) != len(values):
+        raise ValueError(f"subgraph {name} must be non-empty and without repeats")
+    return values
+
+
 class OutputSettings(StrictModel):
     """Where run folders go and how they are named; see `RUN_NAME_FIELDS` for the placeholders."""
 
@@ -118,7 +158,7 @@ class OutputSettings(StrictModel):
 
 
 class RunConfig(StrictModel):
-    """One experiment: every selected question x every model x every condition.
+    """One experiment: every selected question x every subgraph variant x every model x every condition.
 
     Every model must have been released before every benchmark of the run, so the questions cannot
     be in the model's training data.
@@ -132,6 +172,7 @@ class RunConfig(StrictModel):
     models: tuple[ModelSpec, ...] = Field(min_length=1)
     conditions: tuple[Condition, ...] = tuple(Condition)
     triple_order: TripleOrder = TripleOrder.AS_BUILT
+    subgraph: SubgraphSettings = SubgraphSettings()
     generation: GenerationSettings = GenerationSettings()
     output: OutputSettings = OutputSettings()
 
@@ -180,6 +221,16 @@ class RunConfig(StrictModel):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def variants(self) -> list[Variant]:
+        """Every subgraph variant of the run, seed by seed, then noise level, then ablation."""
+        settings = self.subgraph
+        return [
+            Variant(seed, noise, ablation.value)
+            for seed in settings.seeds
+            for noise in settings.noise
+            for ablation in settings.ablation
+        ]
 
     def max_new_tokens_for(self, model: ModelSpec) -> int:
         """The answer budget of one model: its own override, else the shared one (thinking comes on top)."""

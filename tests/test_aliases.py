@@ -61,12 +61,13 @@ def test_alias_files_round_trip(tmp_path):
     assert read_aliases(tmp_path / "missing.json") == {}
 
 
-def test_question_aliases_drop_names_of_other_subgraph_entities_and_short_ones():
+def test_question_aliases_drop_names_of_entities_any_variant_can_show_and_short_ones():
     question = OpenQuestion(
         id="q",
         text="?",
         q_entities=("A",),
-        subgraph=(Triple("A", "capital", "Paris"), Triple("A", "near", "Lutetia")),
+        evidence=(Triple("A", "capital", "Paris"),),
+        distractor_pool=(Triple("A", "near", "Lutetia"),),
         answers=("Paris",),
     )
     table = {"Paris": ("City of Light", "Lutetia", "P", "paris"), "Other": ("x",)}
@@ -74,6 +75,6 @@ def test_question_aliases_drop_names_of_other_subgraph_entities_and_short_ones()
 
 
 def test_gold_answers_are_distinct_and_ordered():
-    first = OpenQuestion(id="1", text="?", q_entities=(), subgraph=(), answers=("B", "A"))
-    second = OpenQuestion(id="2", text="?", q_entities=(), subgraph=(), answers=("A", "C"))
+    first = OpenQuestion(id="1", text="?", q_entities=(), evidence=(), answers=("B", "A"))
+    second = OpenQuestion(id="2", text="?", q_entities=(), evidence=(), answers=("A", "C"))
     assert gold_answers([first, second]) == ["B", "A", "C"]

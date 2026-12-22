@@ -3,15 +3,16 @@
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-type PredictionKey = tuple[str, str, str, str]  # (benchmark, question id, model, condition)
+type PredictionKey = tuple[str, str, str, str, str]  # (benchmark, question id, variant, model, condition)
 
 
 @dataclass(frozen=True)
 class PromptRecord:
-    """The exact prompt of one question under one condition (the same for every model)."""
+    """The exact prompt of one question under one subgraph variant and condition (the same for every model)."""
 
     benchmark: str
     question_id: str
+    variant: str
     condition: str
     system: str
     user: str
@@ -32,14 +33,22 @@ class PredictionRecord:
     thinking of a reasoning model, kept apart from `reply` (after a loop, only up to the loop's first
     copy). On a generation error the scores are None and `error` is set.
 
+    `variant` is the subgraph variant's id (`models.variants.Variant.id`), built from `subgraph_seed`,
+    `noise` and `ablation`. The subgraph fields describe the variant's triples whatever the condition
+    (also for `no_kg`, which does not show them): `subgraph_triples` = `evidence_triples` +
+    `distractor_triples`, `subgraph_sha256` is the checksum of the triples in their order, and
+    `answer_in_context` says whether a gold answer or one of its aliases is a head or tail of them.
+
     Readers work on the raw JSON rows, so older prediction files with fields this class no longer has
     (`soft_tokens` of the KG embedding condition, removed in phase 3) still summarize and show, and so do
-    files without fields added later (the loop fields of phase 3).
+    files without fields added later (the loop fields of phase 3); rows without `variant` (before phase 3)
+    are read as `models.variants.LEGACY_VARIANT_ID`.
     """
 
     run: str
     benchmark: str
     question_id: str
+    variant: str
     kind: str
     condition: str
     model: str
@@ -50,6 +59,13 @@ class PredictionRecord:
     gold: tuple[str, ...]
     subgraph_triples: int
     triple_order: str
+    subgraph_seed: int
+    noise: str
+    ablation: str
+    evidence_triples: int
+    distractor_triples: int
+    subgraph_sha256: str
+    answer_in_context: bool
     gold_aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)
     meta: dict[str, Any] = field(default_factory=dict)
     reply: str | None = None
@@ -74,7 +90,7 @@ class PredictionRecord:
     @property
     def key(self) -> PredictionKey:
         """Identifies the generation within a run; used to skip finished work on resume."""
-        return (self.benchmark, self.question_id, self.model, self.condition)
+        return (self.benchmark, self.question_id, self.variant, self.model, self.condition)
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to a JSON-serializable dict."""
