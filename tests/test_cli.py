@@ -8,6 +8,7 @@ from kg_format_benchmark.cli import parser as parser_module
 from kg_format_benchmark.cli.commands import (
     aliases_command,
     merge_command,
+    noise_audit_command,
     run_command,
     show_command,
     slices_command,
@@ -92,6 +93,12 @@ def test_summarize_and_show():
     assert parse("summarize", "runs/x").handler is summarize_command
     args = parse("show", "runs/x", "--question", "hpqa-790", "--prompts")
     assert (args.handler, args.question, args.prompts) == (show_command, "hpqa-790", True)
+
+
+def test_noise_audit_defaults():
+    args = parse("noise-audit")
+    assert args.handler is noise_audit_command
+    assert (args.data_dir, args.doc, args.tokenizer) == (Path("data"), Path("docs/noise-audit.md"), "Qwen/Qwen3.5-0.8B")
 
 
 def test_main_dispatches_to_the_handler(monkeypatch):

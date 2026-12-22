@@ -49,7 +49,7 @@ class ChronoQG(Benchmark):
             picked = _sample(rows, num_questions, random.Random(question_seed))
         else:
             every_row = [(split, row) for split, split_rows in rows.items() for row in split_rows]
-            picked = rows_by_id(every_row, question_ids, lambda split_row: _question_id(*split_row))
+            picked = rows_by_id(every_row, question_ids, lambda split_row: slice_question_id(*split_row))
         return [_question(split, row, pools[_source(split)], neighbours[_source(split)], question_seed) for split, row in picked]
 
 
@@ -122,7 +122,7 @@ def _split_counts(num_questions: int, num_splits: int) -> list[int]:
     return [share + (index < remainder) for index in range(num_splits)]
 
 
-def _question_id(split: str, row: Mapping[str, Any]) -> str:
+def slice_question_id(split: str, row: Mapping[str, Any]) -> str:
     """The slice's id of a record of a split."""
     return f"chronoqg-{split.lower()}-{row['id']}"
 
@@ -135,7 +135,7 @@ def _question(
     question_seed: int,
 ) -> OpenQuestion:
     """Turn one record into a question."""
-    question_id = _question_id(split, row)
+    question_id = slice_question_id(split, row)
     evidence = support_facts(row)
     metadata = row["metadata"]
     return OpenQuestion(

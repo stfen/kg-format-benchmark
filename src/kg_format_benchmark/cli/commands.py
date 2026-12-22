@@ -6,6 +6,7 @@ import sys
 from pydantic import ValidationError
 
 from kg_format_benchmark.aliases import build_aliases
+from kg_format_benchmark.analysis.noise import reference_token_counter, replace_generated_block, run_audit
 from kg_format_benchmark.benchmarks.build import build_slices
 from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.pipeline import (
@@ -120,6 +121,17 @@ def loops_command(args: argparse.Namespace) -> None:
     table = loop_table(replay_rows(RunDirectory(args.run_dir).read_predictions(), model_token_ids, guard))
     print(f"loop guard: {guard}")
     print("no stored reasoning" if table.empty else table.to_string(index=False, float_format="{:.2f}".format))
+
+
+def noise_audit_command(args: argparse.Namespace) -> None:
+    """`kgfb noise-audit`: measure the distractor noise of the slices and rewrite the generated tables of the audit document."""
+    document = args.doc.read_text(encoding="utf-8")
+    tables = run_audit(args.data_dir, reference_token_counter(args.tokenizer), args.tokenizer)
+    try:
+        args.doc.write_text(replace_generated_block(document, tables), encoding="utf-8")
+    except ValueError as error:
+        sys.exit(f"kgfb noise-audit: error: {args.doc}: {error}")
+    print(tables)
 
 
 def _print_conflicts(run_dir: RunDirectory) -> None:
