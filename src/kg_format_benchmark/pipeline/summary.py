@@ -8,6 +8,7 @@ from kg_format_benchmark.llm.budget_forcing import ThinkingStop
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.variants import LEGACY_VARIANT_ID
 from kg_format_benchmark.pipeline.config import RunConfig
+from kg_format_benchmark.pipeline.merge import union_rows
 from kg_format_benchmark.pipeline.run_dir import RunDirectory
 
 GROUP_COLUMNS = ["benchmark", "variant", "model", "condition"]
@@ -34,11 +35,11 @@ GRID_METRICS = {"hits_at_1": "Hits@1", "hits_at_1_alias": "Hits@1 with answer al
 
 
 def predictions_frame(run_dir: RunDirectory) -> pd.DataFrame:
-    """All predictions of a run, keeping only the latest attempt of each generation, conditions in canonical order.
+    """All predictions of a run, one per work unit (`merge.union_rows`), conditions in canonical order.
 
     Rows from before subgraph variants get the variant `LEGACY_VARIANT_ID`.
     """
-    frame = pd.DataFrame(run_dir.read_predictions())
+    frame = pd.DataFrame(union_rows(run_dir.read_predictions()).rows)
     if frame.empty:
         return frame
     frame["variant"] = frame["variant"].fillna(LEGACY_VARIANT_ID) if "variant" in frame else LEGACY_VARIANT_ID

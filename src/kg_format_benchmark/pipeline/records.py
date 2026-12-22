@@ -39,9 +39,13 @@ class PredictionRecord:
     `distractor_triples`, `subgraph_sha256` is the checksum of the triples in their order, and
     `answer_in_context` says whether a gold answer or one of its aliases is a head or tail of them.
 
+    `station` (host) and `session` say which session wrote the row (`pipeline.run_dir` session files). A unit whose
+    prompt this model already answered reuses that reply instead of generating it again; `reused_from` is then the
+    work-unit key of the generation it copies.
+
     Readers work on the raw JSON rows, so older prediction files with fields this class no longer has
     (`soft_tokens` of the KG embedding condition, removed in phase 3) still summarize and show, and so do
-    files without fields added later (the loop fields of phase 3); rows without `variant` (before phase 3)
+    files without fields added later (the loop and session fields of phase 3); rows without `variant` (before phase 3)
     are read as `models.variants.LEGACY_VARIANT_ID`.
     """
 
@@ -86,6 +90,9 @@ class PredictionRecord:
     hit_max_new_tokens: bool | None = None
     seconds: float | None = None
     error: str | None = None
+    station: str | None = None
+    session: str | None = None
+    reused_from: PredictionKey | None = None
 
     @property
     def key(self) -> PredictionKey:
