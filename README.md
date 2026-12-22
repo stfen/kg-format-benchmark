@@ -43,8 +43,8 @@ uv run kgfb --help        # kgfb is a short alias of kg-format-benchmark
 ```
 
 **2. Build the question slices.** Downloads the three open-answer benchmarks into `data/raw/` (~2 GB,
-mostly the HiddenPathQA graphs, git-ignored) and writes 100 questions per benchmark, each with its fixed
-subgraph, to `data/slices/<benchmark>.jsonl`. Takes a few minutes the first time; later runs reuse the
+mostly the HiddenPathQA graphs, git-ignored) and writes 100 questions per benchmark, each with its evidence
+triples and a pool of up to 200 distractor candidates, to `data/slices/<benchmark>.jsonl`. Takes a few minutes the first time; later runs reuse the
 downloads. (LatamQA-Cine, multiple choice, is only built when named: `--benchmarks LatamQA-Cine`.)
 
 ```bash
@@ -114,7 +114,7 @@ uv run kgfb run --resume runs/<run>
 
 | Command | What it does |
 | --- | --- |
-| `uv run kgfb slices [--num-questions 100] [--seed 0] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` |
+| `uv run kgfb slices [--num-questions 100] [--question-seed 0] [--keep-question-ids] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` (`--keep-question-ids`: rebuild the questions already in the slice files) |
 | `uv run kgfb aliases [--benchmarks ...]` | fetch answer aliases from Wikidata into `data/aliases/*.json` |
 | `uv run kgfb run CONFIG [--limit N]` | run an experiment into a new run folder |
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
@@ -148,6 +148,11 @@ conditions: [no_kg, json, turtle]                    # or: all
 
 triple_order: as_built                               # or grouped_by_subject (same order for every format)
 
+subgraph:                                            # every question x every combination below
+  seeds: [0]                                         # choose the distractors and the triple order
+  noise: [fill_to_40]                                # fill_to_40 | r<ratio>, e.g. [r0, r0.5, r1, r2, r4, r8]
+  ablation: [none]                                   # none | drop_answer_hop | drop_first_hop | drop_one_random | drop_all_evidence
+
 generation:
   max_new_tokens: 48
   thinking_max_new_tokens: 1024                      # for models with thinking: true
@@ -164,6 +169,30 @@ placeholders: `timestamp`, `name`, `benchmarks`, `questions`, `models`, `conditi
 `device`, `order`. Unknown keys, benchmarks, conditions, question ids or placeholders are rejected
 before anything runs, with every problem listed.
 
+**Subgraph variants.** A slice stores, per question, its `evidence` (the triples that answer it) and a
+`distractor_pool` (up to 200 triples that cannot create another correct answer: those touching an
+evidence entity first, then a random sample from the benchmark). Every combination of `seeds`, `noise`
+and `ablation` in the `subgraph:` section is a *variant*, and every question is asked in every variant
+under every model and condition. All formats of a variant show exactly the same triples.
+
+- `seeds`: a seed shuffles the pool (nearby triples stay first) and fixes the triple order (a hash of
+  seed, question id and triple). The question sample does not depend on it.
+- `noise`: how many distractors are added from the top of the shuffled pool. `fill_to_40` (the main grid)
+  adds `40 − |evidence|` (none if the evidence alone has 40 or more triples); `r<ratio>` adds
+  `round(ratio × |evidence|)`, so `r0` shows the evidence only. A higher level only adds triples, and the
+  triples shared by two levels keep their relative order. When the pool is too small, the variant shows
+  the whole pool (10 ChronoQG questions with 26–35 evidence triples cannot reach `r8`).
+- `ablation` (applied on top of the noise level): `drop_answer_hop` removes the evidence triples that name
+  a gold answer, `drop_first_hop` those that name a topic entity, `drop_one_random` one evidence triple
+  chosen by the seed, `drop_all_evidence` all of them (only distractors remain; unlike `no_kg`, which shows
+  no facts).
+
+A variant id names the variant in prompts, predictions and summaries: `s{seed}`, plus `.n{ratio}` unless
+the noise is `fill_to_40`, plus `.a-{ablation}` unless it is `none`. Examples: `s0` (seed 0, `fill_to_40`),
+`s1.n2` (seed 1, `r2`), `s0.n0` (evidence only), `s2.a-drop_answer_hop`. Predictions from before variants
+existed are read as variant `v1`. With `triple_order: grouped_by_subject`, the variant's triples are grouped
+by subject (subjects in order of first appearance) instead of shown in the hashed order.
+
 **Contamination check.** A model may already know a benchmark that was public before it was trained.
 Every benchmark has a release date (its preprint) and every model a release date (`llm/catalog.py`, or
 `released:` in the config); a config that pairs a model with a benchmark not released after it is
@@ -179,10 +208,10 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
 | `manifest.json` | status, start/end/resume times, git commit and uncommitted changes, package versions, platform, device, per model: Hub revision, thinking, token budget and release date; slice and alias-file checksums and question ids, decoding settings, triple order, pinned chat-template date |
-| `prompts.jsonl` | the exact prompt of every question × condition |
-| `predictions.jsonl` | one row per question × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error |
-| `summary.csv` | per benchmark × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, errors |
-| `summary.md` | the same as readable tables plus Hits@1 grids (models × conditions; strict and with aliases) per benchmark |
+| `prompts.jsonl` | the exact prompt of every question × variant × condition |
+| `predictions.jsonl` | one row per question × variant × model × condition: reply, thinking (`reasoning`, `reasoning_tokens`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error; the variant (`variant`, `subgraph_seed`, `noise`, `ablation`), its size (`subgraph_triples`, `evidence_triples`, `distractor_triples`), a checksum of its triples (`subgraph_sha256`) and whether a gold answer or alias is among them (`answer_in_context`) |
+| `summary.csv` | per benchmark × variant × model × condition: n, Hits@1 and F1 (strict and with aliases), tokens, reasoning tokens, seconds, parse-failure rate, truncation rate, errors |
+| `summary.md` | the same as readable tables plus Hits@1 grids (models × conditions; strict and with aliases) per benchmark and variant |
 | `run.log` | progress and per-generation details with timestamps, full tracebacks of failures |
 
 A model's identity in results is its Hub id, with `+thinking` when reasoning is on

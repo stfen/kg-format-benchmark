@@ -45,6 +45,7 @@ def start_manifest(
         "environment": environment(),
         "generation": generation_settings(config),
         "triple_order": str(config.triple_order),
+        "subgraph": config.subgraph.model_dump(mode="json"),
         "slices": {name: slice_inputs(config, name, selected) for name, selected in questions.items()},
         "models": previous.get("models", {}),
     }

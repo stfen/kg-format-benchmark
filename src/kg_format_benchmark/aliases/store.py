@@ -53,14 +53,16 @@ def gold_answers(questions: Iterable[Question]) -> list[str]:
 def question_aliases(question: Question, table: Mapping[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
     """The aliases that may count as a gold answer of this question.
 
-    An alias is dropped when it is very short, or when it names another entity of the question's own
-    subgraph (or another gold answer): counting it would reward the model for picking a fact it was given
-    that is not the answer.
+    An alias is dropped when it is very short, or when it names another entity the question's subgraph
+    variants can show (evidence or distractor pool), or another gold answer: counting it would reward the
+    model for picking a fact it was given that is not the answer. Checking the whole pool gives every
+    variant the same aliases.
     """
     if not isinstance(question, OpenQuestion):
         return {}
     gold = {normalize(answer) for answer in question.answers}
-    other_entities = {normalize(entity) for triple in question.subgraph for entity in (triple.head, triple.tail)} - gold
+    shown = (*question.evidence, *question.distractor_pool)
+    other_entities = {normalize(entity) for triple in shown for entity in (triple.head, triple.tail)} - gold
     result: dict[str, tuple[str, ...]] = {}
     for answer in question.answers:
         own = normalize(answer)

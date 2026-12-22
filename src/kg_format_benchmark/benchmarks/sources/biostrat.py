@@ -7,9 +7,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from kg_format_benchmark.benchmarks.distractors import add_distractors, neighbour_index
+from kg_format_benchmark.benchmarks.distractors import distractor_pool, neighbour_index, question_rng, unique_evidence
 from kg_format_benchmark.benchmarks.jsonl import read_jsonl
-from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName
+from kg_format_benchmark.benchmarks.sources.base import Benchmark, BenchmarkName, rows_by_id
 from kg_format_benchmark.models.questions import OpenQuestion, QuestionKind
 from kg_format_benchmark.models.types import Triple
 
@@ -20,7 +20,7 @@ SPLITS = ("train", "dev", "test")
 class BioStratQA(Benchmark):
     """Test-split questions (`implicit_query`), equally many per hop count.
 
-    Evidence is the benchmark's reference path; distractors come from the triples of all splits.
+    Evidence is the benchmark's reference path; distractor candidates come from the triples of all splits.
     """
 
     name = BenchmarkName.BIOSTRAT_QA
@@ -28,14 +28,18 @@ class BioStratQA(Benchmark):
     released = date(2026, 8, 1)  # arXiv 2608.30556
     question_kind = QuestionKind.OPEN
 
-    def build_slice(self, raw_dir: Path, num_questions: int, seed: int) -> list[OpenQuestion]:
-        """Sample test questions per hop count and give each its reference triples plus distractors."""
+    def build_slice(
+        self, raw_dir: Path, num_questions: int, question_seed: int, question_ids: Sequence[str] | None = None
+    ) -> list[OpenQuestion]:
+        """Sample test questions per hop count and give each its reference triples and distractor pool."""
         rows = {split: read_jsonl(raw_dir / f"biostrat/{split}.jsonl") for split in SPLITS}
         pool = sorted({Triple(*triple) for split_rows in rows.values() for row in split_rows for triple in row["triplets"]})
         neighbours = neighbour_index(pool)
-        rng = random.Random(seed)
-        picked = _stratify_by_hops(rows["test"], num_questions, rng)
-        return [_question(row, pool, neighbours, rng) for row in picked]
+        if question_ids is None:
+            picked = _stratify_by_hops(rows["test"], num_questions, random.Random(question_seed))
+        else:
+            picked = rows_by_id(rows["test"], question_ids, _question_id)
+        return [_question(row, pool, neighbours, question_seed) for row in picked]
 
 
 def _stratify_by_hops(rows: Sequence[dict[str, Any]], num_questions: int, rng: random.Random) -> list[dict[str, Any]]:
@@ -54,18 +58,25 @@ def _stratify_by_hops(rows: Sequence[dict[str, Any]], num_questions: int, rng: r
     return picked
 
 
+def _question_id(row: dict[str, Any]) -> str:
+    """The slice's id of a test row."""
+    return f"biostrat-test-{row['data_id']}"
+
+
 def _question(
-    row: dict[str, Any], pool: Sequence[Triple], neighbours: Mapping[str, set[Triple]], rng: random.Random
+    row: dict[str, Any], pool: Sequence[Triple], neighbours: Mapping[str, set[Triple]], question_seed: int
 ) -> OpenQuestion:
     """Turn one raw row into a question; every valid answer id's name is accepted as gold."""
     names = {node["id"]: node["name"] for node in row["node_metadata"]}
     answers = {names[node_id] for node_id in row["valid_answer_ids"] if node_id in names} | {row["answer_entity"]["name"]}
-    evidence = [Triple(*triple) for triple in row["triplets"]]
+    question_id = _question_id(row)
+    evidence = unique_evidence(Triple(*triple) for triple in row["triplets"])
     return OpenQuestion(
-        id=f"biostrat-test-{row['data_id']}",
+        id=question_id,
         text=row["implicit_query"],
         q_entities=tuple(row["topic_entities"].values()),
-        subgraph=tuple(add_distractors(evidence, pool, neighbours, rng)),
+        evidence=evidence,
+        distractor_pool=distractor_pool(evidence, pool, neighbours, question_rng(question_seed, question_id)),
         answers=tuple(sorted(answers)),
         meta={"num_hops": row["num_hops"], "template_id": row["template_id"]},
     )

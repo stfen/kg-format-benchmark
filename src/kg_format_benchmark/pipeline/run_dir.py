@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from kg_format_benchmark.models.variants import LEGACY_VARIANT_ID
 from kg_format_benchmark.pipeline.config import RunConfig, dump_config, load_saved_config
 from kg_format_benchmark.pipeline.records import (
     PredictionKey,
@@ -84,9 +85,12 @@ class RunDirectory:
             return [json.loads(line) for line in lines if line.strip()]
 
     def completed_keys(self) -> set[PredictionKey]:
-        """Keys of generations that finished without an error; failed ones are retried on resume."""
+        """Keys of generations that finished without an error; failed ones are retried on resume.
+
+        Rows from before subgraph variants count as variant `LEGACY_VARIANT_ID`, which no new variant matches.
+        """
         return {
-            (row["benchmark"], row["question_id"], row["model"], row["condition"])
+            (row["benchmark"], row["question_id"], row.get("variant", LEGACY_VARIANT_ID), row["model"], row["condition"])
             for row in self.read_predictions()
             if row["error"] is None
         }

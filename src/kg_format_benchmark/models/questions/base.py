@@ -17,10 +17,13 @@ class QuestionKind(StrEnum):
 
 @dataclass(frozen=True, kw_only=True)
 class Question:
-    """One benchmark question with its fixed subgraph; use a subclass for the answer type.
+    """One benchmark question with its fixed evidence and distractor pool; use a subclass for the answer type.
 
-    `subgraph` is built once per question and shared by every format, so only the
-    serialization changes between conditions.
+    `evidence` are the triples that answer the question (unique, in the source's order).
+    `distractor_pool` are candidate distractors that cannot introduce another answer: first those that
+    touch an evidence entity, then a fallback sample. Both are built once per question; the triples a
+    prompt shows come from `models.variants.materialize`, so only the serialization changes between
+    conditions.
     """
 
     kind: ClassVar[QuestionKind]
@@ -28,5 +31,11 @@ class Question:
     id: str
     text: str
     q_entities: tuple[str, ...]  # topic entities the question is about
-    subgraph: tuple[Triple, ...]
+    evidence: tuple[Triple, ...]
+    distractor_pool: tuple[Triple, ...] = ()
     meta: Mapping[str, Any] = field(default_factory=dict)  # benchmark-specific extras, e.g. num_hops
+
+    @property
+    def answer_names(self) -> tuple[str, ...]:
+        """The names of the correct answer entities, as they can appear in the triples."""
+        raise NotImplementedError

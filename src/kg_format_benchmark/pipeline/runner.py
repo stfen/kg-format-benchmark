@@ -1,4 +1,4 @@
-"""Run an experiment: every selected question x every model x every condition, into a run folder."""
+"""Run an experiment: every selected question x every subgraph variant x every model x every condition, into a run folder."""
 
 import logging
 import time
@@ -18,11 +18,13 @@ from kg_format_benchmark.models.questions import (
     OpenQuestion,
     Question,
 )
+from kg_format_benchmark.models.types import Triple
+from kg_format_benchmark.models.variants import Variant, answer_in_context, evidence_count, materialize, subgraph_sha256
 from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 from kg_format_benchmark.pipeline.logging_setup import LOGGER_NAME, setup_logging
 from kg_format_benchmark.pipeline.manifest import Manifest, end_manifest, model_entry, start_manifest
 from kg_format_benchmark.pipeline.naming import run_name
-from kg_format_benchmark.pipeline.records import PredictionRecord, PromptRecord
+from kg_format_benchmark.pipeline.records import PredictionKey, PredictionRecord, PromptRecord
 from kg_format_benchmark.pipeline.run_dir import RunDirectory
 from kg_format_benchmark.pipeline.summary import write_summary
 from kg_format_benchmark.prompts import Prompt, build_prompt
@@ -36,10 +38,12 @@ PROGRESS_STEPS = 10  # progress lines per model
 
 @dataclass(frozen=True)
 class Task:
-    """One generation to do: a question of a benchmark under a condition (the model is iterated outside)."""
+    """One generation to do: a question of a benchmark in a subgraph variant under a condition (the model is iterated outside)."""
 
     benchmark: BenchmarkName
     question: Question
+    variant: Variant
+    triples: tuple[Triple, ...]  # the variant's subgraph, from `materialize`
     condition: Condition
     prompt: Prompt
     aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)  # gold answer -> accepted other names
@@ -87,14 +91,16 @@ def run(run_dir: RunDirectory, llm_factory: LLMFactory = HuggingFaceLLM) -> None
     questions = select_questions(config)
     tasks = _tasks(questions, config)
     run_dir.write_prompts(
-        PromptRecord(task.benchmark, task.question.id, task.condition, task.prompt.system, task.prompt.user) for task in tasks
+        PromptRecord(task.benchmark, task.question.id, task.variant.id, task.condition, task.prompt.system, task.prompt.user)
+        for task in tasks
     )
     manifest = start_manifest(run_dir.name, config, questions, run_dir.read_manifest())
     run_dir.write_manifest(manifest)
     logger.info(
-        "run %s: %d questions x %d models x %d conditions = %d generations",
+        "run %s: %d questions x %d variants x %d models x %d conditions = %d generations",
         run_dir.name,
-        len(tasks) // len(config.conditions),
+        sum(len(benchmark_questions) for benchmark_questions in questions.values()),
+        len(config.variants()),
         len(config.models),
         len(config.conditions),
         len(tasks) * len(config.models),
@@ -126,16 +132,26 @@ def _model_settings(config: RunConfig, model: ModelSpec) -> dict[str, Any]:
 
 
 def _tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig) -> list[Task]:
-    """Every (question, condition) pair with its prompt and answer aliases, grouped by benchmark and question."""
+    """Every (question, variant, condition) with its prompt and answer aliases, grouped by benchmark, question and variant."""
     tasks: list[Task] = []
     for benchmark, benchmark_questions in questions.items():
         alias_table = read_aliases(alias_path(config.aliases_dir, benchmark))
         for question in benchmark_questions:
             aliases = question_aliases(question, alias_table)
-            tasks += [
-                Task(benchmark, question, condition, build_prompt(question, condition, config.triple_order), aliases)
-                for condition in config.conditions
-            ]
+            for variant in config.variants():
+                triples = materialize(question, variant)
+                tasks += [
+                    Task(
+                        benchmark,
+                        question,
+                        variant,
+                        triples,
+                        condition,
+                        build_prompt(question, condition, config.triple_order, triples),
+                        aliases,
+                    )
+                    for condition in config.conditions
+                ]
     return tasks
 
 
@@ -149,7 +165,7 @@ def _run_model(
 ) -> None:
     """Load one model, answer every task it has not finished yet, and log a per-condition Hits@1."""
     done = run_dir.completed_keys()
-    todo = [task for task in tasks if (task.benchmark, task.question.id, model.key, task.condition) not in done]
+    todo = [task for task in tasks if _key(task, model) not in done]
     if not todo:
         logger.info("%s: already finished, skipping", model.key)
         return
@@ -165,6 +181,11 @@ def _run_model(
     logger.info("%s: Hits@1 %s", model.key, summary)
 
 
+def _key(task: Task, model: ModelSpec) -> PredictionKey:
+    """The work-unit key of a task answered by a model, as in `PredictionRecord.key`."""
+    return (task.benchmark, task.question.id, task.variant.id, model.key, task.condition)
+
+
 def _answer_all(
     run_dir: RunDirectory, config: RunConfig, model: ModelSpec, llm: LLM, todo: list[Task], started: float
 ) -> dict[str, list[float]]:
@@ -176,7 +197,15 @@ def _answer_all(
         run_dir.append_prediction(record)
         if record.hits_at_1 is not None:
             hits_by_condition[task.condition].append(record.hits_at_1)
-        logger.debug("%s %s %s -> %r hits=%s", model.key, task.question.id, task.condition, record.reply, record.hits_at_1)
+        logger.debug(
+            "%s %s %s %s -> %r hits=%s",
+            model.key,
+            task.question.id,
+            task.variant.id,
+            task.condition,
+            record.reply,
+            record.hits_at_1,
+        )
         if index % step == 0 or index == len(todo):
             logger.info("%s: %d/%d (%.0fs)", model.key, index, len(todo), time.perf_counter() - started)
     return hits_by_condition
@@ -188,18 +217,21 @@ def _predict(run: str, llm: LLM, model: ModelSpec, task: Task, config: RunConfig
     try:
         generation = llm.generate(task.prompt)
     except Exception as error:
-        logger.exception("%s %s %s: generation failed", model.key, task.question.id, task.condition)
+        logger.exception("%s %s %s %s: generation failed", model.key, task.question.id, task.variant.id, task.condition)
         return replace(unanswered, error=repr(error))
     return _scored_record(unanswered, generation, task, llm.max_new_tokens)
 
 
 def _unanswered_record(run: str, llm: LLM, model: ModelSpec, task: Task, config: RunConfig) -> PredictionRecord:
-    """The record of a task before the model replies: what was asked and which model answers it."""
+    """The record of a task before the model replies: what was asked, in which subgraph variant, and which model answers it."""
     question = task.question
+    variant = task.variant
+    evidence = evidence_count(question, task.triples)
     return PredictionRecord(
         run=run,
         benchmark=task.benchmark,
         question_id=question.id,
+        variant=variant.id,
         kind=question.kind,
         condition=task.condition,
         model=model.key,
@@ -209,8 +241,15 @@ def _unanswered_record(run: str, llm: LLM, model: ModelSpec, task: Task, config:
         device=llm.device,
         gold=_gold(question),
         gold_aliases=task.aliases,
-        subgraph_triples=len(question.subgraph),
+        subgraph_triples=len(task.triples),
         triple_order=str(config.triple_order),
+        subgraph_seed=variant.seed,
+        noise=variant.noise,
+        ablation=variant.ablation,
+        evidence_triples=evidence,
+        distractor_triples=len(task.triples) - evidence,
+        subgraph_sha256=subgraph_sha256(task.triples),
+        answer_in_context=answer_in_context(task.triples, _answer_names(question, task.aliases)),
         meta=dict(question.meta),
     )
 
@@ -251,3 +290,8 @@ def _gold(question: Question) -> tuple[str, ...]:
     if isinstance(question, OpenQuestion):
         return question.answers
     raise TypeError(f"unknown question type {type(question).__name__}")
+
+
+def _answer_names(question: Question, aliases: dict[str, tuple[str, ...]]) -> list[str]:
+    """The names of the gold answers as they could appear in the triples, accepted aliases included."""
+    return [*question.answer_names, *(alias for names in aliases.values() for alias in names)]
