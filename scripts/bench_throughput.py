@@ -17,7 +17,8 @@ Prints a Markdown table and appends one JSON line per result and per reply to `-
     uv run python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B --batch-sizes 4 --thinking-prompts 3
 
 vLLM pins an older torch than this project, so it runs from its own environment, against the `hf` replies that an
-earlier run wrote (see the T05a report for the setup):
+earlier run wrote (see the T05a report for the setup). With `--reference`, every backend, `hf` included, is compared
+with that file's `hf` replies; that is also how `hf` with the fast kernels installed is compared with `hf` without:
 
     .venv-vllm/bin/python scripts/bench_throughput.py --backends vllm --reference runs/throughput/<earlier run>.jsonl
 """
@@ -332,7 +333,7 @@ def measure(
     thinking_prompts = prompts[: args.thinking_prompts]
     records = reply_records(common, prompts, replies(llm, prompts, False), False)
     records += reply_records(common, thinking_prompts, replies(llm, thinking_prompts, True), True)
-    if reference is not None and common["backend"] != "hf":
+    if reference is not None:
         result |= equivalence(reference, records, llm)
     hits = [record["hits_at_1"] for record in records if not record["thinking"]]
     return result | {"hits_at_1": sum(hits) / len(hits), "thinking_tokens_per_second": effective_speed(records)}, records
@@ -374,7 +375,8 @@ def main() -> int:
                         except Exception as error:
                             logging.getLogger(__name__).exception("%s %s batch %d failed", model, backend, batch_size)
                             result, records = common | {"error": repr(error)}, []
-                        reference = records if backend == "hf" else reference
+                        if backend == "hf" and args.reference is None:
+                            reference = records
                         result["slow_path"] = any(SLOW_PATH.search(message) for message in capture.messages[seen:])
                         results.append(result)
                         write(*records, {"kind": "result", **result})
