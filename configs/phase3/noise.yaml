@@ -1,0 +1,30 @@
+# P3: distractors as a multiple of the evidence size (D5), without thinking. Analyse it together with P1 (main.yaml), which
+# has the `fill_to_40` level and `no_kg` (no facts, so noise does not change it).
+name: phase3-noise
+description: P3 - noise levels r0 to r8, 5 models without thinking, 3 subgraph seeds.
+
+benchmarks:   # empty = every question of the slice (100 each)
+  BioStrat-QA:
+  HiddenPathQA:
+  ChronoQG:
+
+models:
+  - Qwen/Qwen3.5-0.8B
+  - Qwen/Qwen3.5-2B
+  - Qwen/Qwen3.5-4B
+  - google/gemma-4-E2B-it
+  - {name: google/gemma-4-E4B-it, offload: per_layer_embeddings}
+
+conditions: [edge_list, natural_language_naive, natural_language, json, turtle]
+
+subgraph:
+  seeds: [0, 1, 2]
+  noise: [r0, r0.5, r1, r2, r4, r8]
+
+triple_order: grouped_by_subject   # D18
+
+generation:                        # the same in every phase-3 config; `kgfb analyze` refuses to pool runs that differ
+  backend: hf                      # D21
+  max_new_tokens: 48
+  thinking_max_new_tokens: 4096
+  loop_guard: {enabled: true, min_repeats: 3, max_period: 256, min_span: 24}   # D22

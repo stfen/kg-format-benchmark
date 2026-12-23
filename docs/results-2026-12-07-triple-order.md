@@ -15,7 +15,7 @@ the remaining differences between formats come from syntax alone (RQ2: order × 
 | | |
 | --- | --- |
 | Run folder | `runs/2026-12-07_1619_ordering_bio-hpqa-chrono_300q_qwen0.8b-qwen2b-gemma2b_all` (git-ignored) |
-| Config | [`configs/ordering.yaml`](../configs/ordering.yaml) (`triple_order: grouped_by_subject`) |
+| Config | `configs/ordering.yaml` (removed in phase 3; last in commit `772edb0`) (`triple_order: grouped_by_subject`) |
 | Compared with | `runs/2026-12-07_0954_full_text_nothink_…` (`triple_order: as_built`) |
 | Benchmarks | BioStrat-QA, HiddenPathQA, ChronoQG: the same 100-question slices (sha256 identical in both manifests) |
 | Models | `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `google/gemma-4-E2B-it`, revisions as in the first run, `enable_thinking=False` |

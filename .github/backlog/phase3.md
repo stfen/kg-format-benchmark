@@ -123,6 +123,12 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   float32, three 6k-token prompts) tokens and first-token logits are identical. Confirmed on the stations with a
   12k-token prompt: peak 8.7 GiB for Qwen3.5-4B (OOM before) and 9.4 GiB for Gemma E4B (10.9 before).
 
+## Open questions (from wave 3, 2026-12-23)
+
+- **O15 (T09)** P4 with thinking: Qwen3.5-4B and Gemma E4B, `drop_answer_hop` and `drop_all_evidence`, formats
+  `edge_list`, `natural_language`, `json` (33 GPU hours). The whole grid for the same two models would be about 88.
+  Keep the cut, or run it whole? The user decides before that night.
+
 ## Parked (not planned; the user may come back to it)
 
 - **P-big: a larger model pair.** Gemma 4 12B (`google/gemma-4-12B-it`, 2026-05-23, older than every benchmark) and
@@ -525,7 +531,7 @@ measured on Linux in T05b.
 
 ## T09: Experiment plan and configs
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
   `configs/` (one folder `configs/phase3/`; old presets reduced to smoke, pilot, full), `docs/phase3.md` (plan part)
 - **Brief:** Write `configs/phase3/{pilot,main,main_thinking,noise,ablation}.yaml` with the priorities from the
   Compute budget section. Every config uses `triple_order: grouped_by_subject` (D18). Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
@@ -534,6 +540,14 @@ measured on Linux in T05b.
   commands.
 - **Acceptance:** every config validates (contamination check, all variants, all conditions). The estimates and the
   schedule are in the docs. The DoD is green.
+- **Outcome (2026-12-23):** `configs/phase3/` with `pilot`, `main` (P1), `main_thinking` (P2, seed 0),
+  `main_thinking_seeds` (P5, seeds 1–2), `noise` (P3), `ablation` and `ablation_thinking` (P4); plan, cost and nightly
+  commands in `docs/phase3.md`. About 230 GPU hours after the pilot (15 without thinking), 32 station-nights: six
+  nights with six stations. Differences from the brief: `no_kg` only in the main grid (its prompt never changes); P3 and
+  P4 without thinking use all three seeds at once (14 GPU hours); P4 with thinking is cut to 2 ablations × 3 formats
+  (O15). `scripts/night.sh` takes several models and `SHARD=K/N`. `reasoning`, `ordering` and `full_text_nothink`
+  removed. Every config ran end to end with a fake model (3 questions per benchmark), and `kgfb analyze` pooled the six
+  experiments.
 
 ## T10: Analysis and statistics
 

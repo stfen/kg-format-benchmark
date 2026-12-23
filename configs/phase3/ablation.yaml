@@ -1,0 +1,31 @@
+# P4: part of the evidence left out (D6), without thinking. Analyse it together with P1 (main.yaml), which has the full
+# evidence and `no_kg`.
+name: phase3-ablation
+description: P4 - evidence ablation, 5 models without thinking, 3 subgraph seeds.
+
+benchmarks:   # empty = every question of the slice (100 each)
+  BioStrat-QA:
+  HiddenPathQA:
+  ChronoQG:
+
+models:
+  - Qwen/Qwen3.5-0.8B
+  - Qwen/Qwen3.5-2B
+  - Qwen/Qwen3.5-4B
+  - google/gemma-4-E2B-it
+  - {name: google/gemma-4-E4B-it, offload: per_layer_embeddings}
+
+conditions: [edge_list, natural_language_naive, natural_language, json, turtle]
+
+subgraph:
+  seeds: [0, 1, 2]
+  noise: [fill_to_40]
+  ablation: [drop_answer_hop, drop_first_hop, drop_one_random, drop_all_evidence]
+
+triple_order: grouped_by_subject   # D18
+
+generation:                        # the same in every phase-3 config; `kgfb analyze` refuses to pool runs that differ
+  backend: hf                      # D21
+  max_new_tokens: 48
+  thinking_max_new_tokens: 4096
+  loop_guard: {enabled: true, min_repeats: 3, max_period: 256, min_span: 24}   # D22

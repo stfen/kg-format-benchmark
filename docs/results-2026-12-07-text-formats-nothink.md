@@ -13,7 +13,7 @@ baseline, on three open-answer benchmarks, with three small models in non-thinki
 | | |
 | --- | --- |
 | Run folder | `runs/2026-12-07_0954_full_text_nothink_bio-hpqa-chrono_300q_qwen0.8b-qwen2b-gemma2b_all` (git-ignored) |
-| Config | [`configs/full_text_nothink.yaml`](../configs/full_text_nothink.yaml) |
+| Config | `configs/full_text_nothink.yaml` (removed in phase 3; last in commit `772edb0`) |
 | Benchmarks | BioStrat-QA, HiddenPathQA, ChronoQG: the 100-question slices in `data/slices/` (seed 0) |
 | Models | `Qwen/Qwen3.5-0.8B` (rev `2fc0636`), `Qwen/Qwen3.5-2B` (rev `15852e8`), `google/gemma-4-E2B-it` (rev `4adf157`), all with `enable_thinking=False` |
 | Conditions | `no_kg`, `edge_list`, `natural_language`, `json`, `turtle` |
