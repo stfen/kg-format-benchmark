@@ -46,7 +46,7 @@ from kg_format_benchmark.llm import LLM, Generation
 from kg_format_benchmark.llm.backends import BACKENDS, Backend
 from kg_format_benchmark.llm.batched import left_pad
 from kg_format_benchmark.llm.catalog import DEFAULT_MODELS
-from kg_format_benchmark.llm.huggingface import HuggingFaceLLM, pad_token_id, tokenize_text
+from kg_format_benchmark.llm.huggingface import PREFILL_CHUNK_TOKENS, HuggingFaceLLM, pad_token_id, tokenize_text
 from kg_format_benchmark.llm.vllm_backend import VllmLLM
 from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
@@ -150,6 +150,7 @@ def forced_decode(llm: HuggingFaceLLM, rows: list[list[int]], tokens: int) -> No
             top_p=None,
             top_k=None,
             pad_token_id=pad_id,
+            prefill_chunk_size=PREFILL_CHUNK_TOKENS,
         )
 
 

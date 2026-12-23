@@ -58,6 +58,7 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 | D18 | `triple_order: grouped_by_subject` in **every** phase-3 config, the main grid included. | User, 2026-12-23. JSON and Turtle group by subject anyway, so `as_built` mixes format with order (2026-12-07: the 0.8B Turtle gap to `edge_list` on HiddenPathQA shrinks from 22 to 12 points at equal order). It also puts the main grid's `fill_to_40` on the same footing as the noise curves. The `as_built` run of 2026-12-07 is not directly comparable. |
 | D19 | Backend rule (O9, O10): per (backend, batch size) pair, exact match ≥ 97% on the no-thinking replies and Hits@1 within ±1 point of `hf`. Thinking traces are reported, without a threshold. Replies that depend on the batch composition are accepted within this rule, also after a resume or in a shard; a canary difference then has to be read with this in mind. | User, 2026-12-23. |
 | D20 | vLLM is a reserve only (O11): `hf_batched` is the intended backend for all 5 models. vLLM is measured in T05b and considered only if `hf_batched` is too slow. If it turns out to be unnecessary, **remove it** (backend, tests, bench support, docs). | User, 2026-12-23. vLLM cannot offload E4B's per-layer table (D17), and a campaign uses one backend. |
+| D21 | Backend `hf` (one prompt at a time) for **all** models and experiments; supersedes the `hf_batched` part of D20. Prompts are read in pieces of 2048 tokens (`PREFILL_CHUNK_TOKENS`). | User, 2026-12-23, after T05b: only Gemma E4B at batch 4 passes D19, and it saves only about 25% of the thinking time. One backend keeps the models comparable, and no reply depends on its batch. |
 
 ## Answered questions (2026-12-16)
 
@@ -100,7 +101,7 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
 - **O11 (T05)** vLLM cannot keep Gemma E4B's per-layer table on the CPU (D17), and the card asks for one backend per
   campaign. If vLLM wins, either E4B runs on another backend (breaks "one backend") or vLLM is out. vLLM 0.35 pins
   torch 2.14 (project: ≥ 2.15), so it lives in a separate venv.
-  → **D20**: `hf_batched` for all models; vLLM is a reserve, removed later if not needed.
+  → **D20**: `hf_batched` for all models; vLLM is a reserve, removed later if not needed. After T05b: `hf` (**D21**).
 - **O12 (T07)** Add an `r16` level? `fill_to_40` is ≈ r19 (Bio) / r12 (HPQA) / r3 (Chrono), beyond r8 for two
   benchmarks; T07 recommends keeping D5 and reporting `fill_to_40` at its real ratio.
   → Not added; D5 stays, `fill_to_40` is reported at its real ratio (user).
@@ -116,6 +117,10 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
 - **For T09/T11 (measured 2026-12-23):** ChronoQG prompts at `r8` reach 11.9k tokens (JSON, Qwen tokenizer; 54 of 100
   questions above 4k, 20 above 8k; at most 2.3k at `fill_to_40`). The vLLM context is sized for that; peak VRAM of
   `hf_batched` at `r8` is not covered by the 700-token benchmark of T05b, so the pilot should include such a prompt.
+  Measured the same day with `hf` and a 12k-token prompt: Qwen3.5-4B runs out of memory in the reference kernel of its
+  linear attention, which holds the whole prompt at once. Hence reading in pieces (D21); on Qwen3.5-0.8B (Mac,
+  float32, three 6k-token prompts) tokens and first-token logits are identical. To be confirmed on a station for
+  Qwen3.5-4B and Gemma E4B.
 
 ## Parked (not planned; the user may come back to it)
 
@@ -126,7 +131,7 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   from T02.
 - **P-abstain:** the "answer `unknown`" arm of the ablation (D13).
 
-## Compute budget (order of magnitude; T05 and T11 replace it with measurements)
+## Compute budget (order of magnitude; superseded by the T05b outcome under card T05, T11 refines it)
 
 Main grid with thinking: 300 questions × 5 context conditions × 3 seeds × 5 models, plus `no_kg` once per model, is
 about 24k generations of up to 4096 thinking tokens. At 15.7 tokens/s that is **~600–1000 GPU hours**. Three stations
@@ -348,7 +353,7 @@ station) runs `scripts/bench_throughput.py`, and the scrum master picks the back
 Acceptance below apply to both together; vLLM (d) is implemented in T05a only as an optional dependency group and is
 measured on Linux in T05b.
 
-- **Status:** T05a done, T05b waiting-human · **Agent:** kgfb-worker (T05a), human (T05b) · **Depends:** T02, T04 (Linux: D11)
+- **Status:** done (T05a, T05b) · **Agent:** kgfb-worker (T05a), human (T05b) · **Depends:** T02, T04 (Linux: D11)
   · **Owns:** new `llm/` backend modules, `generation.backend` / `generation.batch_size` in config, new
   `scripts/bench_throughput.py`, `pyproject.toml` optional dependency group
 - **Brief:** 15.7 tokens/s makes the thinking grid infeasible (see Compute budget). On one RTX 4070 Ti, measure
@@ -373,6 +378,32 @@ measured on Linux in T05b.
   windows of `batch_size × 4` units in D8 order to `generate_batch`. Extra `fast-kernels` (flash-linear-attention,
   Linux); `causal-conv1d` by hand. MPS smoke: `hf` vs `hf_batched` 3/3 identical; transformers logs the slow path
   for Qwen3.5 without the kernels. Open: O9–O11.
+- **Outcome T05b (2026-12-23, RTX 4070 Ti 12 GB, one model per station):** backend `hf` (D21). 200 no-thinking and 30
+  thinking slice prompts per model; tokens/s for a 700-token prompt and 4096 forced tokens; peak VRAM as allocated by
+  torch in that test. OOM = out of memory. The fast kernels (b) and vLLM (d) were not measured.
+
+  | Model | `hf` tokens/s | `hf` peak GiB | Batch 4: exact / Hits@1 / tokens/s | Batch 8 | Batch 16 |
+  | --- | --- | --- | --- | --- | --- |
+  | Qwen3.5-0.8B | 81 | 1.5 | 90.0% / +1.5 / 314 | 90.0% / +2.5 / 616 | OOM |
+  | Qwen3.5-2B | 75 | 3.6 | 92.5% / 0.0 / 278 | 90.0% / 0.0 / 494 | OOM |
+  | Qwen3.5-4B | 43 | 8.2 | OOM | OOM | OOM |
+  | Gemma 4 E2B | 52 | 8.7 | 95.5% / 0.0 / 199 | OOM | OOM |
+  | Gemma 4 E4B (offload) | 34 | 8.8 | **97.5% / 0.0** / 126 | OOM | OOM |
+
+  Thinking with `hf` (30 prompts, so rough): the hours are for the main grid, 1800 units for one seed (`no_kg`
+  included) and 4800 for three. Without thinking, three seeds take at most 0.5 h per model.
+
+  | Model | s per unit | 1 seed | 3 seeds | Stopped by loop guard / budget |
+  | --- | --- | --- | --- | --- |
+  | Qwen3.5-0.8B | 19.8 | 10 h | 26 h | 22 / 5 of 30 |
+  | Qwen3.5-2B | 36.0 | 18 h | 48 h | 20 / 8 of 30 |
+  | Qwen3.5-4B | 52.8 | 26 h | 70 h | 9 / 7 of 30 |
+  | Gemma 4 E2B | 11.4 | 6 h | 15 h | 0 / 0 of 30 |
+  | Gemma 4 E4B | 16.6 | 8 h | 22 h | 0 / 0 of 30 |
+  | All | | 68 h | 182 h | |
+
+  `check_offload.py` (D17): 0 of 262144 token ids differ, peak 8.99 GiB. Found on the way: Gemma failed on CUDA,
+  because `transformers` took the image encoder's CPU for the model's device (fixed in PR #16).
 - **T05b commands** (Linux RTX 4070 Ti station; run the smoke lines first):
 
   ```bash
