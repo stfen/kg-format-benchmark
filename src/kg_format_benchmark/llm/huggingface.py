@@ -42,6 +42,10 @@ from kg_format_benchmark.llm.reasoning_split import (
 from kg_format_benchmark.prompts import Prompt
 
 DEFAULT_MAX_NEW_TOKENS = 48
+# Prompts are read in pieces of this many tokens, so that peak memory does not grow with the prompt: Qwen3.5-4B
+# cannot read a 12k-token prompt at once on a 12 GB GPU. Shorter prompts are one piece, as without this setting. A
+# multiple of 64, the piece size of Qwen's linear attention, so its pieces stay the same.
+PREFILL_CHUNK_TOKENS = 2048
 # Some chat templates (Llama 3.x) write "Today Date: <date of the run>" into the system message, which
 # changes the prompt, and so greedy replies, from day to day. Templates that read `date_string` use this
 # fixed date instead (the Llama 3.x template's own fallback); other templates ignore it.
@@ -214,6 +218,7 @@ class HuggingFaceLLM(LLM):
                 eos_token_id=sorted(stop_ids),
                 pad_token_id=pad_token_id(self._tokenizer),
                 stopping_criteria=StoppingCriteriaList([loop_criteria]) if loop_criteria else None,
+                prefill_chunk_size=PREFILL_CHUNK_TOKENS,
             )
         return output[:, input_ids.shape[1] :]
 

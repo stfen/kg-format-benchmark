@@ -11,6 +11,7 @@ from kg_format_benchmark.llm.base import LLM, Generation
 from kg_format_benchmark.llm.catalog import DEFAULT_MODELS, KNOWN_MODELS
 from kg_format_benchmark.llm.huggingface import (
     CHAT_TEMPLATE_DATE,
+    PREFILL_CHUNK_TOKENS,
     HuggingFaceLLM,
     chat_messages,
     pad_token_id,
@@ -236,6 +237,65 @@ def test_offloaded_per_layer_embeddings_give_the_same_greedy_tokens():
         expected = reference.generate(prompt, max_new_tokens=12, do_sample=False)  # pyright: ignore[reportCallIssue]
         produced = offloaded.generate(prompt, max_new_tokens=12, do_sample=False)  # pyright: ignore[reportCallIssue]
     assert torch.equal(produced, expected)
+
+
+def tiny_qwen3_5():
+    """A randomly initialised two-layer Qwen3.5 text model: one linear and one full attention layer."""
+    from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
+
+    config = Qwen3_5TextConfig(
+        vocab_size=64,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=2,
+        num_key_value_heads=1,
+        head_dim=16,
+        linear_key_head_dim=16,
+        linear_value_head_dim=16,
+        linear_num_key_heads=2,
+        linear_num_value_heads=2,
+        layer_types=["linear_attention", "full_attention"],
+    )
+    torch.manual_seed(0)
+    return Qwen3_5ForCausalLM(config).eval()
+
+
+@pytest.mark.parametrize("build_model", [tiny_gemma4, tiny_qwen3_5])
+@pytest.mark.parametrize("padding", [0, 70])  # left padding of the first row, as in `hf_batched`
+def test_reading_a_prompt_in_pieces_gives_the_same_reply(build_model, padding):
+    model = build_model()
+    prompts = torch.randint(1, 64, (2, 300), generator=torch.Generator().manual_seed(0))
+    attention_mask = torch.ones_like(prompts)
+    prompts[0, :padding], attention_mask[0, :padding] = 0, 0
+    whole, pieces = (
+        model.generate(
+            prompts,
+            attention_mask=attention_mask,
+            max_new_tokens=8,
+            do_sample=False,
+            pad_token_id=0,
+            prefill_chunk_size=chunk_size,
+            return_dict_in_generate=True,
+            output_logits=True,
+        )
+        for chunk_size in (None, 128)
+    )
+    assert torch.equal(whole.sequences, pieces.sequences)
+    assert torch.allclose(torch.stack(whole.logits), torch.stack(pieces.logits), atol=1e-4)
+
+
+def test_generation_reads_long_prompts_in_pieces():
+    llm = object.__new__(HuggingFaceLLM)
+    llm._tokenizer = SimpleNamespace(pad_token_id=0, eos_token_id=63)  # pyright: ignore[reportAttributeAccessIssue]
+    llm._model = tiny_qwen3_5()
+    lengths: list[int] = []
+    llm._model.model.register_forward_pre_hook(
+        lambda _module, _inputs, kwargs: lengths.append(kwargs["input_ids"].shape[1]), with_kwargs=True
+    )
+    prompt = torch.ones((1, PREFILL_CHUNK_TOKENS + 100), dtype=torch.long)
+    llm._greedy(prompt, torch.ones_like(prompt), 2, {63}, None)
+    assert lengths[:2] == [PREFILL_CHUNK_TOKENS, 100]
 
 
 def tiny_multimodal_gemma4():
