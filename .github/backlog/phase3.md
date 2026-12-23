@@ -127,7 +127,9 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
 
 - **O15 (T09)** P4 with thinking: Qwen3.5-4B and Gemma E4B, `drop_answer_hop` and `drop_all_evidence`, formats
   `edge_list`, `natural_language`, `json` (33 GPU hours). The whole grid for the same two models would be about 88.
-  Keep the cut, or run it whole? The user decides before that night.
+  Keep the cut, or run it whole?
+  → Keep the cut (user, 2026-12-23). A left-out ablation or format can be added later as its own config, without
+  repeating units, if P4 without thinking shows that it matters.
 
 ## Parked (not planned; the user may come back to it)
 
