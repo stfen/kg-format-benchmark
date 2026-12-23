@@ -84,11 +84,11 @@ conditions = 45 generations.
 uv run kgfb run configs/pilot.yaml
 ```
 
-**7. Reasoning.** `configs/reasoning.yaml` runs the same models with thinking off and on. Thinking
+**7. Reasoning.** `configs/phase3/main_thinking.yaml` runs all five models with thinking on. Thinking
 replies can be up to 4096 tokens long, so try a few questions first:
 
 ```bash
-uv run kgfb run configs/reasoning.yaml --limit 5
+uv run kgfb run configs/phase3/main_thinking.yaml --limit 5
 ```
 
 **8. Run the full experiment.** Every slice question × three models with and without thinking × all five
@@ -145,14 +145,14 @@ question together, so a partial night leaves complete paired blocks. A prompt th
 of every session 8 fixed prompts are answered without thinking and compared with the first session's replies
 (`canary/`); a difference is logged and kept in the session manifest.
 
-`scripts/night.sh RUN_DIR CONFIG MODEL_KEY` runs `uv sync --frozen` into a Python environment on the local
+`scripts/night.sh RUN_DIR CONFIG MODEL_KEY...` runs `uv sync --frozen` into a Python environment on the local
 disk (`/var/tmp/$USER/kgfb`, or `KGFB_LOCAL`), keeps the Hugging Face cache there too (`HF_HOME`), then runs
-`kgfb run CONFIG --run-dir RUN_DIR --models MODEL_KEY --until 07:30` (or `UNTIL`) and logs to
+`kgfb run CONFIG --run-dir RUN_DIR --models MODEL_KEY... --until 07:30` (or `UNTIL`; with `SHARD=K/N` also `--shard K/N`) and logs to
 `RUN_DIR/logs/`. In `crontab -e` on each station, with its own model:
 
 ```crontab
 # m h  dom mon dow  command
-0  20  *   *   *    /shared/kg-format-benchmark/scripts/night.sh /shared/runs/reasoning configs/reasoning.yaml qwen2b-think
+0  20  *   *   *    /shared/kg-format-benchmark/scripts/night.sh /shared/runs/main_thinking configs/phase3/main_thinking.yaml qwen2b-think
 30 7   *   *   *    pkill -TERM -f 'bin/kgfb run' || true
 ```
 
@@ -161,18 +161,18 @@ and config. The 07:30 line is a backstop: the session normally pauses before 07:
 is still running then, it finishes that unit and pauses. Follow the run from any station:
 
 ```bash
-uv run kgfb status /shared/runs/reasoning
+uv run kgfb status /shared/runs/main_thinking
 ```
 
-To split one model over several stations, give each `--shard K/N` (`kgfb run` directly; each shard has its own
-lock). Run folders made on machines without a shared file system are combined with `kgfb merge`.
+To split one model over several stations, give each `SHARD=K/N scripts/night.sh …` (`--shard K/N` for `kgfb run`; each
+shard has its own lock). Keep N the same until the model is finished: shards of different N overlap. The plan of the
+phase-3 nights is in [docs/phase3.md](docs/phase3.md). Run folders made on machines without a shared file system are combined with `kgfb merge`.
 
 ## Experiments
 
 An experiment is a YAML file in `configs/`. Presets: `smoke.yaml` (sanity check), `pilot.yaml`
-(one question per benchmark), `reasoning.yaml` (thinking off vs on), `ordering.yaml` (every format in
-the subject-grouped order), `full.yaml` (everything, and every available option),
-`full_text_nothink.yaml` (everything without thinking).
+(one question per benchmark), `full.yaml` (everything, and every available option), and the phase-3
+experiments in `configs/phase3/` ([docs/phase3.md](docs/phase3.md)).
 
 ```yaml
 name: turtle-vs-json
@@ -402,7 +402,7 @@ src/kg_format_benchmark/
   analysis/      statistics of finished runs (kgfb analyze): CIs, paired tests, regression, ranks, noise, replies
   cli/           command-line arguments (parser.py) and what each command does (commands.py)
   main.py        entry point: parse the command line, call the command's handler
-configs/         experiment presets: smoke, pilot, reasoning, ordering, full
+configs/         experiment presets: smoke, pilot, full; phase3/ holds the phase-3 experiments
 docs/            project notes: migration from the proof of concept, second phase, HiddenPathQA conversion
 legacy/          the proof of concept (reference only)
 ```

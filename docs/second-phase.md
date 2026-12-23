@@ -103,7 +103,7 @@ extra field; summaries and `kgfb show` ignore it.
 | --- | --- | --- |
 | `relation_label` cut free-text relations at the last `.` | Only dotted ids of the form `word.word…` are cut | Changes 4 LatamQA triples (disabled benchmark); none of the open benchmarks |
 | Turtle IRIs collided (`Hooker's` and `Hooker s` → `ex:Hooker_s`) | Lossless local names: space → `_`, Turtle-escapable characters (including `_`) get a backslash (`ex:Hooker\'s`, `ex:snake\_case`), others are percent-encoded | Turtle text changes for names with punctuation; scoring still normalizes `ex:Hooker\'s` to `hooker s` |
-| JSON/Turtle grouping changed fact order as well as format | New `triple_order: grouped_by_subject` gives every format the grouped order; `configs/ordering.yaml` | Default `as_built` keeps old prompts identical |
+| JSON/Turtle grouping changed fact order as well as format | New `triple_order: grouped_by_subject` gives every format the grouped order; `configs/ordering.yaml` (removed in phase 3) | Default `as_built` keeps old prompts identical |
 | Comma-separated replies (`Syria, Algeria`) read as one answer | Without the `\|` separator, a reply is split on commas unless the whole reply is a gold answer or alias (`Washington, D.C.` stays whole) | Can raise scores of replies that ignored the separator |
 | No answer aliases | Section 4 | New `*_alias` scores; strict scores unchanged |
 | BioStrat stratification assumed hops numbered from 1 | The remainder goes to the lowest hop counts by rank | Same slice for the current data |

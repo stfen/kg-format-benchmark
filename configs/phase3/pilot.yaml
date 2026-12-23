@@ -1,0 +1,35 @@
+# T11: one night on two stations before the experiments. The first 10 questions per benchmark, all 10 model
+# configs, seed 0. Its replies are not pooled with the experiments: the loop guard and backend are frozen after it.
+name: phase3-pilot
+description: Pilot - 10 questions per benchmark, 5 models with and without thinking, main grid, seed 0.
+
+benchmarks:
+  BioStrat-QA: {limit: 10}
+  HiddenPathQA: {limit: 10}
+  ChronoQG: {limit: 10}
+
+models:
+  - Qwen/Qwen3.5-0.8B
+  - Qwen/Qwen3.5-2B
+  - Qwen/Qwen3.5-4B
+  - google/gemma-4-E2B-it
+  - {name: google/gemma-4-E4B-it, offload: per_layer_embeddings}
+  - {name: Qwen/Qwen3.5-0.8B, thinking: true}
+  - {name: Qwen/Qwen3.5-2B, thinking: true}
+  - {name: Qwen/Qwen3.5-4B, thinking: true}
+  - {name: google/gemma-4-E2B-it, thinking: true}
+  - {name: google/gemma-4-E4B-it, thinking: true, offload: per_layer_embeddings}
+
+conditions: [no_kg, edge_list, natural_language_naive, natural_language, json, turtle]
+
+subgraph:
+  seeds: [0]
+  noise: [fill_to_40]
+
+triple_order: grouped_by_subject   # D18
+
+generation:                        # the same in every phase-3 config; `kgfb analyze` refuses to pool runs that differ
+  backend: hf                      # D21
+  max_new_tokens: 48
+  thinking_max_new_tokens: 4096
+  loop_guard: {enabled: true, min_repeats: 3, max_period: 256, min_span: 24}   # D22

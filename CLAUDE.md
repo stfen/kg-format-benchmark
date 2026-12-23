@@ -106,7 +106,7 @@ fall back to prepending it to the user message. Free APIs are a secondary, black
 
 ```
 src/kg_format_benchmark/   new implementation (uv project, Python 3.13); see README.md for layout and usage
-configs/                   experiment presets (YAML): smoke, pilot, reasoning, ordering, full – run with `uv run kgfb run <config>`
+configs/                   experiment presets (YAML): smoke, pilot, full; phase3/ = the phase-3 experiments (docs/phase3.md) – run with `uv run kgfb run <config>`
 runs/                      run folders (git-ignored): config, manifest, prompts, predictions, summaries, log
 legacy/                    proof-of-concept code and exploration-phase outputs (reference only)
   prompt.md                original research brief for the exploration phase

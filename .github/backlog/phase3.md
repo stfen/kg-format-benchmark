@@ -59,6 +59,7 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 | D19 | Backend rule (O9, O10): per (backend, batch size) pair, exact match ≥ 97% on the no-thinking replies and Hits@1 within ±1 point of `hf`. Thinking traces are reported, without a threshold. Replies that depend on the batch composition are accepted within this rule, also after a resume or in a shard; a canary difference then has to be read with this in mind. | User, 2026-12-23. |
 | D20 | vLLM is a reserve only (O11): `hf_batched` is the intended backend for all 5 models. vLLM is measured in T05b and considered only if `hf_batched` is too slow. If it turns out to be unnecessary, **remove it** (backend, tests, bench support, docs). | User, 2026-12-23. vLLM cannot offload E4B's per-layer table (D17), and a campaign uses one backend. |
 | D21 | Backend `hf` (one prompt at a time) for **all** models and experiments; supersedes the `hf_batched` part of D20. Prompts are read in pieces of 2048 tokens (`PREFILL_CHUNK_TOKENS`). | User, 2026-12-23, after T05b: only Gemma E4B at batch 4 passes D19, and it saves only about 25% of the thinking time. One backend keeps the models comparable, and no reply depends on its batch. |
+| D22 | The loop guard keeps its settings: thinking is cut at 3 back-to-back copies of a block (period ≤ 256 tokens, span ≥ 24). | Measured 2026-12-23 at the user's request (`scripts/check_loop_guard.py`): the 51 looped `hf` prompts of T05b (Qwen 0.8B 22, 2B 20, 4B 9) answered again without the guard, up to 4096 tokens. **None closed its thinking**; Hits@1 23 with the guard, 22 without (0 gained, 1 lost). Replayed on these traces, 4 to 20 copies give no more hits, only longer thinking. With 0 of 51, up to about 6% of loops could still end on their own (95% bound). |
 
 ## Answered questions (2026-12-16)
 
@@ -119,8 +120,16 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   `hf_batched` at `r8` is not covered by the 700-token benchmark of T05b, so the pilot should include such a prompt.
   Measured the same day with `hf` and a 12k-token prompt: Qwen3.5-4B runs out of memory in the reference kernel of its
   linear attention, which holds the whole prompt at once. Hence reading in pieces (D21); on Qwen3.5-0.8B (Mac,
-  float32, three 6k-token prompts) tokens and first-token logits are identical. To be confirmed on a station for
-  Qwen3.5-4B and Gemma E4B.
+  float32, three 6k-token prompts) tokens and first-token logits are identical. Confirmed on the stations with a
+  12k-token prompt: peak 8.7 GiB for Qwen3.5-4B (OOM before) and 9.4 GiB for Gemma E4B (10.9 before).
+
+## Open questions (from wave 3, 2026-12-23)
+
+- **O15 (T09)** P4 with thinking: Qwen3.5-4B and Gemma E4B, `drop_answer_hop` and `drop_all_evidence`, formats
+  `edge_list`, `natural_language`, `json` (33 GPU hours). The whole grid for the same two models would be about 88.
+  Keep the cut, or run it whole?
+  → Keep the cut (user, 2026-12-23). A left-out ablation or format can be added later as its own config, without
+  repeating units, if P4 without thinking shows that it matters.
 
 ## Parked (not planned; the user may come back to it)
 
@@ -524,7 +533,7 @@ measured on Linux in T05b.
 
 ## T09: Experiment plan and configs
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
   `configs/` (one folder `configs/phase3/`; old presets reduced to smoke, pilot, full), `docs/phase3.md` (plan part)
 - **Brief:** Write `configs/phase3/{pilot,main,main_thinking,noise,ablation}.yaml` with the priorities from the
   Compute budget section. Every config uses `triple_order: grouped_by_subject` (D18). Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
@@ -533,6 +542,14 @@ measured on Linux in T05b.
   commands.
 - **Acceptance:** every config validates (contamination check, all variants, all conditions). The estimates and the
   schedule are in the docs. The DoD is green.
+- **Outcome (2026-12-23):** `configs/phase3/` with `pilot`, `main` (P1), `main_thinking` (P2, seed 0),
+  `main_thinking_seeds` (P5, seeds 1–2), `noise` (P3), `ablation` and `ablation_thinking` (P4); plan, cost and nightly
+  commands in `docs/phase3.md`. About 230 GPU hours after the pilot (15 without thinking), 32 station-nights: six
+  nights with six stations. Differences from the brief: `no_kg` only in the main grid (its prompt never changes); P3 and
+  P4 without thinking use all three seeds at once (14 GPU hours); P4 with thinking is cut to 2 ablations × 3 formats
+  (O15). `scripts/night.sh` takes several models and `SHARD=K/N`. `reasoning`, `ordering` and `full_text_nothink`
+  removed. Every config ran end to end with a fake model (3 questions per benchmark), and `kgfb analyze` pooled the six
+  experiments.
 
 ## T10: Analysis and statistics
 
