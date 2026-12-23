@@ -51,11 +51,13 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 | D8 | Runs: one model per station per night (the model is loaded once). Within a model, the order is round-robin over benchmarks, question by question, with all variants × conditions of a question together. A partial night therefore still gives complete paired blocks. `--until` stops cleanly before the deadline. Identical prompts are generated once per model. | Night-time, multi-station operation. Paired statistics need complete blocks. |
 | D9 | Lint: a ruff rule set agreed in T01 plus pyright `standard` (Pylance uses pyright) in `pyproject.toml`. Both are clean on `src` and `tests`. | User decision ("ruff and Pylance"). |
 | D10 | Template rendering rules for T08b. (a) ChronoQG: `start == end` → `template_point`, `start != end` → `template_time`, no time → `template`. A triple with only one time field is a `verbalization check` error. (b) If the name in the last placeholder ends with `.` and the template ends with that placeholder followed by `.`, the template's final period is dropped (no `..`). Names stay verbatim. (c) BioStrat-QA keeps the neutral "One of {head} and {tail} …" form for relations that PrimeKG stores in both directions. Choosing a direction from entity types would add information that the triple does not carry. | From the T08a report. All three keep "every fact present, nothing added" checkable. |
-
 | D11 | Stations run **Linux** (O1). Night scheduling uses cron and `scripts/night.sh` only, with no Windows wrapper. vLLM is allowed as a T05 candidate. | User answer, 2026-12-16. |
 | D12 | The stations share a file system (O2), so all stations of a campaign write into **one run folder**. Concurrent appends to one file are not safe on network file systems, so each session writes its own `predictions/<host>-<session>.jsonl`. Readers take the union by work-unit key. A station claims a model by creating `locks/<model key>.lock` atomically (`O_CREAT \| O_EXCL`). The lock holds the host, the pid and a heartbeat that is refreshed every minute. A lock whose heartbeat is older than 10 minutes is stale. `kgfb merge` remains only for run folders copied from elsewhere. Each station keeps its own Hugging Face cache (`HF_HOME` on a local disk). The slices and aliases are read from the shared repo. | Because of the shared file system, no copying step is needed, and parallel stations never write to the same file. |
 | D13 | Ablation with an "answer `unknown`" instruction (O3, the user is undecided): it is **not** in the plan. The main ablation keeps the main-grid prompt, so it stays comparable with the other experiments, and D6's reply classes already separate parametric answers from copied context. The scrum master raises it again after the P4 results, if many `outside` answers suggest that models invent answers rather than abstain. | It is a different prompt, so it would be a separate experiment with its own budget. |
 | D14 | Untracked `pipeline/`, `docs/benchmarks.md` and `docs/pipeline-and-results.md` (O4): **never touch them**. Never stage, move or delete them. The user will remove them. | User answer, 2026-12-16. |
+| D18 | `triple_order: grouped_by_subject` in **every** phase-3 config, the main grid included. | User, 2026-12-23. JSON and Turtle group by subject anyway, so `as_built` mixes format with order (2026-12-07: the 0.8B Turtle gap to `edge_list` on HiddenPathQA shrinks from 22 to 12 points at equal order). It also puts the main grid's `fill_to_40` on the same footing as the noise curves. The `as_built` run of 2026-12-07 is not directly comparable. |
+| D19 | Backend rule (O9, O10): per (backend, batch size) pair, exact match ≥ 97% on the no-thinking replies and Hits@1 within ±1 point of `hf`. Thinking traces are reported, without a threshold. Replies that depend on the batch composition are accepted within this rule, also after a resume or in a shard; a canary difference then has to be read with this in mind. | User, 2026-12-23. |
+| D20 | vLLM is a reserve only (O11): `hf_batched` is the intended backend for all 5 models. vLLM is measured in T05b and considered only if `hf_batched` is too slow. If it turns out to be unnecessary, **remove it** (backend, tests, bench support, docs). | User, 2026-12-23. vLLM cannot offload E4B's per-layer table (D17), and a campaign uses one backend. |
 
 ## Answered questions (2026-12-16)
 
@@ -85,6 +87,35 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   compares the offloaded lookup with the GPU lookup bit for bit for every token id (a lookup and one bf16 multiply,
   so it must match), instead of whole replies against a CPU model. QAT only if T11 shows an OOM at 4.8k tokens; it is
   then reported as a separate model.
+
+## Open questions (from wave 2, 2026-12-22; settled with the user on 2026-12-23)
+
+- **O9 (T05)** Selection rule: does "exact match ≥ 97% and Hits@1 within ±1 point" apply per (backend, batch size)?
+  Is there a threshold for thinking traces (first diverging token), or are they only reported?
+  → **D19**: per pair; traces only reported.
+- **O10 (T05)** Batch composition: with `hf_batched`, a reply can depend on which prompts share its batch (padding,
+  kernels). A resumed or sharded session forms other windows, so the same unit may get another reply, and the T03
+  canary may report drift. Accept within the O9 threshold, or require batch-invariant output?
+  → **D19**: accepted within the threshold.
+- **O11 (T05)** vLLM cannot keep Gemma E4B's per-layer table on the CPU (D17), and the card asks for one backend per
+  campaign. If vLLM wins, either E4B runs on another backend (breaks "one backend") or vLLM is out. vLLM 0.35 pins
+  torch 2.14 (project: ≥ 2.15), so it lives in a separate venv.
+  → **D20**: `hf_batched` for all models; vLLM is a reserve, removed later if not needed.
+- **O12 (T07)** Add an `r16` level? `fill_to_40` is ≈ r19 (Bio) / r12 (HPQA) / r3 (Chrono), beyond r8 for two
+  benchmarks; T07 recommends keeping D5 and reporting `fill_to_40` at its real ratio.
+  → Not added; D5 stays, `fill_to_40` is reported at its real ratio (user).
+- **O13 (T08v)** Odd source directions kept verbatim (HPQA `debut participant`, `possible treatment`); ChronoQG
+  `child` with a year reads "was a parent of X in 1884". Leave, or adjust the template wording?
+  → Left as is: 6 triples in all, only in distractor pools, none in evidence.
+- **O14 (analysis)** Old phase-2 runs contain `natural_language` from the naive renderer; `kgfb analyze` labels it
+  `natural_language`. Only matters if old runs are pooled with new ones (README notes it).
+  → Old runs are not pooled with phase-3 runs.
+- **Found and fixed 2026-12-23:** `triple_order` is not in the work-unit key, so `kgfb analyze` on an `as_built` and a
+  `grouped_by_subject` run silently kept the first row of each shared unit. `analyze` now refuses such run folders,
+  and those that differ in decoding settings or input files (PR #15 review).
+- **For T09/T11 (measured 2026-12-23):** ChronoQG prompts at `r8` reach 11.9k tokens (JSON, Qwen tokenizer; 54 of 100
+  questions above 4k, 20 above 8k; at most 2.3k at `fill_to_40`). The vLLM context is sized for that; peak VRAM of
+  `hf_batched` at `r8` is not covered by the 700-token benchmark of T05b, so the pilot should include such a prompt.
 
 ## Parked (not planned; the user may come back to it)
 
@@ -133,7 +164,7 @@ Readers              summary/show/analyze accept records without these fields (o
 | --- | --- | --- |
 | 0 | T01 (alone in the code) · T08a (data only) | T01, then T08a |
 | 1 | T02 · T04 · T06 · T03 | T02 → T04 → T06 → T03 |
-| 2 | T05 · T07 · T08b · T10 | T05 → T08b → T07 → T10 |
+| 2 | T08v (data) · T07 · T10, then T08b · T05a; T05b (human) | T08v → T07 → T10 → T08b → T05a |
 | 3 | T09 → T11 (human) → T12 | – |
 
 ### Wave 1 plan (2026-12-22)
@@ -150,6 +181,26 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   "not measured" and move to T05/T11.
 - **Result:** wave 1 done on 2026-12-22 (T02 `cbfcec6`, T04 `dd70bfd`, T06 `04a18b4`, T03 `67c5b0c`; DoD green,
   344 tests). Next: wave 2 (T05 needs a GPU station; T08b, T07, T10 can run here).
+  Merged to `origin/main` as PR #14 (`7152273`, squash), together with D16/D17 and the Copilot review fixes.
+
+### Wave 2 plan (2026-12-22)
+
+Base: `main` at `7152273`. Worktrees and symlinks as in wave 1. At most 3 cards at once.
+
+- **Coverage gap found while planning:** the v2 distractor pools use relations the T08a templates never saw.
+  BioStrat-QA 18/18 covered; HiddenPathQA 481 relations in evidence + pools, **158 without a template**; ChronoQG
+  118, **46 without a template**. That is the new data card T08v, which T08b's check depends on.
+- **Round A (parallel):** T08v (verbalizer, data only: `data/verbalization/*.yaml`), T07 (noise audit), T10
+  (analysis). T07 and T10 both create the `analysis/` package: T10 owns `analysis/__init__.py`; T07 adds only
+  `analysis/noise.py` and its CLI command. Both add one CLI command each (small, additive; conflicts at merge only).
+- **Round B:** T08b after T08v is merged (its check must report 0 problems), and T05a in parallel (disjoint files:
+  `llm/` backends vs `models/formats/`).
+- **Human, needs the RTX 4070 Ti station:** T05b (throughput and equivalence measurements with the T05a script),
+  plus `scripts/check_offload.py` (D17). These two gate T09's compute estimates and T11.
+- The worker instructions no longer ask for a `Co-authored-by` trailer (user preference: commits are the user's).
+- **Result:** wave 2 done on 2026-12-22 on branch `feat/phase3-wave2` (T08v `e9e6486`, T07 `7701e7e`, T10 `ea2f87c`,
+  T08b `bbc6ac7`, noise-audit fix `1555903`, T05a `cd23c37`; DoD green, 481 tests). Waiting for the station: T05b
+  and `check_offload.py`. Open: O9–O14 (decide together when planning wave 3).
 
 ---
 
@@ -291,7 +342,13 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 
 ## T05: Throughput gate
 
-- **Status:** todo · **Agent:** kgfb-worker, plus a human for GPU measurements · **Depends:** T02, T04 (Linux: D11)
+Split on 2026-12-22, because the development machine has no CUDA: **T05a** (worker, here) builds the backends, the
+benchmark script and the equivalence harness and tests them with a fake model; **T05b** (human, on an RTX 4070 Ti
+station) runs `scripts/bench_throughput.py`, and the scrum master picks the backend from its table. The Brief and
+Acceptance below apply to both together; vLLM (d) is implemented in T05a only as an optional dependency group and is
+measured on Linux in T05b.
+
+- **Status:** T05a done, T05b waiting-human · **Agent:** kgfb-worker (T05a), human (T05b) · **Depends:** T02, T04 (Linux: D11)
   · **Owns:** new `llm/` backend modules, `generation.backend` / `generation.batch_size` in config, new
   `scripts/bench_throughput.py`, `pyproject.toml` optional dependency group
 - **Brief:** 15.7 tokens/s makes the thinking grid infeasible (see Compute budget). On one RTX 4070 Ti, measure
@@ -310,6 +367,30 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 - **Acceptance:** `scripts/bench_throughput.py` reproduces the table. The table and the chosen backend go into the
   card outcome and `docs/phase3.md`. The new backend passes the existing LLM tests with a fake model. The DoD is
   green.
+- **Outcome T05a:** merged in `cd23c37`. `generation.backend: hf | hf_batched | vllm` (default `hf`) and
+  `generation.batch_size`; `hf_batched` (left padding, length groups, per-row budget forcing and loop guard);
+  `vllm` (prefix caching, loop check every 256 tokens) in a separate venv (vLLM 0.35 pins torch 2.14); runner hands
+  windows of `batch_size × 4` units in D8 order to `generate_batch`. Extra `fast-kernels` (flash-linear-attention,
+  Linux); `causal-conv1d` by hand. MPS smoke: `hf` vs `hf_batched` 3/3 identical; transformers logs the slow path
+  for Qwen3.5 without the kernels. Open: O9–O11.
+- **T05b commands** (Linux RTX 4070 Ti station; run the smoke lines first):
+
+  ```bash
+  uv sync
+  uv run python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B --batch-sizes 4 --plain-prompts 8 --thinking-prompts 2 --output runs/throughput/smoke.jsonl
+  uv run python scripts/bench_throughput.py --output runs/throughput/a-c.jsonl                        # (a) hf + (c) hf_batched 4/8/16
+  uv sync --extra fast-kernels && uv pip install causal-conv1d --no-build-isolation                    # (b), needs nvcc
+  uv run --extra fast-kernels python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B Qwen/Qwen3.5-2B Qwen/Qwen3.5-4B \
+      --backends hf hf_batched --reference runs/throughput/a-c.jsonl --output runs/throughput/b-fast.jsonl
+  uv sync
+  uv venv ~/venvs/kgfb-vllm --python 3.13                                                              # (d)
+  VIRTUAL_ENV=~/venvs/kgfb-vllm uv pip install vllm==0.35.0 pandas
+  VIRTUAL_ENV=~/venvs/kgfb-vllm uv pip install --no-deps -e .
+  ~/venvs/kgfb-vllm/bin/python scripts/bench_throughput.py --models Qwen/Qwen3.5-0.8B --backends vllm --batch-sizes 4 \
+      --plain-prompts 8 --thinking-prompts 2 --reference runs/throughput/a-c.jsonl --output runs/throughput/d-smoke.jsonl
+  ~/venvs/kgfb-vllm/bin/python scripts/bench_throughput.py --backends vllm --reference runs/throughput/a-c.jsonl --output runs/throughput/d-vllm.jsonl
+  uv run python scripts/check_offload.py                                                               # D17
+  ```
 
 ## T06: Slices v2: evidence, seeds, noise and ablation variants
 
@@ -347,7 +428,7 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 
 ## T07: Noise audit (measurement)
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T06 · **Owns:** new `analysis/noise.py`,
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T06 · **Owns:** new `analysis/noise.py`,
   `kgfb noise-audit` in `cli/` (small, additive), `docs/noise-audit.md`
 - **Brief:** Measure how much noise the current setup adds, per benchmark and per hop count: \|E\|, \|D\| and the
   noise share \|D\|/\|S\| at `fill_to_40`; the share of nearby vs fallback distractors; distractors that name a gold
@@ -358,6 +439,10 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   levels cover the realistic range.
 - **Acceptance:** `uv run kgfb noise-audit` regenerates the tables in `docs/noise-audit.md` deterministically. The DoD
   is green.
+- **Outcome:** merged in `7701e7e`; after T08b the audit renders the templated `natural_language` too (`1555903`).
+  Noise share at `fill_to_40` ≈ 95% (Bio), 92% (HPQA), 69% (Chrono); HPQA's shipped candidate paths are far noisier
+  (|D|/|E| ≈ 300), ChronoQG's evidence already contains ruled-out candidates (≥ 56% noise at `r0`). Recommendation:
+  keep D5; `r16` is open (O12).
 
 ## T08a: Natural-language templates (data)
 
@@ -373,10 +458,24 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 - **Acceptance:** 0 relations without a template. Every template inserts `{head}` and `{tail}` once and verbatim.
   The self-review counts are reported (100 sentences per benchmark, 0 `wrong`).
 
+## T08v: Templates for the relations of the v2 distractor pools (data)
+
+- **Status:** done · **Agent:** verbalizer · **Depends:** T06, T08a · **Owns:** `data/verbalization/*.yaml`
+- **Outcome:** merged in `e9e6486` (branch commit `398d9cd`). +158 HiddenPathQA, +46 ChronoQG relations (each with
+  the time forms); check 0 missing / 0 violations over 36k evidence + pool triples; self-review of new relations:
+  HPQA 95 ok / 5 awkward / 0 wrong, ChronoQG 96/4/0. Open: O13.
+- **Brief:** Follow the verbalizer agent's procedure for every relation that occurs in `evidence` or
+  `distractor_pool` of `data/slices/{HiddenPathQA,ChronoQG}.jsonl` and has no template yet (158 HiddenPathQA, 46
+  ChronoQG on 2026-12-22; BioStrat-QA is complete). ChronoQG relations get `template`, `template_time` and
+  `template_point`; the D10 rendering rules apply. Do not change existing templates unless one is `wrong`.
+- **Acceptance:** 0 relations of evidence + pools without a template; every template inserts `{head}` and `{tail}`
+  once and verbatim; self-review of 100 sentences per benchmark drawn from the new relations only (`Random(0)`),
+  0 `wrong`, counts reported.
+
 ## T08b: `natural_language` condition from templates
 
-- **Status:** todo · **Agent:** kgfb-worker (asks the verbalizer to fill coverage gaps) · **Depends:** T01, T06,
-  T08a · **Owns:** `models/formats/natural_language.py`, new `models/formats/natural_language_naive.py`,
+- **Status:** done · **Agent:** kgfb-worker (asks the verbalizer to fill coverage gaps) · **Depends:** T01, T06,
+  T08a, T08v · **Owns:** `models/formats/natural_language.py`, new `models/formats/natural_language_naive.py`,
   `models/conditions.py`, `models/formats/__init__.py`, `prompts/` (passing the benchmark to the format),
   `kgfb verbalization check` in `cli/`, `tests/test_formats.py`
 - **Brief:** Implement D7. `natural_language` renders each triple with its benchmark's template, in the given order,
@@ -387,13 +486,17 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   is a config validation error, never a silent fallback.
 - **Acceptance:** check reports 0 problems on all three benchmarks. Golden tests cover a plain and a temporal triple
   per benchmark. Edge list, JSON and Turtle output is unchanged (snapshot). The DoD is green.
+- **Outcome:** merged in `bbc6ac7` (branch commits `a63f3bf`, `455531b`). `models/formats/verbalization.py` (D10
+  rules), `natural_language_naive`, `format_for(condition, templates)`, `build_prompt(..., seed, templates=None)`;
+  the runner loads templates per benchmark and refuses a run with a missing template (`MissingTemplateError`).
+  `kgfb verbalization check`: 0 problems. Config key `verbalization_dir`.
 
 ## T09: Experiment plan and configs
 
 - **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
   `configs/` (one folder `configs/phase3/`; old presets reduced to smoke, pilot, full), `docs/phase3.md` (plan part)
 - **Brief:** Write `configs/phase3/{pilot,main,main_thinking,noise,ablation}.yaml` with the priorities from the
-  Compute budget section. Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
+  Compute budget section. Every config uses `triple_order: grouped_by_subject` (D18). Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
   Use the T05 numbers and `--dry-run` (or `kgfb status` on an empty run) to estimate GPU hours per config. Write a
   station schedule (which model on which station, how many nights) into `docs/phase3.md`, with copy-paste night
   commands.
@@ -402,7 +505,7 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
 
 ## T10: Analysis and statistics
 
-- **Status:** todo · **Agent:** kgfb-worker · **Depends:** T03, T06 · **Owns:** new `analysis/` package (except
+- **Status:** done · **Agent:** kgfb-worker · **Depends:** T03, T06 · **Owns:** new `analysis/` package (except
   `noise.py`), `kgfb analyze` in `cli/`, `pyproject.toml` (`statsmodels` if needed), new `tests/test_analysis.py`
 - **Brief:** `kgfb analyze RUN_DIR… --out reports/<name>` writes CSV and Markdown:
   - Hits@1 and F1 (strict and alias) per benchmark × model × condition: the mean over seeds, the spread across seeds,
@@ -414,9 +517,16 @@ Integration branch is now `main` (PR #13 merged `feat/reasoning-budget-forcing` 
   - Noise curves (Hits@1 against r per format) and the ablation reply classes from D6. Replies are classified from
     the records plus `materialize`, as a pure function `classify_reply`.
   - Loop rate and `thinking_stop` per format, and Hits@1 at equal prompt-token budget.
+  - D15: questions whose pool cannot reach a noise level are flagged as capped; noise curves use the real ratio
+    `distractor_triples / evidence_triples`. D16: triple order is controlled, not studied, so it is not a factor of
+    the model (the seeds average over it).
   Everything must be recomputable from `predictions.jsonl` and the slices alone.
 - **Acceptance:** unit tests on small synthetic records with known answers (a McNemar value checked by hand,
   bootstrap determinism, the classification cases). The DoD is green.
+- **Outcome:** merged in `ea2f87c`. `kgfb analyze RUN_DIR… --out DIR [--reference edge_list]` writes `analysis.md` and
+  CSVs (cells, mcnemar, cochran, regression, rank_stability, noise_curves, reply_classes, thinking, token_budget).
+  Mixed model = `BinomialBayesMixedGLM` (variational Bayes), GEE with question clusters as fallback, method named in
+  every row; Holm families = benchmark × setting. Smoke run on the 2026-12-07 runs works (read as variant `v1`).
 
 ## T11: Pilot on the stations (human)
 

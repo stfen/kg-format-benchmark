@@ -24,6 +24,8 @@ from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.llm import LLM
 from kg_format_benchmark.llm.device import effective_dtype
 from kg_format_benchmark.llm.huggingface import CHAT_TEMPLATE_DATE
+from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.verbalization import verbalization_path
 from kg_format_benchmark.models.questions import Question
 from kg_format_benchmark.pipeline.config import ModelSpec, RunConfig
 from kg_format_benchmark.pipeline.naming import config_hash
@@ -50,7 +52,7 @@ def run_manifest(run: str, config: RunConfig, questions: Mapping[BenchmarkName, 
 
 
 def slice_checksums(config: RunConfig, questions: Mapping[BenchmarkName, Sequence[Question]]) -> dict[str, Any]:
-    """Per benchmark, the slice file (with checksum), questions and alias file the run uses."""
+    """Per benchmark, the slice file (with checksum), questions, alias file and templates the run uses."""
     return {name: slice_inputs(config, name, selected) for name, selected in questions.items()}
 
 
@@ -115,18 +117,21 @@ def generation_settings(config: RunConfig) -> dict[str, Any]:
 
 
 def slice_inputs(config: RunConfig, name: BenchmarkName, questions: Sequence[Question]) -> dict[str, Any]:
-    """Which slice file (with checksum), questions and alias file a benchmark used."""
+    """Which slice file (with checksum), questions, alias file and relation templates a benchmark used."""
     path = config.slices_dir / f"{name}.jsonl"
     return {
         "file": str(path),
         "sha256": file_sha256(path),
         "questions": [question.id for question in questions],
-        "aliases": alias_file(alias_path(config.aliases_dir, name)),
+        "aliases": optional_file(alias_path(config.aliases_dir, name)),  # None: alias scores equal strict scores
+        "templates": optional_file(verbalization_path(config.verbalization_dir, name))
+        if Condition.NATURAL_LANGUAGE in config.conditions
+        else None,
     }
 
 
-def alias_file(path: Path) -> dict[str, str] | None:
-    """Which alias file a benchmark used (None if it has none, so alias scores equal strict scores)."""
+def optional_file(path: Path) -> dict[str, str] | None:
+    """Path and checksum of an input file, or None if it does not exist."""
     return {"file": str(path), "sha256": file_sha256(path)} if path.exists() else None
 
 

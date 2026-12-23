@@ -62,7 +62,7 @@ class HiddenPathQA(Benchmark):
         else:
             candidates = rows_by_id(eligible, question_ids, _question_id)
             num_questions = len(candidates)
-        graphs = _read_graphs(raw_dir / "hiddenpathqa/question_graphs.jsonl", {row["question_id"] for row in candidates})
+        graphs = read_graphs(raw_dir / "hiddenpathqa/question_graphs.jsonl", {row["question_id"] for row in candidates})
         questions: list[OpenQuestion] = []
         for row in candidates:
             if len(questions) == num_questions:
@@ -108,7 +108,7 @@ def is_clean_triple(triple: Triple) -> bool:
     return triple.relation not in META_RELATIONS and not is_noise_entity(triple.head) and not is_noise_entity(triple.tail)
 
 
-def _read_graphs(path: Path, question_ids: Collection[int]) -> dict[int, dict[str, Any]]:
+def read_graphs(path: Path, question_ids: Collection[int]) -> dict[int, dict[str, Any]]:
     """Load the graphs of the given questions only; the file is ~2 GB, so other lines are not parsed."""
     graphs: dict[int, dict[str, Any]] = {}
     with open(path, encoding="utf-8") as lines:

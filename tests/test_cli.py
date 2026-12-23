@@ -2,12 +2,15 @@ from pathlib import Path
 
 import pytest
 
+from kg_format_benchmark.analysis.noise import BEGIN_MARKER, END_MARKER
 from kg_format_benchmark.benchmarks import DEFAULT_BENCHMARKS, BenchmarkName
 from kg_format_benchmark.cli import build_parser
+from kg_format_benchmark.cli import commands as commands_module
 from kg_format_benchmark.cli import parser as parser_module
 from kg_format_benchmark.cli.commands import (
     aliases_command,
     merge_command,
+    noise_audit_command,
     run_command,
     show_command,
     slices_command,
@@ -92,6 +95,29 @@ def test_summarize_and_show():
     assert parse("summarize", "runs/x").handler is summarize_command
     args = parse("show", "runs/x", "--question", "hpqa-790", "--prompts")
     assert (args.handler, args.question, args.prompts) == (show_command, "hpqa-790", True)
+
+
+def test_noise_audit_defaults():
+    args = parse("noise-audit")
+    assert args.handler is noise_audit_command
+    assert (args.data_dir, args.doc, args.tokenizer) == (Path("data"), Path("docs/noise-audit.md"), "Qwen/Qwen3.5-0.8B")
+
+
+def test_noise_audit_rewrites_only_the_generated_block(tmp_path, monkeypatch):
+    monkeypatch.setattr(commands_module, "reference_token_counter", lambda model_name: len)
+    monkeypatch.setattr(commands_module, "run_audit", lambda data_dir, count_tokens, tokenizer: f"tables by {tokenizer}")
+    doc = tmp_path / "audit.md"
+    doc.write_text(f"intro\n{BEGIN_MARKER}\nold\n{END_MARKER}\n", encoding="utf-8")
+    noise_audit_command(parse("noise-audit", "--doc", str(doc), "--tokenizer", "tok"))
+    assert doc.read_text(encoding="utf-8") == f"intro\n{BEGIN_MARKER}\n\ntables by tok\n\n{END_MARKER}\n"
+
+
+def test_noise_audit_stops_before_measuring_when_the_doc_has_no_markers(tmp_path, monkeypatch):
+    monkeypatch.setattr(commands_module, "run_audit", lambda *arguments: pytest.fail("measured anyway"))
+    doc = tmp_path / "audit.md"
+    doc.write_text("no markers", encoding="utf-8")
+    with pytest.raises(SystemExit, match="has no"):
+        noise_audit_command(parse("noise-audit", "--doc", str(doc)))
 
 
 def test_main_dispatches_to_the_handler(monkeypatch):

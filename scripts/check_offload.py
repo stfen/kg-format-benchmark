@@ -24,6 +24,7 @@ from kg_format_benchmark.benchmarks.jsonl import read_slice
 from kg_format_benchmark.llm import HuggingFaceLLM
 from kg_format_benchmark.llm.device import PER_LAYER_EMBEDDING_MODULE
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats.verbalization import read_templates, verbalization_path
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.variants import FILL_TO_40, Ablation, Variant, materialize
 from kg_format_benchmark.prompts import Prompt, build_prompt
@@ -34,13 +35,14 @@ CHUNK = 4096  # token ids per lookup comparison
 VARIANT = Variant(0, FILL_TO_40, Ablation.NONE.value)
 
 
-def fixed_prompts(slices_dir: Path, count: int) -> list[Prompt]:
+def fixed_prompts(slices_dir: Path, verbalization_dir: Path, count: int) -> list[Prompt]:
     """`count` main-grid prompts: questions round-robin over the default benchmarks, conditions cycling over every one."""
-    slices = [read_slice(slices_dir / f"{name}.jsonl") for name in DEFAULT_BENCHMARKS]
-    questions = [question for group in zip_longest(*slices) for question in group if question is not None]
+    templates = {name: read_templates(verbalization_path(verbalization_dir, name)) for name in DEFAULT_BENCHMARKS}
+    slices = [[(name, question) for question in read_slice(slices_dir / f"{name}.jsonl")] for name in DEFAULT_BENCHMARKS]
+    questions = [item for group in zip_longest(*slices) for item in group if item is not None]
     return [
-        build_prompt(question, condition, TripleOrder.AS_BUILT, materialize(question, VARIANT), VARIANT.seed)
-        for question, condition in zip(questions[:count], cycle(Condition), strict=False)
+        build_prompt(question, condition, TripleOrder.AS_BUILT, materialize(question, VARIANT), VARIANT.seed, templates[name])
+        for (name, question), condition in zip(questions[:count], cycle(Condition), strict=False)
     ]
 
 
@@ -62,6 +64,7 @@ def main() -> int:
     """Check every token id's lookup, then measure peak VRAM and tokens/s on the fixed prompts."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--slices-dir", type=Path, default=Path("data/slices"))
+    parser.add_argument("--verbalization-dir", type=Path, default=Path("data/verbalization"))
     args = parser.parse_args()
 
     torch.cuda.reset_peak_memory_stats()
@@ -72,7 +75,7 @@ def main() -> int:
         print(f"per-layer embedding lookup: {len(differing)} of {table.get_parameter('weight').shape[0]} token ids differ")
 
         tokens, seconds = 0, 0.0
-        for prompt in fixed_prompts(args.slices_dir, PROMPT_COUNT):
+        for prompt in fixed_prompts(args.slices_dir, args.verbalization_dir, PROMPT_COUNT):
             generation = llm.generate(prompt)
             tokens += generation.completion_tokens or 0
             seconds += generation.seconds

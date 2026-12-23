@@ -20,9 +20,13 @@ import torch
 from kg_format_benchmark.aliases import alias_path, question_aliases, read_aliases
 from kg_format_benchmark.benchmarks import BenchmarkName
 from kg_format_benchmark.benchmarks.jsonl import read_slice
-from kg_format_benchmark.llm import LLM, Generation, HuggingFaceLLM
+from kg_format_benchmark.llm import LLM, Generation
+from kg_format_benchmark.llm.backends import BACKENDS
 from kg_format_benchmark.llm.device import empty_cache
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats import MissingTemplateError, RelationTemplates
+from kg_format_benchmark.models.formats.verbalization import read_templates, verbalization_path
+from kg_format_benchmark.models.formats.verbalization_check import check_templates, question_triples
 from kg_format_benchmark.models.questions import (
     MultipleChoiceQuestion,
     OpenQuestion,
@@ -49,10 +53,11 @@ type LLMFactory = Callable[..., LLM]  # called as factory(name, **_model_setting
 logger = logging.getLogger(f"{LOGGER_NAME}.runner")
 PROGRESS_STEPS = 10  # progress lines (and session manifest saves) per model
 LOCKED = "locked"  # what `_run_model` returns for a model another live session holds
+WINDOW_BATCHES = 4  # batches per window of units a batching backend gets, so it can group prompts by length
 
 
 class SliceMismatchError(ValueError):
-    """The slice files changed since the run folder was created, so a resume would ask other questions."""
+    """The slice, alias or template files changed since the run folder was created, so a resume would not match its rows."""
 
 
 @dataclass(frozen=True)
@@ -114,12 +119,38 @@ def select_questions(config: RunConfig) -> dict[BenchmarkName, list[Question]]:
     return selected
 
 
+def relation_templates(
+    config: RunConfig, questions: dict[BenchmarkName, list[Question]]
+) -> dict[BenchmarkName, RelationTemplates]:
+    """Each benchmark's relation templates if the run has the `natural_language` condition, else none.
+
+    Raises `MissingTemplateError` listing every problem `kgfb verbalization check` would report for the
+    questions' evidence and distractor pools (e.g. a relation without a template): there is no fallback wording.
+    """
+    if Condition.NATURAL_LANGUAGE not in config.conditions:
+        return {}
+    templates: dict[BenchmarkName, RelationTemplates] = {}
+    problems: list[str] = []
+    for name, selected in questions.items():
+        path = verbalization_path(config.verbalization_dir, name)
+        if not path.exists():
+            problems.append(f"{path} not found")
+            continue
+        templates[name] = read_templates(path)
+        problems += [f"{name}: {problem}" for problem in check_templates(templates[name], question_triples(selected)).problems]
+    if problems:
+        raise MissingTemplateError("natural_language cannot render every triple:\n" + "\n".join(problems))
+    return templates
+
+
 def start_run(config: RunConfig, name_suffix: str = "") -> RunDirectory:
     """Create a new run folder named after the config and save the config in it.
 
-    Fails before creating anything if a question id is unknown.
+    Fails before creating anything if a question id is unknown or a relation has no template.
     """
-    question_count = sum(len(questions) for questions in select_questions(config).values())
+    questions = select_questions(config)
+    relation_templates(config, questions)
+    question_count = sum(len(selected) for selected in questions.values())
     run_dir = RunDirectory.create(config.output.dir, run_name(config, datetime.now(), question_count, name_suffix))
     run_dir.write_config(config)
     return run_dir
@@ -129,23 +160,24 @@ def open_run(config: RunConfig, path: Path) -> RunDirectory:
     """The run folder `path` for `config`: created by the first call, resumed by later ones (on any station).
 
     Raises `run_dir.ConfigMismatchError` if `path` holds another config. Fails before creating anything if a
-    question id is unknown.
+    question id is unknown or a relation has no template.
     """
-    select_questions(config)
+    relation_templates(config, select_questions(config))
     run_dir, _ = RunDirectory.open(path, config)
     return run_dir
 
 
-def run(run_dir: RunDirectory, llm_factory: LLMFactory = HuggingFaceLLM, options: SessionOptions | None = None) -> str:
+def run(run_dir: RunDirectory, llm_factory: LLMFactory | None = None, options: SessionOptions | None = None) -> str:
     """Work on the run saved in `run_dir` for one session and return how the session ended.
 
     'finished': every unit of the selected models (and shard) is done; 'paused': stopped before the deadline or
     after a stop signal (resume by running again); 'locked': done, except models another live session holds.
-    Each model is loaded once; finished units of any earlier session are skipped, failed ones retried. The
-    summary is written when the session finishes.
+    Each model is loaded once, by `llm_factory` (default: the config's `generation.backend`); finished units of
+    any earlier session are skipped, failed ones retried. The summary is written when the session finishes.
     """
     options = options or SessionOptions()
     config = run_dir.read_config()
+    llm_factory = llm_factory or BACKENDS[config.generation.backend]
     session_id = f"{datetime.now(UTC):%Y%m%dT%H%M%S.%f}-{os.getpid()}"  # sorts in start order
     entry = session_entry(options.station, session_id, options.describe())
     with run_dir.prediction_writer(f"{options.station}-{session_id}") as writer, StopRequests() as stop:
@@ -195,7 +227,7 @@ def _prepare(session: Session) -> list[Task]:
 
 
 def _check_slices(run_dir: RunDirectory, config: RunConfig, questions: dict[BenchmarkName, list[Question]]) -> None:
-    """Write the run-level manifest if the folder has none; else refuse slice or alias files changed since it was written."""
+    """Write the run-level manifest if the folder has none; else refuse input files changed since it was written."""
     current = slice_checksums(config, questions)
     saved = run_dir.read_run_manifest()
     if not saved:
@@ -207,12 +239,12 @@ def _check_slices(run_dir: RunDirectory, config: RunConfig, questions: dict[Benc
         if name in current and _scoring_inputs(inputs) != _scoring_inputs(current[name])
     ]
     if changed:
-        raise SliceMismatchError(f"slice or alias files changed since {run_dir.path} was created: {changed}")
+        raise SliceMismatchError(f"slice, alias or template files changed since {run_dir.path} was created: {changed}")
 
 
 def _scoring_inputs(inputs: dict[str, Any]) -> tuple[Any, ...]:
-    """What a benchmark's saved results depend on: slice checksum, question ids and alias-file checksum."""
-    return inputs["sha256"], inputs["questions"], (inputs.get("aliases") or {}).get("sha256")
+    """What a benchmark's saved results depend on: question ids and the checksums of the slice, alias and template files."""
+    return inputs["sha256"], inputs["questions"], *((inputs.get(name) or {}).get("sha256") for name in ("aliases", "templates"))
 
 
 def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig) -> list[Task]:
@@ -222,6 +254,7 @@ def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig
     every condition, so the units of a question stay together.
     """
     alias_tables = {benchmark: read_aliases(alias_path(config.aliases_dir, benchmark)) for benchmark in questions}
+    templates = relation_templates(config, questions)
     order = round_robin([[(benchmark, question) for question in selected] for benchmark, selected in questions.items()])
     tasks: list[Task] = []
     for benchmark, question in order:
@@ -235,7 +268,7 @@ def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig
                     variant,
                     triples,
                     condition,
-                    build_prompt(question, condition, config.triple_order, triples, variant.seed),
+                    build_prompt(question, condition, config.triple_order, triples, variant.seed, templates.get(benchmark)),
                     aliases,
                 )
                 for condition in config.conditions
@@ -324,6 +357,8 @@ def _model_settings(config: RunConfig, model: ModelSpec) -> dict[str, Any]:
         settings["loop_guard"] = config.loop_guard_for(model)
     if model.offload:
         settings["offload"] = model.offload
+    if config.generation.batch_size > 1:
+        settings["batch_size"] = config.generation.batch_size
     return settings
 
 
@@ -336,82 +371,109 @@ def _answer_all(
     pacer: Pacer,
     lock: ModelLock,
 ) -> str | None:
-    """Answer the units one by one, writing each record durably; why it stopped early, or None when all are done."""
+    """Answer the units window by window, writing each record durably in work order; why it stopped early, or None.
+
+    A window is one unit, or for a batching backend `WINDOW_BATCHES` batches of consecutive units.
+    """
     hits_by_condition: defaultdict[str, list[float]] = defaultdict(list)
     step = max(1, len(todo) // PROGRESS_STEPS)
     clock = session.options.clock
-    for index, task in enumerate(todo, start=1):
-        reason = _stop_reason(session, pacer, lock)
+    size = llm.batch_size if llm.batch_size == 1 else llm.batch_size * WINDOW_BATCHES
+    for start in range(0, len(todo), size):
+        window = todo[start : start + size]
+        reason = _stop_reason(session, pacer, lock, len(window))
         if reason is not None:
-            logger.info("%s: stopping before unit %d/%d: %s", model.key, index, len(todo), reason)
+            logger.info("%s: stopping before unit %d/%d: %s", model.key, start + 1, len(todo), reason)
             session.save()
             return reason
         started = clock()
-        record = _answer(session, llm, model, task, generated)
-        session.writer.write(record)
-        if record.reused_from is None:
-            pacer.record((clock() - started).total_seconds())
-        session.entry["units_done"] += 1
-        session.entry["units_reused"] += record.reused_from is not None
-        if record.hits_at_1 is not None:
-            hits_by_condition[task.condition].append(record.hits_at_1)
-        logger.debug(
-            "%s %s -> %r hits=%s reused=%s",
-            model.key,
-            "/".join(task.key(model)),
-            record.reply,
-            record.hits_at_1,
-            record.reused_from,
-        )
-        if index % step == 0 or index == len(todo):
-            logger.info("%s: %d/%d (mean %.1fs per generation)", model.key, index, len(todo), pacer.mean_seconds)
-            session.save()
+        records = _answer_window(session, llm, model, window, generated)
+        fresh = sum(record.reused_from is None for record in records)
+        unit_seconds = (clock() - started).total_seconds() / fresh if fresh else 0.0
+        for index, (task, record) in enumerate(zip(window, records, strict=True), start=start + 1):
+            session.writer.write(record)
+            if record.reused_from is None:
+                pacer.record(unit_seconds)
+            session.entry["units_done"] += 1
+            session.entry["units_reused"] += record.reused_from is not None
+            if record.hits_at_1 is not None:
+                hits_by_condition[task.condition].append(record.hits_at_1)
+            logger.debug(
+                "%s %s -> %r hits=%s reused=%s",
+                model.key,
+                "/".join(task.key(model)),
+                record.reply,
+                record.hits_at_1,
+                record.reused_from,
+            )
+            if index % step == 0 or index == len(todo):
+                logger.info("%s: %d/%d (mean %.1fs per generation)", model.key, index, len(todo), pacer.mean_seconds)
+                session.save()
     summary = "  ".join(f"{condition}={sum(hits) / len(hits):.2f}" for condition, hits in hits_by_condition.items())
     logger.info("%s: Hits@1 %s", model.key, summary)
     return None
 
 
-def _stop_reason(session: Session, pacer: Pacer, lock: ModelLock) -> str | None:
-    """Why the session must stop before the next unit (a stop signal, a lost lock, the deadline), or None."""
+def _stop_reason(session: Session, pacer: Pacer, lock: ModelLock, units: int) -> str | None:
+    """Why the session must stop before the next `units` units (a stop signal, a lost lock, the deadline), or None."""
     if session.stop.signal_name is not None:
         return f"signal {session.stop.signal_name}"
     if lock.lost:
         return "lock lost"
-    if not pacer.has_time():
+    if not pacer.has_time(units):
         return f"deadline {session.options.deadline} (mean {pacer.mean_seconds:.1f}s per generation)"
     return None
 
 
-def _answer(
-    session: Session, llm: LLM, model: ModelSpec, task: Task, generated: dict[str, tuple[PredictionKey, Generation]]
-) -> PredictionRecord:
-    """The record of one unit: the reply to an identical prompt this model already gave, else a new generation."""
-    unanswered = replace(
-        _unanswered_record(session.run_dir.name, llm, model, task, session.config),
-        station=session.options.station,
-        session=session.session_id,
-    )
-    digest = prompt_sha256(task.prompt)
-    if digest in generated:
-        source, generation = generated[digest]
-        return replace(_scored_record(unanswered, generation, task, llm.max_new_tokens), reused_from=source)
+def _answer_window(
+    session: Session, llm: LLM, model: ModelSpec, window: list[Task], generated: dict[str, tuple[PredictionKey, Generation]]
+) -> list[PredictionRecord]:
+    """The records of consecutive units, in order: the reply to an identical prompt this model already gave, else a new one.
+
+    The new prompts of the window are generated together, each distinct prompt once; if that fails, each of their
+    units gets an error record.
+    """
+    unanswered = [
+        replace(
+            _unanswered_record(session.run_dir.name, llm, model, task, session.config),
+            station=session.options.station,
+            session=session.session_id,
+        )
+        for task in window
+    ]
+    digests = [prompt_sha256(task.prompt) for task in window]
+    new: dict[str, Task] = {}
+    for task, digest in zip(window, digests, strict=True):
+        if digest not in generated:
+            new.setdefault(digest, task)
     try:
-        generation = _generate(llm, task.prompt)
+        generations = _generate(llm, [task.prompt for task in new.values()]) if new else []
     except Exception as error:
-        logger.exception("%s %s: generation failed", model.key, "/".join(task.key(model)))
-        return replace(unanswered, error=repr(error))
-    generated[digest] = (task.key(model), generation)
-    return _scored_record(unanswered, generation, task, llm.max_new_tokens)
+        logger.exception("%s %s: generation failed", model.key, ", ".join("/".join(task.key(model)) for task in new.values()))
+        generations, failure = [], repr(error)
+    else:
+        failure = None
+    for (digest, task), generation in zip(new.items(), generations, strict=False):
+        generated[digest] = (task.key(model), generation)
+    records: list[PredictionRecord] = []
+    for task, digest, record in zip(window, digests, unanswered, strict=True):
+        if digest not in generated:
+            records.append(replace(record, error=failure))
+            continue
+        source, generation = generated[digest]
+        scored = _scored_record(record, generation, task, llm.max_new_tokens)
+        records.append(scored if source == task.key(model) else replace(scored, reused_from=source))
+    return records
 
 
-def _generate(llm: LLM, prompt: Prompt) -> Generation:
-    """Generate a reply; after running out of GPU memory, empty the cache and try once more."""
+def _generate(llm: LLM, prompts: list[Prompt]) -> list[Generation]:
+    """Generate the replies; after running out of GPU memory, empty the cache and try once more."""
     try:
-        return llm.generate(prompt)
+        return llm.generate_batch(prompts)
     except torch.OutOfMemoryError:
         logger.warning("out of memory: emptying the cache and trying once more")
         empty_cache(llm.device)
-        return llm.generate(prompt)
+        return llm.generate_batch(prompts)
 
 
 def _generated_prompts(

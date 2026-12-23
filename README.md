@@ -3,7 +3,7 @@
 Does the way a knowledge graph is given to an LLM change how well it answers questions?
 For every benchmark question we build **one fixed subgraph** and give it to the model under several
 **conditions**: no facts at all (`no_kg`, closed-book baseline), or the same triples written as an
-edge list, natural-language sentences, JSON or RDF Turtle. Only the representation changes between
+edge list, natural-language sentences (templated or naive), JSON or RDF Turtle. Only the representation changes between
 conditions, so score differences come from the representation.
 
 This is a rewrite of the proof of concept in `legacy/`; what changed, what was fixed and what is still
@@ -116,6 +116,7 @@ uv run kgfb run --resume runs/<run>
 | --- | --- |
 | `uv run kgfb slices [--num-questions 100] [--question-seed 0] [--keep-question-ids] [--benchmarks ...]` | download benchmarks, build `data/slices/*.jsonl` (`--keep-question-ids`: rebuild the questions already in the slice files) |
 | `uv run kgfb aliases [--benchmarks ...]` | fetch answer aliases from Wikidata into `data/aliases/*.json` |
+| `uv run kgfb verbalization check [--benchmarks ...]` | check the `natural_language` templates in `data/verbalization/*.yaml` against every evidence and distractor-pool triple of the slices (exit code 1 on any problem) |
 | `uv run kgfb run CONFIG [--limit N]` | run an experiment into a new run folder |
 | `uv run kgfb run CONFIG --run-dir PATH` | start the run in `PATH`, or resume it if `PATH` holds the same config (refuses another) |
 | `uv run kgfb run --resume RUN_DIR` | continue an interrupted run |
@@ -125,6 +126,7 @@ uv run kgfb run --resume runs/<run>
 | `uv run kgfb summarize RUN_DIR` | rebuild `summary.csv` / `summary.md` from the predictions |
 | `uv run kgfb show RUN_DIR --question ID [--prompts]` | one question across models and conditions |
 | `uv run kgfb loops RUN_DIR [--min-repeats 3] [--max-period 256] [--min-span 24]` | replay the loop guard on a run's stored thinking: loops found and tokens saved per condition |
+| `uv run kgfb analyze RUN_DIR ... --out DIR [--reference edge_list] [--slices-dir data/slices]` | statistics of one or more run folders as CSV files and `analysis.md` (see [Analysis](#analysis)) |
 
 `summarize`, `show` and `status` take one row per work unit (benchmark, question, variant, model, condition)
 and report units generated twice with different replies (e.g. on two stations).
@@ -210,10 +212,36 @@ output:
   run_name: "{timestamp}_{name}_{benchmarks}_{questions}q_{models}_{conditions}"
 ```
 
-Conditions: `no_kg`, `edge_list`, `natural_language`, `json`, `turtle`. Run-name
+Conditions: `no_kg`, `edge_list`, `natural_language_naive`, `natural_language`, `json`, `turtle`. Run-name
 placeholders: `timestamp`, `name`, `benchmarks`, `questions`, `models`, `conditions`, `max_new_tokens`,
 `device`, `order`. Unknown keys, benchmarks, conditions, question ids or placeholders are rejected
 before anything runs, with every problem listed.
+
+**Natural language.** `natural_language` writes each triple as one sentence from a reviewed template for its
+relation, in the variant's triple order, joined by spaces. The templates are in
+`data/verbalization/<benchmark>.yaml` (config key `verbalization_dir`, default `data/verbalization`), one entry
+per relation: `template` with `{head}` and `{tail}`; ChronoQG relations also have `template_time` (with
+`{start}` and `{end}`) and `template_point` (with `{time}`). Rendering rules:
+
+- A triple without time uses `template`, one whose start equals its end `template_point`, one with two
+  different years `template_time`. A triple with only one of start and end is an error.
+- Entity names and years are inserted verbatim. If the name in the last placeholder ends with `.`
+  (`Charlton Athletic F.C.`), the template's final period is dropped, so a sentence never ends in `..`.
+- BioStrat-QA relations that PrimeKG stores in both directions keep a neutral form ("One of {head} and
+  {tail} is a drug indicated for the other."): picking a direction would add information the triple does
+  not carry.
+
+There is no fallback wording: a run with `natural_language` is refused before anything is created if a
+relation (or the template for a triple's time form) of any evidence or distractor-pool triple of its
+questions is missing. `uv run kgfb verbalization check` checks every evidence and distractor-pool triple of
+the slices, so every variant: a missing relation or template, a placeholder not inserted exactly once, text
+glued onto a name, a template that is not one sentence ending in `.`, or a sentence without a name or year
+verbatim is a problem; templates no triple uses are listed as info. `natural_language_naive` is the old
+renderer: `head relation tail.` with `_` in the relation written as a space and the time phrase at the end
+(`Thomas Reed award received Medal in 1890.`).
+
+Note: prediction files from phase 2 contain the condition `natural_language` produced by the naive
+renderer. They are not renamed, so compare them with `natural_language_naive`.
 
 **Subgraph variants.** A slice stores, per question, its `evidence` (the triples that answer it) and a
 `distractor_pool` (up to 200 triples that cannot create another correct answer: those touching an
@@ -256,7 +284,7 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | File | Content |
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
-| `manifest.json` | config hash, slice and alias-file checksums and question ids, decoding settings (loop guard included), triple order, subgraph variants, pinned chat-template date |
+| `manifest.json` | config hash, slice, alias and template file checksums and question ids, decoding settings (loop guard included), triple order, subgraph variants, pinned chat-template date |
 | `sessions/<station>-<session>.json` | one per session: station, pid, options (`--models`, `--shard`, deadline), status (`finished`, `paused`, `locked`, `failed`, `interrupted`) and why, start and stop, units done and reused, git commit and uncommitted changes, package versions, platform, GPU, VRAM, driver, CUDA; per model: Hub revision, device, thinking, token budget, precision, offload, release date, load time, canary result |
 | `prompts.jsonl` | the exact prompt of every question × variant × condition |
 | `predictions/<station>-<session>.jsonl` | one row per question × variant × model × condition (older runs: one `predictions.jsonl`): reply, thinking (`reasoning`, `reasoning_tokens` kept, `reasoning_tokens_generated`, `thinking_stop`, `loop_period`, `loop_start_token`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error; the variant (`variant`, `subgraph_seed`, `noise`, `ablation`), its size (`subgraph_triples`, `evidence_triples`, `distractor_triples`), a checksum of its triples (`subgraph_sha256`) and whether a gold answer or alias is among them (`answer_in_context`); the `station` and `session` that wrote it, and `reused_from` (the unit whose identical prompt it copies the reply of) |
@@ -279,6 +307,37 @@ predictions = predictions_frame(RunDirectory(Path("runs/<run>")))  # one row per
 predictions.groupby(["model", "condition"])[["hits_at_1", "hits_at_1_alias"]].mean().unstack()
 ```
 
+## Analysis
+
+`kgfb analyze` recomputes every statistic from the predictions of one or more run folders and the slice files; no
+model is loaded. The folders are combined into one row per work unit (failed units left out), so the runs of a grid
+can be analysed together. Runs that differ in `triple_order`, decoding settings (backend, batch size, precision,
+token budgets, loop guard) or in the slice, alias or template files are refused: these are not part of a work unit's
+key, so their rows would replace each other. Units generated twice with different replies are reported.
+
+```bash
+uv run kgfb analyze runs/<run-a> runs/<run-b> --out reports/<name> --reference edge_list
+```
+
+`--out` gets `analysis.md` (every table, with what it shows) and one CSV per table:
+
+| File | Content |
+| --- | --- |
+| `cells.csv` | Hits@1 and F1, strict and with aliases, per benchmark x noise x ablation x model x condition: mean over seeds, spread across seeds, 95% CI from a bootstrap over questions |
+| `mcnemar.csv` | exact McNemar of every condition against the reference, per seed, with Holm's correction over each benchmark and setting |
+| `cochran.csv` | Cochran's Q across the formats (`no_kg` left out), per seed, with Holm's correction |
+| `regression.csv` | `hit ~ condition * model + (1 \| question) + (1 \| seed)` per benchmark on the main grid; GEE if the mixed model does not converge (`method` says which) |
+| `rank_stability.csv` | Kendall's tau of the model rankings between formats and between seeds (RQ4) |
+| `noise_curves.csv` | Hits@1 per noise level `r`, real ratio `distractor_triples / evidence_triples` and capped questions |
+| `reply_classes.csv` | share of `gold` / `context_entity` / `outside` / `empty` replies, from the subgraphs rebuilt from the slices |
+| `thinking.csv` | loop rate and how thinking ended per format |
+| `token_budget.csv` | Hits@1 of each format at the reference's prompt length per noise level (interpolated) |
+
+The reference format (`--reference`, default `edge_list`) is the base of the McNemar tests, the base condition of
+the regression and the token budget. Paired tests and the regression use strict Hits@1. The bootstrap resamples
+questions (each question's value is its mean over seeds), 2000 resamples with seed 0, so the same runs always give
+the same intervals. Runs from before subgraph variants count as one seed (`v1`) and are not reply-classified.
+
 ## Benchmarks
 
 Only benchmarks with open answers (entity names) and released after the models are used by default.
@@ -291,7 +350,8 @@ Only benchmarks with open answers (entity names) and released after the models a
 | LatamQA-Cine | 2026-09 (arXiv 2609.18317) | cinema, KGGen graph from Spanish Wikipedia | multiple choice, 4 options; **off by default** | triples extracted from the source article, 15–60 triples |
 
 Temporal facts (ChronoQG) carry a validity time, which every format writes: a 4th element in the edge
-list (`from 1876 to 1878`), a phrase at the end of the sentence, `start` / `end` (or `time`) keys in JSON,
+list (`from 1876 to 1878`), the relation's `template_time` or `template_point` sentence (`natural_language`)
+or a phrase at the end of the sentence (`natural_language_naive`), `start` / `end` (or `time`) keys in JSON,
 a Turtle 1.2 annotation (`{| ex:start "1876" ; ex:end "1878" |}`). Timeless facts render as before.
 
 ## Models
@@ -339,6 +399,7 @@ src/kg_format_benchmark/
   aliases/       answer aliases from Wikidata and their files
   llm/           LLM backend (Hugging Face transformers), model catalog, reasoning split, budget forcing, loop guard, devices
   pipeline/      run configs, runner, run folders (records, manifest, logs), summaries
+  analysis/      statistics of finished runs (kgfb analyze): CIs, paired tests, regression, ranks, noise, replies
   cli/           command-line arguments (parser.py) and what each command does (commands.py)
   main.py        entry point: parse the command line, call the command's handler
 configs/         experiment presets: smoke, pilot, reasoning, ordering, full

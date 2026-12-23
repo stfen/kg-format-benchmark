@@ -20,6 +20,7 @@ from kg_format_benchmark.llm import LLM, Generation
 from kg_format_benchmark.llm.loops import LoopGuard
 from kg_format_benchmark.main import main
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.formats import MissingTemplateError
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import MultipleChoiceQuestion, OpenQuestion
 from kg_format_benchmark.models.types import Triple
@@ -390,6 +391,50 @@ def test_unknown_question_id_fails_before_any_model_loads(config):
         start_run(broken)
 
 
+def with_templates(config, tmp_path, templates):
+    """The test config with the `natural_language` condition and `templates` as both benchmarks' template file."""
+    verbalization_dir = tmp_path / "verbalization"
+    verbalization_dir.mkdir()
+    for benchmark in config.benchmarks:
+        (verbalization_dir / f"{benchmark}.yaml").write_text(yaml.safe_dump(templates), encoding="utf-8")
+    return config.model_copy(update={"conditions": (Condition.NATURAL_LANGUAGE,), "verbalization_dir": verbalization_dir})
+
+
+def test_natural_language_prompts_use_the_benchmark_templates(config, tmp_path):
+    templated = with_templates(
+        config,
+        tmp_path,
+        {"written by": {"template": "{head} was written by {tail}."}, "has genre": {"template": "{head} has the genre {tail}."}},
+    )
+    run_dir = start_run(templated)
+    run(run_dir, llm_factory=FakeLLM)
+    prompts = [json.loads(line) for line in run_dir.file(RunDirectory.PROMPTS).read_text().splitlines()]
+    assert len(prompts) == 2
+    sentences = ("Spy Hard was written by Jason Friedberg.", "Spy Hard has the genre Comedy.")
+    assert all(sentence in prompt["user"] for prompt in prompts for sentence in sentences)
+    assert {row["condition"] for row in run_dir.read_predictions()} == {"natural_language"}
+
+
+def test_a_missing_template_fails_the_run_before_anything_is_created(config, tmp_path, capsys):
+    templated = with_templates(config, tmp_path, {"written by": {"template": "{head} was written by {tail}."}})
+    with pytest.raises(MissingTemplateError, match="BioStrat-QA: missing relation 'has genre'"):
+        start_run(templated)
+    with pytest.raises(MissingTemplateError, match="HiddenPathQA: missing relation 'has genre'"):
+        open_run(templated, tmp_path / "campaign")
+    assert not (tmp_path / "runs").exists() and not (tmp_path / "campaign").exists()
+    path = write_yaml(tmp_path, yaml.safe_load(dump_config(templated)))
+    with pytest.raises(SystemExit, match="kgfb run: error: natural_language cannot render every triple"):
+        main(["run", str(path)])
+    assert FakeLLM.loaded == []
+
+
+def test_a_missing_template_file_fails_the_run(config, tmp_path):
+    templated = config.model_copy(update={"conditions": (Condition.NATURAL_LANGUAGE,), "verbalization_dir": tmp_path / "none"})
+    with pytest.raises(MissingTemplateError, match=r"BioStrat-QA\.yaml not found"):
+        start_run(templated)
+    assert start_run(config.model_copy(update={"verbalization_dir": tmp_path / "none"}))  # no natural_language: not needed
+
+
 def test_describe_question(config):
     run_dir = start_run(config)
     run(run_dir, llm_factory=FakeLLM)
@@ -600,6 +645,39 @@ def test_pause_at_the_deadline_and_resume_give_the_same_predictions_as_one_run(c
     assert paused["reason"].startswith("deadline") and paused["units_done"] == len(first_night)
     assert nights.read_manifest()["status"] == "finished"
     assert len(nights.prediction_files()) == 2
+
+
+class BatchingLLM(FakeLLM):
+    """The fake model behind a batching backend: answers a window of prompts in one call and records each call's size."""
+
+    windows: ClassVar[list[int]] = []
+
+    def __init__(self, name, batch_size=1, **settings):
+        """Load the fake model and remember the batch size, as a batching backend does."""
+        super().__init__(name, **settings)
+        self.batch_size = batch_size
+
+    def generate_batch(self, prompts):
+        """Answer every prompt of the window, recording how many there were."""
+        BatchingLLM.windows.append(len(prompts))
+        return [self.generate(prompt) for prompt in prompts]
+
+
+def test_a_batching_backend_gets_windows_and_writes_the_same_predictions_in_work_order(config, tmp_path):
+    seeds = with_questions(config, 3).model_copy(update={"subgraph": SubgraphSettings(seeds=(0, 1))})
+    single = open_run(seeds, tmp_path / "single")
+    assert run(single, llm_factory=FakeLLM, options=session()) == "finished"
+
+    generation = seeds.generation.model_copy(update={"backend": "hf_batched", "batch_size": 2})
+    batched = open_run(seeds.model_copy(update={"generation": generation}), tmp_path / "batched")
+    BatchingLLM.windows = []
+    assert run(batched, llm_factory=BatchingLLM, options=session()) == "finished"
+
+    assert [row_key(row) for row in batched.read_predictions()] == [row_key(row) for row in single.read_predictions()]
+    assert stable_rows(batched) == stable_rows(single)
+    generated = [row for row in batched.read_predictions() if row["reused_from"] is None]
+    assert sum(BatchingLLM.windows) == len(generated) and 1 < max(BatchingLLM.windows) <= 2 * 4
+    assert len(generated) < len(batched.read_predictions())  # no_kg of seed 1 reuses seed 0's reply
 
 
 def test_a_deadline_before_the_first_unit_loads_no_model(config, tmp_path):
@@ -870,6 +948,48 @@ def test_a_resume_refuses_alias_files_that_changed(config, tmp_path):
     write_aliases(config.aliases_dir / "BioStrat-QA.json", {"Comedy": AliasEntry("Q1", ("Drama",))})
     with pytest.raises(SliceMismatchError, match="BioStrat-QA"):
         run(run_dir, llm_factory=FakeLLM, options=session())
+
+
+TEMPLATES = {
+    "written by": {"template": "{head} was written by {tail}."},
+    "has genre": {"template": "{head} has the genre {tail}."},
+}
+
+
+def change_templates(config):
+    """Reword one template of BioStrat-QA; the file stays valid."""
+    changed = TEMPLATES | {"has genre": {"template": "The genre of {head} is {tail}."}}
+    (config.verbalization_dir / "BioStrat-QA.yaml").write_text(yaml.safe_dump(changed), encoding="utf-8")
+
+
+def test_a_resume_refuses_templates_that_changed(config, tmp_path):
+    templated = with_templates(config, tmp_path, TEMPLATES)
+    run_dir = open_run(templated, tmp_path / "run")
+    run(run_dir, llm_factory=FakeLLM, options=session())
+    prompts = run_dir.file(RunDirectory.PROMPTS).read_text()
+    change_templates(templated)
+    with pytest.raises(SliceMismatchError, match="BioStrat-QA"):
+        run(run_dir, llm_factory=FakeLLM, options=session())
+    assert run_dir.file(RunDirectory.PROMPTS).read_text() == prompts
+
+
+def test_templates_do_not_matter_to_a_run_without_natural_language(config, tmp_path):
+    templated = with_templates(config, tmp_path, TEMPLATES).model_copy(update={"conditions": (Condition.JSON,)})
+    run_dir = open_run(templated, tmp_path / "run")
+    run(run_dir, llm_factory=FakeLLM, options=session())
+    change_templates(templated)
+    assert run(run_dir, llm_factory=FakeLLM, options=session()) == "finished"
+
+
+def test_merge_refuses_run_folders_made_with_other_templates(config, tmp_path):
+    templated = with_templates(config, tmp_path, TEMPLATES)
+    here = open_run(templated, tmp_path / "here")
+    run(here, llm_factory=FakeLLM, options=session())
+    change_templates(templated)
+    there = open_run(templated, tmp_path / "there")
+    run(there, llm_factory=FakeLLM, options=session(station="station-b"))
+    with pytest.raises(MergeError, match="template"):
+        merge_runs(tmp_path / "merged", [here.path, there.path])
 
 
 def test_status_counts_units_per_model_and_benchmark(config, tmp_path):

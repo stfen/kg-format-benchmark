@@ -985,3 +985,483 @@
 "writing system":
   template: "{head} uses the writing system {tail}."
   examples: ["Louis-Ferdinand | writing system | Latin script", "Coburg | writing system | Latin script"]
+
+# Card T08v: relations that occur only in the v2 distractor pools (evidence + distractor_pool), alphabetical.
+"adjacent structure or building":
+  template: "{head} is adjacent to {tail}."
+  examples: ["Ottawa City Hall | adjacent structure or building | Ottawa Courthouse"]
+"agnomen":
+  template: "{head} has the agnomen {tail}."
+  examples: ["Britannicus | agnomen | Britannicus"]
+"amended by":
+  template: "{head} was amended by {tail}."
+  examples: ["CITES | amended by | AMENDMENT TO ARTICLE XI, PARAGRAPH 3, SUB-PARAGRAPH (a) OF THE CONVENTION ON INTERNATIONAL TRADE IN ENDANGERED SPECIES OF WILD FAUNA"]
+"anatomical branch of":
+  template: "{head} is an anatomical branch of {tail}."
+  examples: ["circumflex branch of left coronary artery | anatomical branch of | left coronary artery", "coronary artery | anatomical branch of | ascending aorta"]
+"approved by":
+  template: "{head} was approved by {tail}."
+  examples: ["112 | approved by | European Commission"]
+"artist files at":
+  template: "The artist files of {head} are held at {tail}."
+  examples: ["Prince Albert of Saxe-Coburg and Gotha | artist files at | Frick Art Research Library", "Alexandra of Denmark | artist files at | Frick Art Research Library"]
+"associated electoral district":
+  template: "{head} is associated with the electoral district {tail}."
+  examples: ["Glamis Castle | associated electoral district | Angus and Perthshire Glens", "Leopold | associated electoral district | Corangamite"]
+"associated hazard":
+  template: "{tail} is a hazard associated with {head}."
+  examples: ["ethanol | associated hazard | ethanol exposure", "conflict | associated hazard | conflict escalation"]
+"basin country":
+  template: "{tail} is a basin country of {head}."
+  examples: ["Lake Erie | basin country | United States", "Lake Erie | basin country | Canada", "Barents Sea | basin country | Norway"]
+"calculated from":
+  template: "{head} is calculated from {tail}."
+  examples: ["10:7 | calculated from | 10"]
+"canonization status":
+  template: "{head} has the canonization status {tail}."
+  examples: ["Roch | canonization status | Catholic saint"]
+"cast member":
+  template: "{tail} is a cast member of {head}."
+  examples: ["Male and Female | cast member | Thomas Meighan"]
+"category for maps or plans":
+  template: "{tail} is the category for maps or plans of {head}."
+  examples: ["Central America | category for maps or plans | Maps of Central America"]
+"central bank/issuer":
+  template: "{tail} is the central bank or issuer of {head}."
+  examples: ["Egyptian pound | central bank/issuer | Central Bank of Egypt"]
+"chairperson":
+  template: "{tail} is the chairperson of {head}."
+  examples: ["DéFI | chairperson | Olivier Maingain", "Berlin House of Representatives | chairperson | Ralf Wieland"]
+"characters":
+  template: "{tail} is a character in {head}."
+  examples: ["Marie Curie: The Courage of Knowledge | characters | Albert Einstein"]
+"chief executive officer":
+  template: "{tail} is the chief executive officer of {head}."
+  examples: ["International Telecommunication Union | chief executive officer | Houlin Zhao", "Art+Feminism | chief executive officer | Kira Wisniewski"]
+"class of object(s) of occurrence":
+  template: "{tail} is a class of objects involved in {head}."
+  examples: ["blood test | class of object(s) of occurrence | blood", "information exchange | class of object(s) of occurrence | information"]
+"cognomen":
+  template: "{head} has the cognomen {tail}."
+  examples: ["Marcus Vipsanius Agrippa | cognomen | Agrippa"]
+"collection":
+  template: "{head} is in the collection of {tail}."
+  examples: ["Capture of Castle | collection | Palazzo Pubblico", "Portrait of an admiral | collection | Uffizi Gallery"]
+"commemorates":
+  template: "{head} commemorates {tail}."
+  examples: ["Louis Riel Day | commemorates | Louis Riel"]
+"commissioned by":
+  template: "{head} was commissioned by {tail}."
+  examples: ["Hôtel de Toulouse | commissioned by | Louis Alexandre, Count of Toulouse"]
+"conferred by":
+  template: "{head} is conferred by {tail}."
+  examples: ["awards of the Royal Society (London) | conferred by | Royal Society", "Person of National Historic Significance | conferred by | Historic Sites and Monuments Board of Canada"]
+"conjugate acid":
+  template: "{tail} is the conjugate acid of {head}."
+  examples: ["bicarbonate ion | conjugate acid | carbonic acid", "halide anion | conjugate acid | hydrogen halide"]
+"conjugate base":
+  template: "{tail} is the conjugate base of {head}."
+  examples: ["ammonium ion derivative | conjugate base | amine"]
+"consecrator":
+  template: "{head} was consecrated by {tail}."
+  examples: ["John Murphy Farley | consecrator | Michael Augustine Corrigan"]
+"contributing factor of":
+  template: "{head} is a contributing factor of {tail}."
+  examples: ["workplace | contributing factor of | work environment"]
+"contributor to the creative work or subject":
+  template: "{tail} is a contributor to {head}."
+  examples: ["Popular Science | contributor to the creative work or subject | Allan Macfadyen", "Meyers Konversations-Lexikon, 4th edition (1885–1890) | contributor to the creative work or subject | Karl Emil Jung"]
+"country for sport":
+  template: "{head} represents {tail} in sport."
+  examples: ["Cristiano Ronaldo | country for sport | Portugal"]
+"crystal system":
+  template: "{head} has the crystal system {tail}."
+  examples: ["carbon | crystal system | hexagonal crystal system"]
+"day of week":
+  template: "{head} falls on {tail}."
+  examples: ["January 1 | day of week | Saturday", "second-to-last Monday in May | day of week | Monday"]
+"debut participant":
+  template: "{head} has {tail} as a debut participant."
+  examples: ["pharaoh | debut participant | Bible"]
+  notes: "Only triple: pharaoh | debut participant | Bible. Wikidata uses it for an event and a participant that made its debut there; this triple fits neither, so the template keeps the plain triple direction without claiming who appeared where."
+"definition domain":
+  template: "{head} has the definition domain {tail}."
+  examples: ["sequence | definition domain | set of non-negative integers"]
+"destination point":
+  template: "{tail} is the destination point of {head}."
+  examples: ["esplanade des Invalides | destination point | quai d'Orsay"]
+"developer":
+  template: "{tail} is a developer of {head}."
+  examples: ["Figshare | developer | Mark Hahnel", "OSM boundaries | developer | Ground Zero Communications"]
+"dialect of":
+  template: "{head} is a dialect of {tail}."
+  examples: ["Moba | dialect of | Moba"]
+"diel cycle":
+  template: "{head} has the diel cycle {tail}."
+  examples: ["Great Blue Heron | diel cycle | cathemeral", "house mouse | diel cycle | nocturnal"]
+"director":
+  template: "{head} was directed by {tail}."
+  examples: ["Je me souviens | director | André Forcier"]
+"director of photography":
+  template: "{tail} is a director of photography of {head}."
+  examples: ["Male and Female | director of photography | Alvin Wyckoff"]
+"disabled accessibility":
+  template: "The disabled accessibility of {head} is {tail}."
+  examples: ["British Museum | disabled accessibility | wheelchair accessible"]
+"discoverer or inventor":
+  template: "{head} was discovered or invented by {tail}."
+  examples: ["nitrogen | discoverer or inventor | Daniel Rutherford", "cultural capital | discoverer or inventor | Pierre Bourdieu"]
+"distributed by":
+  template: "{head} is distributed by {tail}."
+  examples: ["Wiktionary | distributed by | Google Play"]
+"distribution format":
+  template: "{head} has the distribution format {tail}."
+  examples: ["Civilization V | distribution format | DVD", "Botenstoff | distribution format | audio podcast"]
+"driving side":
+  template: "The driving side in {head} is {tail}."
+  examples: ["Costa Rica | driving side | right", "Sweden | driving side | right"]
+"educational stage":
+  template: "{head} belongs to the educational stage {tail}."
+  examples: ["lower secondary school | educational stage | lower secondary education"]
+"enclave within":
+  template: "{head} is an enclave within {tail}."
+  examples: ["Saint Petersburg | enclave within | Leningrad Oblast"]
+"enemy":
+  template: "{head} has {tail} as an enemy."
+  examples: ["histone | enemy | non-histone protein"]
+"ethnic group":
+  template: "{head} has the ethnic group {tail}."
+  examples: ["Germany | ethnic group | Poles", "Jewish family | ethnic group | Jewish people"]
+  notes: "Heads mix places (Iran | ethnic group | Lurs) and people (Jewish family | ethnic group | Jewish people), so the neutral 'has the ethnic group' replaces ChronoQG's '{tail} is an ethnic group of {head}'."
+"ethnologue language status":
+  template: "{head} has the Ethnologue language status {tail}."
+  examples: ["Slovene | ethnologue language status | 1 National", "Russian | ethnologue language status | 1 National"]
+"exact match":
+  template: "{head} is an exact match of {tail}."
+  examples: ["Sustainable Development Goal 3 | exact match | Sustainable Development Goal 3"]
+"exhibition history":
+  template: "{head} was exhibited at {tail}."
+  examples: ["Elizabeth Stuart, Queen of Bohemia, 'The Winter Queen' (1596-1662) | exhibition history | National Trust - Dutch Masters from British Country Houses"]
+"eye color":
+  template: "{head} has the eye color {tail}."
+  examples: ["Prince Edward, Duke of Edinburgh | eye color | blue"]
+"fandom":
+  template: "{tail} is a fandom of {head}."
+  examples: ["James Bond | fandom | James Bond fandom"]
+"fictional or mythical analog of":
+  template: "{head} is a fictional or mythical analog of {tail}."
+  examples: ["fictional writer | fictional or mythical analog of | writer", "fictional occurrence | fictional or mythical analog of | occurrence"]
+"funder":
+  template: "{head} is funded by {tail}."
+  examples: ["Global Investigative Journalism Network | funder | Open Society Foundations"]
+"general secretary":
+  template: "{tail} is the general secretary of {head}."
+  examples: ["municipality of Paris | general secretary | Aurélie Robineau-Israël"]
+"gram staining":
+  template: "{head} is classified by Gram staining as {tail}."
+  examples: ["Neisseria gonorrhoeae | gram staining | gram-negative bacteria"]
+"habitat":
+  template: "{tail} is a habitat of {head}."
+  examples: ["brown rat | habitat | shrubland"]
+"handled, mitigated, or managed by":
+  template: "{head} is handled, mitigated, or managed by {tail}."
+  examples: ["health problem | handled, mitigated, or managed by | preventive medicine", "personal risk | handled, mitigated, or managed by | personal risk management"]
+"has anatomical branch":
+  template: "{tail} is an anatomical branch of {head}."
+  examples: ["internal iliac artery | has anatomical branch | posterior division of internal iliac artery"]
+"has biological vector":
+  template: "{tail} is a biological vector of {head}."
+  examples: ["Zika virus | has biological vector | Aedes aegypti"]
+"has census":
+  template: "{tail} is a census of {head}."
+  examples: ["demographics of Canada | has census | Canada 2016 Census", "demographics of the United States | has census | 1850 United States Census"]
+"has conjugation class":
+  template: "{head} has the conjugation class {tail}."
+  examples: ["Polish | has conjugation class | tenth conjugation"]
+"has facility":
+  template: "{head} has the facility {tail}."
+  examples: ["Uffizi Gallery | has facility | café", "Balmoral Castle | has facility | accessible toilet"]
+"has organizational division":
+  template: "{tail} is an organizational division of {head}."
+  examples: ["Paramount Pictures | has organizational division | Paramount Music", "Académie royale de peinture et de sculpture | has organizational division | art of sculpture"]
+"has seal, badge, or sigil":
+  template: "{tail} is a seal, badge, or sigil of {head}."
+  examples: ["Idaho | has seal, badge, or sigil | Seal of Idaho", "Ohio | has seal, badge, or sigil | Seal of Ohio"]
+"head of state":
+  template: "{tail} is the head of state of {head}."
+  examples: ["Greece | head of state | Konstantinos Tasoulas", "Belgium | head of state | Philippe of Belgium"]
+"historical region":
+  template: "{head} is located in the historical region {tail}."
+  examples: ["Harghita County | historical region | Székely Land"]
+"identifies":
+  template: "{head} identifies {tail}."
+  examples: ["anthroponym | identifies | human", "male given name | identifies | man"]
+"illustrative content":
+  template: "{head} contains the illustrative content {tail}."
+  examples: ["Biographisches Lexikon des Kaiserthums Oesterreich | illustrative content | genealogical table"]
+"illustrator":
+  template: "{head} was illustrated by {tail}."
+  examples: ["Critter of the Week | illustrator | Giselle Clarkson"]
+"immediate cause of":
+  template: "{head} is an immediate cause of {tail}."
+  examples: ["weight gain | immediate cause of | overweight", "questioning | immediate cause of | question"]
+"in opposition to":
+  template: "{head} is in opposition to {tail}."
+  examples: ["political movement | in opposition to | status quo"]
+"inflows":
+  template: "{tail} flows into {head}."
+  examples: ["Réservoir de Paugan | inflows | Gatineau River"]
+"influenced by":
+  template: "{head} was influenced by {tail}."
+  examples: ["Paul Krugman | influenced by | John Richard Hicks", "Baroque | influenced by | Council of Trent"]
+"köppen climate classification":
+  template: "{head} has the Köppen climate classification {tail}."
+  examples: ["New York City | köppen climate classification | humid subtropical climate"]
+"lake on watercourse":
+  template: "{tail} is a lake on {head}."
+  examples: ["High Rhine | lake on watercourse | Untersee"]
+"list of characters":
+  template: "{tail} is a list of characters in {head}."
+  examples: ["Bible | list of characters | list of biblical characters"]
+"location of creation":
+  template: "{head} was created in {tail}."
+  examples: ["Braille script | location of creation | Coupvray"]
+"location of formation":
+  template: "{head} was formed in {tail}."
+  examples: ["Assembly of European Regions | location of formation | Louvain-la-Neuve", "Republika | location of formation | Toruń"]
+"lyricist":
+  template: "{tail} is a lyricist of {head}."
+  examples: ["Best Friend | lyricist | Andy Cox"]
+"main building contractor":
+  template: "{tail} is the main building contractor of {head}."
+  examples: ["the Cenotaph | main building contractor | Holland, Hannen & Cubitts"]
+"manifestation of":
+  template: "{head} is a manifestation of {tail}."
+  examples: ["text | manifestation of | writing", "4 severely endangered | manifestation of | severely endangered language"]
+"mathematical inverse":
+  template: "{tail} is the mathematical inverse of {head}."
+  examples: ["duration | mathematical inverse | reciprocal duration"]
+"means of locomotion":
+  template: "{head} has the means of locomotion {tail}."
+  examples: ["Homo sapiens | means of locomotion | quadrupedalism"]
+"measured physical quantity":
+  template: "{head} measures the physical quantity {tail}."
+  examples: ["mole | measured physical quantity | extent of reaction"]
+"measurement scale":
+  template: "{tail} is a measurement scale for {head}."
+  examples: ["femininity | measurement scale | Bem Sex-Role Inventory"]
+"month of the year":
+  template: "{head} falls in the month {tail}."
+  examples: ["Victoria Day | month of the year | May"]
+"most populous urban area":
+  template: "{tail} is the most populous urban area of {head}."
+  examples: ["Brazil | most populous urban area | São Paulo", "United Kingdom | most populous urban area | London"]
+"mount":
+  template: "{tail} is a mount ridden by {head}."
+  examples: ["Link | mount | Epona"]
+"mountain range":
+  template: "{head} is in the mountain range {tail}."
+  examples: ["Kanchenjunga | mountain range | Himalayas", "Mount Waialeale | mountain range | Hawaiian–Emperor seamount chain"]
+"name day":
+  template: "The name day of {head} is {tail}."
+  examples: ["Josef | name day | March 19", "Paul | name day | June 29"]
+"not found in":
+  template: "{head} is not found in {tail}."
+  examples: ["encyclopedic dictionary | not found in | Integrated Authority File"]
+"oath made by":
+  template: "{tail} made an oath at {head}."
+  examples: ["1972 Summer Olympics | oath made by | Heinz Pollay"]
+"official color":
+  template: "{head} has the official color {tail}."
+  examples: ["Kauaʻi | official color | purple", "Futbol Club Barcelona | official color | red"]
+"official religion":
+  template: "{head} has the official religion {tail}."
+  examples: ["Vatican City | official religion | Catholic Church", "Kingdom of England | official religion | Catholicism"]
+"official residence":
+  template: "{tail} is an official residence of {head}."
+  examples: ["monarch of England | official residence | Hampton Court Palace", "Premier of Alberta | official residence | Edmonton"]
+"online access status":
+  template: "{head} has the online access status {tail}."
+  examples: [".fi | online access status | active"]
+"organization directed by the office or position":
+  template: "{head} directs the organization {tail}."
+  examples: ["Mayor of New York City | organization directed by the office or position | City of New York", "Duke of Saxony | organization directed by the office or position | Duchy of Saxony"]
+"organizer":
+  template: "{tail} is an organizer of {head}."
+  examples: ["World Economic Forum Annual Meeting | organizer | World Economic Forum", "wedding of Prince George, Duke of York, and Princess Mary of Teck | organizer | House of Saxe-Coburg and Gotha"]
+"origin of the watercourse":
+  template: "{head} originates in {tail}."
+  examples: ["Leine | origin of the watercourse | Leinefelde-Worbis"]
+"original combination":
+  template: "{tail} is the original combination of {head}."
+  examples: ["epaulette shark | original combination | Squalus ocellatus", "Sialia currucoides | original combination | Motacilla currucoides"]
+"original language of film or tv show":
+  template: "The original language of {head} is {tail}."
+  examples: ["Marie Curie: The Courage of Knowledge | original language of film or tv show | Polish", "Planet Egypt | original language of film or tv show | English"]
+"outflows":
+  template: "{tail} flows out of {head}."
+  examples: ["Great Lakes | outflows | St. Lawrence River", "Lake Constance | outflows | High Rhine"]
+"parent club":
+  template: "{tail} is the parent club of {head}."
+  examples: ["McGill Redbirds soccer | parent club | McGill Redbirds and Martlets"]
+"partner in business or sport":
+  template: "{head} is a partner in business or sport of {tail}."
+  examples: ["Eve in Islam | partner in business or sport | Adam in Islam"]
+"party chief representative":
+  template: "{tail} is the party chief representative of {head}."
+  examples: ["Guizhou | party chief representative | Xu Lin"]
+"patron saint":
+  template: "{tail} is a patron saint of {head}."
+  examples: ["England | patron saint | Saint George", "domestic worker | patron saint | St. Zita"]
+"patronym or matronym for this name":
+  template: "{tail} is a patronym or matronym for the name {head}."
+  examples: ["Eric | patronym or matronym for this name | Ericson"]
+"performer":
+  template: "{tail} is a performer of {head}."
+  examples: ["Bicho | performer | Caetano Veloso"]
+"phase point":
+  template: "{head} has the phase point {tail}."
+  examples: ["glycerol | phase point | critical point"]
+"political alignment":
+  template: "{head} has the political alignment {tail}."
+  examples: ["Nazi Party | political alignment | far-right politics", "right-wing populism | political alignment | right-wing"]
+"polymer of":
+  template: "{head} is a polymer of {tail}."
+  examples: ["formosulfathiazole | polymer of | sulfathiazole"]
+"possible treatment":
+  template: "{head} has the possible treatment {tail}."
+  examples: ["mental disorder | possible treatment | psychotherapy", "rose hip | possible treatment | arthritis"]
+  notes: "Wikidata P924 goes from a condition to its treatment (mental disorder | possible treatment | psychotherapy), but rose hip | possible treatment | arthritis is stored the other way round. The plain 'has the possible treatment' keeps the triple's direction without fixing the data."
+"prime factor":
+  template: "{tail} is a prime factor of {head}."
+  examples: ["188 | prime factor | 47", "188 | prime factor | 2"]
+"produced by":
+  template: "{head} is produced by {tail}."
+  examples: ["medication | produced by | pharmaceutical company"]
+"produced sound":
+  template: "{head} produces the sound {tail}."
+  examples: ["heart | produced sound | heart sound", "female human | produced sound | female voice"]
+"producer":
+  template: "{tail} is a producer of {head}."
+  examples: ["DATE | producer | Yasuyuki Okamura"]
+"production company":
+  template: "{tail} is a production company of {head}."
+  examples: ["Male and Female | production company | Famous Players-Lasky Corporation", "Male and Female | production company | Paramount Pictures"]
+"programming paradigm":
+  template: "{head} has the programming paradigm {tail}."
+  examples: ["object-based language | programming paradigm | object-oriented programming"]
+"protonym of":
+  template: "{head} is the protonym of {tail}."
+  examples: ["Scyllium freycineti | protonym of | Indonesian speckled carpetshark"]
+"proxy":
+  template: "{tail} is a proxy of {head}."
+  examples: ["monarch of Canada | proxy | Lieutenant governor of a province of Canada"]
+"public holiday":
+  template: "{tail} is a public holiday in {head}."
+  examples: ["Quebec | public holiday | Victoria Day", "Germany | public holiday | Whit Monday"]
+"public transport stop":
+  template: "{tail} is a public transport stop for {head}."
+  examples: ["M. H. de Young Memorial Museum | public transport stop | Irving and 8th Avenue / 9th Avenue and Irving stations"]
+"published in":
+  template: "{head} was published in {tail}."
+  examples: ["Die Dattelpalme | published in | Die Gartenlaube"]
+"reads environment variable":
+  template: "{head} reads the environment variable {tail}."
+  examples: ["date | reads environment variable | LANG"]
+"regional conservation status":
+  template: "{head} has the regional conservation status {tail}."
+  examples: ["Eurasian Curlew | regional conservation status | Endangered status", "Snowy Owl | regional conservation status | Regionally Extinct"]
+"regulated by":
+  template: "{head} is regulated by {tail}."
+  examples: ["psychotherapy | regulated by | European Association for Psychotherapy"]
+"regulates (molecular biology)":
+  template: "{head} regulates {tail}."
+  examples: ["regulation of protein lipidation | regulates (molecular biology) | protein lipidation", "channel regulator activity | regulates (molecular biology) | channel activity"]
+"relates to sustainable development goal, target or indicator":
+  template: "{head} relates to the sustainable development goal, target or indicator {tail}."
+  examples: ["traffic collision | relates to sustainable development goal, target or indicator | Target 3.6 of the Sustainable Development Goals"]
+"relative to":
+  template: "{head} is relative to {tail}."
+  examples: ["exsanguination | relative to | hemophilia"]
+"religious order":
+  template: "{head} is a member of the religious order {tail}."
+  examples: ["Vincent Ferrer | religious order | Dominican Order"]
+"role of agent(s) of action":
+  template: "{tail} is the role of an agent of {head}."
+  examples: ["screenwriting | role of agent(s) of action | screenwriter"]
+"school district":
+  template: "{tail} is a school district of {head}."
+  examples: ["Prince George's County | school district | Prince George's County Public Schools"]
+"screenwriter":
+  template: "{tail} is a screenwriter of {head}."
+  examples: ["Marie Curie: The Courage of Knowledge | screenwriter | Marie Noëlle"]
+"script directionality":
+  template: "{head} is written {tail}."
+  examples: ["Latin alphabet | script directionality | left-to-right", "Old Italic | script directionality | left-to-right"]
+"seismic classification":
+  template: "{head} has the seismic classification {tail}."
+  examples: ["Florence | seismic classification | 3"]
+"separated from":
+  template: "{head} was separated from {tail}."
+  examples: ["Beauceville | separated from | Saint-François-de-Beauce"]
+"set cardinality":
+  template: "{head} has the cardinality {tail}."
+  examples: ["set of positive real numbers | set cardinality | cardinality of the continuum"]
+"shape":
+  template: "{head} has the shape {tail}."
+  examples: ["molecular helix | shape | helix"]
+"signatory":
+  template: "{tail} is a signatory of {head}."
+  examples: ["Federal Food, Drug, and Cosmetic Act | signatory | Franklin Delano Roosevelt"]
+"source of energy":
+  template: "{tail} is a source of energy for {head}."
+  examples: ["Homo sapiens | source of energy | carbohydrate", "Homo sapiens | source of energy | protein"]
+"sponsor":
+  template: "{tail} is a sponsor of {head}."
+  examples: ["National Portrait Gallery | sponsor | Sackler family", ".fi | sponsor | Finnish Transport and Communications Agency"]
+"sport":
+  template: "{head} is associated with the sport {tail}."
+  examples: ["Doug Gurr | sport | triathlon", "lacrosse glove | sport | lacrosse"]
+  notes: "Heads mix people (Doug Gurr | sport | triathlon), objects (lacrosse glove | sport | lacrosse) and events (dance competition | sport | dance), so the neutral 'is associated with the sport' avoids 'plays'."
+"standards body":
+  template: "{tail} is the standards body of {head}."
+  examples: ["ICS Standard Global Chronostratigraphic (Geochronologic) Scale | standards body | International Commission on Stratigraphy"]
+"suggests the existence of":
+  template: "{head} suggests the existence of {tail}."
+  examples: ["cancer signs and symptoms | suggests the existence of | cancer"]
+"target":
+  template: "{tail} was the target of {head}."
+  examples: ["assassination of Archduke Franz Ferdinand | target | Archduke Franz Ferdinand of Austria"]
+"top-level internet domain":
+  template: "{tail} is the top-level internet domain of {head}."
+  examples: ["Ireland | top-level internet domain | .ie", "Mexico | top-level internet domain | .mx"]
+"track gauge":
+  template: "{head} has the track gauge {tail}."
+  examples: ["Belleville funicular tramway | track gauge | 1000 mm track gauge", "San Francisco Municipal Railway | track gauge | standard-gauge railway"]
+"translator":
+  template: "{tail} is a translator of {head}."
+  examples: ["The Communist Manifesto | translator | Georgi Plekhanov", "Dictionnaire des biens communs | translator | Edoardo Stoppioni"]
+"tributary orientation":
+  template: "{head} has the tributary orientation {tail}."
+  examples: ["Rivière Chaudière | tributary orientation | right bank"]
+"unicode block":
+  template: "{head} is in the Unicode block {tail}."
+  examples: ["trademark symbol | unicode block | Letterlike Symbols"]
+"vehicle normally used":
+  template: "{tail} is a vehicle normally used by {head}."
+  examples: ["President of the United States | vehicle normally used | Air Force One"]
+"visitor center":
+  template: "{tail} is a visitor center for {head}."
+  examples: ["Amsterdam | visitor center | Stichting Amsterdam Marketing"]
+"wears":
+  template: "{head} wears {tail}."
+  examples: ["monarch | wears | regalia"]
+"website account on":
+  template: "{head} has an account on the website {tail}."
+  examples: ["Wikidata | website account on | identi.ca", "ORCID, Inc. | website account on | Figshare"]
+"winner":
+  template: "{tail} won {head}."
+  examples: ["2008 IIHF World Championship | winner | Russia men's national ice hockey team", "1977 North American Soccer League season | winner | New York Cosmos"]
+"world heritage criteria":
+  template: "{head} meets the World Heritage criterion {tail}."
+  examples: ["Blenheim Palace | world heritage criteria | (iv)"]

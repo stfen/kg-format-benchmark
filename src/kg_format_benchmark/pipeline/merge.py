@@ -88,20 +88,23 @@ def merge_runs(out: Path, sources: Sequence[Path]) -> PredictionUnion:
 
 
 def _check_same_inputs(runs: Sequence[RunDirectory]) -> None:
-    """Raise `MergeError` unless every run has the same config hash, slice checksums and alias files."""
+    """Raise `MergeError` unless every run has the same config hash and the same slice, alias and template files."""
     hashes = {run.path: config_hash(run.read_config()) for run in runs}
     if len(set(hashes.values())) > 1:
         raise MergeError("different configs: " + ", ".join(f"{path} ({digest})" for path, digest in hashes.items()))
     slices = {run.path: _slice_checksums(run) for run in runs}
     if len({tuple(sorted(checksums.items())) for checksums in slices.values()}) > 1:
         listing = ", ".join(f"{path} {checksums}" for path, checksums in slices.items())
-        raise MergeError(f"different slice or alias files: {listing}")
+        raise MergeError(f"different slice, alias or template files: {listing}")
 
 
-def _slice_checksums(run: RunDirectory) -> dict[str, tuple[str, str | None]]:
-    """Benchmark -> sha256 of the slice file and of the alias file (None: no aliases) the run used, from its manifest."""
+def _slice_checksums(run: RunDirectory) -> dict[str, tuple[str | None, ...]]:
+    """Benchmark -> sha256 of the slice, alias and template file (None: not used) of the run, from its manifest."""
     slices = run.read_run_manifest().get("slices", {})
-    return {name: (entry["sha256"], (entry.get("aliases") or {}).get("sha256")) for name, entry in slices.items()}
+    return {
+        name: (entry["sha256"], *((entry.get(file) or {}).get("sha256") for file in ("aliases", "templates")))
+        for name, entry in slices.items()
+    }
 
 
 def _copy_session_files(source: RunDirectory, target: RunDirectory) -> None:

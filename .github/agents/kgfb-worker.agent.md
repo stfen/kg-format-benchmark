@@ -27,7 +27,7 @@ and a branch.
 
 1. Run the DoD commands: `uv run ruff check src tests`, `uv run ruff format --check src tests`, `uv run pyright`,
    `uv run pytest -q`.
-2. Commit on your branch: `<ID>: <one-line summary>`, with the `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.
+2. Commit on your branch: `<ID>: <one-line summary>`. No `Co-authored-by` trailer: commits are the user's.
 3. Report in this shape:
    - **Summary**: what changed, in 3–6 bullets.
    - **Files**: added, changed and removed.

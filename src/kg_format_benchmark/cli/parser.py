@@ -4,18 +4,24 @@ import argparse
 from datetime import time
 from pathlib import Path
 
+from kg_format_benchmark.analysis.noise import REFERENCE_TOKENIZER
+from kg_format_benchmark.analysis.paired import DEFAULT_REFERENCE
 from kg_format_benchmark.benchmarks import DEFAULT_BENCHMARKS, BenchmarkName
 from kg_format_benchmark.cli.commands import (
     aliases_command,
+    analyze_command,
     loops_command,
     merge_command,
+    noise_audit_command,
     run_command,
     show_command,
     slices_command,
     status_command,
     summarize_command,
+    verbalization_check_command,
 )
 from kg_format_benchmark.llm.loops import MAX_PERIOD, MIN_REPEATS, MIN_SPAN
+from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.pipeline.schedule import Shard
 
 
@@ -25,12 +31,15 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     _add_slices(commands)
     _add_aliases(commands)
+    _add_verbalization(commands)
     _add_run(commands)
     _add_status(commands)
     _add_summarize(commands)
     _add_show(commands)
     _add_merge(commands)
     _add_loops(commands)
+    _add_noise_audit(commands)
+    _add_analyze(commands)
     return parser
 
 
@@ -54,6 +63,17 @@ def _add_aliases(commands: argparse._SubParsersAction) -> None:
     aliases.add_argument("--aliases-dir", type=Path, default=Path("data/aliases"))
     _add_benchmarks_option(aliases)
     aliases.set_defaults(handler=aliases_command)
+
+
+def _add_verbalization(commands: argparse._SubParsersAction) -> None:
+    """`kgfb verbalization check [--slices-dir DIR] [--verbalization-dir DIR] [--benchmarks ...]`."""
+    verbalization = commands.add_parser("verbalization", help="the relation templates of the natural_language condition")
+    actions = verbalization.add_subparsers(dest="action", required=True)
+    check = actions.add_parser("check", help="check the templates against every evidence and distractor-pool triple")
+    check.add_argument("--slices-dir", type=Path, default=Path("data/slices"))
+    check.add_argument("--verbalization-dir", type=Path, default=Path("data/verbalization"))
+    _add_benchmarks_option(check)
+    check.set_defaults(handler=verbalization_check_command)
 
 
 def _add_benchmarks_option(command: argparse.ArgumentParser) -> None:
@@ -139,3 +159,29 @@ def _add_loops(commands: argparse._SubParsersAction) -> None:
     loops.add_argument("--max-period", type=int, default=MAX_PERIOD, help="longest repeated block, in tokens")
     loops.add_argument("--min-span", type=int, default=MIN_SPAN, help="fewest tokens the copies must cover")
     loops.set_defaults(handler=loops_command)
+
+
+def _add_noise_audit(commands: argparse._SubParsersAction) -> None:
+    """`kgfb noise-audit [--data-dir DIR] [--doc PATH] [--tokenizer MODEL]`."""
+    audit = commands.add_parser("noise-audit", help="measure the distractor noise of the slices; rewrite the audit tables")
+    audit.add_argument("--data-dir", type=Path, default=Path("data"), help="holds raw/ and slices/")
+    audit.add_argument(
+        "--doc", type=Path, default=Path("docs/noise-audit.md"), help="document whose generated block is rewritten"
+    )
+    audit.add_argument("--tokenizer", default=REFERENCE_TOKENIZER, help="model whose tokenizer counts the prompt tokens")
+    audit.set_defaults(handler=noise_audit_command)
+
+
+def _add_analyze(commands: argparse._SubParsersAction) -> None:
+    """`kgfb analyze RUN_DIR [RUN_DIR ...] --out DIR [--reference FORMAT] [--slices-dir DIR]`."""
+    analyze = commands.add_parser("analyze", help="statistics of one or more run folders as CSV files and a Markdown report")
+    analyze.add_argument("run_dirs", type=Path, nargs="+", metavar="RUN_DIR")
+    analyze.add_argument("--out", type=Path, required=True, metavar="DIR", help="folder for the CSV files and analysis.md")
+    analyze.add_argument(
+        "--reference",
+        default=DEFAULT_REFERENCE,
+        choices=[condition.value for condition in Condition if condition != Condition.NO_KG],
+        help="the format every other condition is compared with",
+    )
+    analyze.add_argument("--slices-dir", type=Path, default=Path("data/slices"), help="rebuilds the subgraphs of the replies")
+    analyze.set_defaults(handler=analyze_command)

@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from kg_format_benchmark.benchmarks import BENCHMARKS, BenchmarkName
+from kg_format_benchmark.llm.backends import Backend
 from kg_format_benchmark.llm.budget_forcing import DEFAULT_THINKING_BUDGET
 from kg_format_benchmark.llm.catalog import KNOWN_MODELS
 from kg_format_benchmark.llm.device import Offload
@@ -91,7 +92,8 @@ class GenerationSettings(StrictModel):
     `max_new_tokens` is the answer budget. Models with `thinking: true` first think for at most
     `thinking_max_new_tokens` tokens, or until `loop_guard` finds the thinking looping (it is then cut after
     the loop's first copy); the thinking is then closed for them and they answer with the answer budget
-    (budget forcing, see `llm.budget_forcing`).
+    (budget forcing, see `llm.budget_forcing`). `backend` and `batch_size` choose how replies are decoded
+    (see `llm.backends`); they hold for every model and condition of the run.
     """
 
     max_new_tokens: int = Field(default=48, ge=1)
@@ -99,6 +101,15 @@ class GenerationSettings(StrictModel):
     loop_guard: LoopGuardSettings = LoopGuardSettings()
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     dtype: Literal["auto", "float32", "bfloat16", "float16"] = "auto"  # auto: bfloat16 on CUDA, float16 on MPS, float32 on CPU
+    backend: Backend = "hf"
+    batch_size: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def batches_need_a_batching_backend(self) -> Self:
+        """Reject `batch_size` above 1 with the `hf` backend, which answers one prompt at a time."""
+        if self.backend == "hf" and self.batch_size > 1:
+            raise ValueError("batch_size > 1 needs backend hf_batched or vllm")
+        return self
 
 
 class SubgraphSettings(StrictModel):
@@ -168,6 +179,7 @@ class RunConfig(StrictModel):
     description: str = ""
     slices_dir: Path = Path("data/slices")
     aliases_dir: Path = Path("data/aliases")  # answer aliases; a missing file means no aliases
+    verbalization_dir: Path = Path("data/verbalization")  # relation templates of the natural_language condition
     benchmarks: dict[BenchmarkName, QuestionSelection] = Field(min_length=1)
     models: tuple[ModelSpec, ...] = Field(min_length=1)
     conditions: tuple[Condition, ...] = tuple(Condition)
@@ -217,6 +229,8 @@ class RunConfig(StrictModel):
             info = KNOWN_MODELS.get(model.name)
             if model.thinking and info is not None and not info.supports_thinking:
                 problems.append(f"{model.name} has no thinking mode")
+            if model.offload and self.generation.backend == "vllm":
+                problems.append(f"{model.name}: the vllm backend cannot offload")
             problems += _contamination_problems(model, self.benchmarks)
         if problems:
             raise ValueError("; ".join(problems))
