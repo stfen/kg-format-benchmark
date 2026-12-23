@@ -311,7 +311,8 @@ predictions.groupby(["model", "condition"])[["hits_at_1", "hits_at_1_alias"]].me
 
 `kgfb analyze` recomputes every statistic from the predictions of one or more run folders and the slice files; no
 model is loaded. The folders are combined into one row per work unit (failed units left out), so the runs of a grid
-can be analysed together.
+can be analysed together. Runs with different `triple_order` are refused: the order is not part of a work unit's
+key, so their rows would replace each other.
 
 ```bash
 uv run kgfb analyze runs/<run-a> runs/<run-b> --out reports/<name> --reference edge_list

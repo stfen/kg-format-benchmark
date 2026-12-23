@@ -10,7 +10,7 @@ from statsmodels.genmod.bayes_mixed_glm import BinomialBayesMixedGLM
 from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
 from kg_format_benchmark.analysis.curves import equal_token_budget, noise_curves, with_capping
-from kg_format_benchmark.analysis.frame import prediction_frame
+from kg_format_benchmark.analysis.frame import load_predictions, prediction_frame
 from kg_format_benchmark.analysis.metrics import cell_metrics, cluster_bootstrap_ci
 from kg_format_benchmark.analysis.paired import cochran_q, cochran_table, holm, mcnemar_exact, mcnemar_table
 from kg_format_benchmark.analysis.ranks import FORMATS_AXIS, SEEDS_AXIS, kendall_tau, rank_stability
@@ -25,6 +25,7 @@ from kg_format_benchmark.main import main
 from kg_format_benchmark.models.questions.open_question import OpenQuestion
 from kg_format_benchmark.models.types import Triple
 from kg_format_benchmark.models.variants import FILL_TO_40, Ablation, Variant, materialize, subgraph_sha256
+from kg_format_benchmark.pipeline.run_dir import RunDirectory
 
 
 def record(question_id, condition, hit, *, model="m", seed=0, noise=FILL_TO_40, ablation="none", **fields):
@@ -420,6 +421,33 @@ def test_analyze_refuses_folders_without_predictions(tmp_path):
     for folder in ("empty", "missing"):
         with pytest.raises(SystemExit, match="kgfb analyze: error"):
             main(["analyze", str(tmp_path / folder), "--out", str(tmp_path / "report")])
+
+
+def run_with_order(path, order):
+    """A run folder with one prediction whose row names `order`, or has no triple order if it is None."""
+    path.mkdir()
+    fields = {} if order is None else {"triple_order": order}
+    row = record("q1", "json", 1, **fields)
+    (path / "predictions.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("first_order", ["as_built", None])
+def test_analyze_refuses_runs_with_different_triple_orders(tmp_path, first_order):
+    first = run_with_order(tmp_path / "first", first_order)
+    second = run_with_order(tmp_path / "second", "grouped_by_subject")
+    with pytest.raises(SystemExit) as stopped:
+        main(["analyze", str(first), str(second), "--out", str(tmp_path / "report")])
+    message = str(stopped.value)
+    assert f"{first}: as_built" in message
+    assert f"{second}: grouped_by_subject" in message
+    assert not (tmp_path / "report").exists()
+
+
+def test_runs_with_the_same_triple_order_are_pooled(tmp_path):
+    without_field = run_with_order(tmp_path / "first", None)
+    as_built = run_with_order(tmp_path / "second", "as_built")
+    assert len(load_predictions([RunDirectory(without_field), RunDirectory(as_built)])) == 1
 
 
 def test_format_value_for_markdown():

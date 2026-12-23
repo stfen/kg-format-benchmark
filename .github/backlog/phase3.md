@@ -51,11 +51,13 @@ Qwen3.8 (2026-08) is newer than ChronoQG (2026-07) and BioStrat-QA (2026-08), so
 | D8 | Runs: one model per station per night (the model is loaded once). Within a model, the order is round-robin over benchmarks, question by question, with all variants × conditions of a question together. A partial night therefore still gives complete paired blocks. `--until` stops cleanly before the deadline. Identical prompts are generated once per model. | Night-time, multi-station operation. Paired statistics need complete blocks. |
 | D9 | Lint: a ruff rule set agreed in T01 plus pyright `standard` (Pylance uses pyright) in `pyproject.toml`. Both are clean on `src` and `tests`. | User decision ("ruff and Pylance"). |
 | D10 | Template rendering rules for T08b. (a) ChronoQG: `start == end` → `template_point`, `start != end` → `template_time`, no time → `template`. A triple with only one time field is a `verbalization check` error. (b) If the name in the last placeholder ends with `.` and the template ends with that placeholder followed by `.`, the template's final period is dropped (no `..`). Names stay verbatim. (c) BioStrat-QA keeps the neutral "One of {head} and {tail} …" form for relations that PrimeKG stores in both directions. Choosing a direction from entity types would add information that the triple does not carry. | From the T08a report. All three keep "every fact present, nothing added" checkable. |
-
 | D11 | Stations run **Linux** (O1). Night scheduling uses cron and `scripts/night.sh` only, with no Windows wrapper. vLLM is allowed as a T05 candidate. | User answer, 2026-12-16. |
 | D12 | The stations share a file system (O2), so all stations of a campaign write into **one run folder**. Concurrent appends to one file are not safe on network file systems, so each session writes its own `predictions/<host>-<session>.jsonl`. Readers take the union by work-unit key. A station claims a model by creating `locks/<model key>.lock` atomically (`O_CREAT \| O_EXCL`). The lock holds the host, the pid and a heartbeat that is refreshed every minute. A lock whose heartbeat is older than 10 minutes is stale. `kgfb merge` remains only for run folders copied from elsewhere. Each station keeps its own Hugging Face cache (`HF_HOME` on a local disk). The slices and aliases are read from the shared repo. | Because of the shared file system, no copying step is needed, and parallel stations never write to the same file. |
 | D13 | Ablation with an "answer `unknown`" instruction (O3, the user is undecided): it is **not** in the plan. The main ablation keeps the main-grid prompt, so it stays comparable with the other experiments, and D6's reply classes already separate parametric answers from copied context. The scrum master raises it again after the P4 results, if many `outside` answers suggest that models invent answers rather than abstain. | It is a different prompt, so it would be a separate experiment with its own budget. |
 | D14 | Untracked `pipeline/`, `docs/benchmarks.md` and `docs/pipeline-and-results.md` (O4): **never touch them**. Never stage, move or delete them. The user will remove them. | User answer, 2026-12-16. |
+| D18 | `triple_order: grouped_by_subject` in **every** phase-3 config, the main grid included. | User, 2026-12-23. JSON and Turtle group by subject anyway, so `as_built` mixes format with order (2026-12-07: the 0.8B Turtle gap to `edge_list` on HiddenPathQA shrinks from 22 to 12 points at equal order). It also puts the main grid's `fill_to_40` on the same footing as the noise curves. The `as_built` run of 2026-12-07 is not directly comparable. |
+| D19 | Backend rule (O9, O10): per (backend, batch size) pair, exact match ≥ 97% on the no-thinking replies and Hits@1 within ±1 point of `hf`. Thinking traces are reported, without a threshold. Replies that depend on the batch composition are accepted within this rule, also after a resume or in a shard; a canary difference then has to be read with this in mind. | User, 2026-12-23. |
+| D20 | vLLM is a reserve only (O11): `hf_batched` is the intended backend for all 5 models. vLLM is measured in T05b and considered only if `hf_batched` is too slow. If it turns out to be unnecessary, **remove it** (backend, tests, bench support, docs). | User, 2026-12-23. vLLM cannot offload E4B's per-layer table (D17), and a campaign uses one backend. |
 
 ## Answered questions (2026-12-16)
 
@@ -86,22 +88,30 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   so it must match), instead of whole replies against a CPU model. QAT only if T11 shows an OOM at 4.8k tokens; it is
   then reported as a separate model.
 
-## Open questions (from wave 2, 2026-12-22; to settle when planning wave 3)
+## Open questions (from wave 2, 2026-12-22; settled with the user on 2026-12-23)
 
 - **O9 (T05)** Selection rule: does "exact match ≥ 97% and Hits@1 within ±1 point" apply per (backend, batch size)?
   Is there a threshold for thinking traces (first diverging token), or are they only reported?
+  → **D19**: per pair; traces only reported.
 - **O10 (T05)** Batch composition: with `hf_batched`, a reply can depend on which prompts share its batch (padding,
   kernels). A resumed or sharded session forms other windows, so the same unit may get another reply, and the T03
   canary may report drift. Accept within the O9 threshold, or require batch-invariant output?
+  → **D19**: accepted within the threshold.
 - **O11 (T05)** vLLM cannot keep Gemma E4B's per-layer table on the CPU (D17), and the card asks for one backend per
   campaign. If vLLM wins, either E4B runs on another backend (breaks "one backend") or vLLM is out. vLLM 0.35 pins
   torch 2.14 (project: ≥ 2.15), so it lives in a separate venv.
+  → **D20**: `hf_batched` for all models; vLLM is a reserve, removed later if not needed.
 - **O12 (T07)** Add an `r16` level? `fill_to_40` is ≈ r19 (Bio) / r12 (HPQA) / r3 (Chrono), beyond r8 for two
   benchmarks; T07 recommends keeping D5 and reporting `fill_to_40` at its real ratio.
+  → Not added; D5 stays, `fill_to_40` is reported at its real ratio (user).
 - **O13 (T08v)** Odd source directions kept verbatim (HPQA `debut participant`, `possible treatment`); ChronoQG
   `child` with a year reads "was a parent of X in 1884". Leave, or adjust the template wording?
+  → Left as is: 6 triples in all, only in distractor pools, none in evidence.
 - **O14 (analysis)** Old phase-2 runs contain `natural_language` from the naive renderer; `kgfb analyze` labels it
   `natural_language`. Only matters if old runs are pooled with new ones (README notes it).
+  → Old runs are not pooled with phase-3 runs.
+- **Found and fixed 2026-12-23:** `triple_order` is not in the work-unit key, so `kgfb analyze` on an `as_built` and a
+  `grouped_by_subject` run silently kept the first row of each shared unit. `analyze` now refuses such run folders.
 
 ## Parked (not planned; the user may come back to it)
 
@@ -482,7 +492,7 @@ measured on Linux in T05b.
 - **Status:** todo · **Agent:** kgfb-worker · **Depends:** T02, T03, T04, T05, T06, T08b (no abstain arm: D13) · **Owns:**
   `configs/` (one folder `configs/phase3/`; old presets reduced to smoke, pilot, full), `docs/phase3.md` (plan part)
 - **Brief:** Write `configs/phase3/{pilot,main,main_thinking,noise,ablation}.yaml` with the priorities from the
-  Compute budget section. Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
+  Compute budget section. Every config uses `triple_order: grouped_by_subject` (D18). Conditions: `no_kg, edge_list, natural_language_naive, natural_language, json, turtle`.
   Use the T05 numbers and `--dry-run` (or `kgfb status` on an empty run) to estimate GPU hours per config. Write a
   station schedule (which model on which station, how many nights) into `docs/phase3.md`, with copy-paste night
   commands.

@@ -7,6 +7,7 @@ import pandas as pd
 
 from kg_format_benchmark.llm.budget_forcing import ThinkingStop
 from kg_format_benchmark.models.conditions import Condition
+from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.variants import FILL_TO_40, LEGACY_VARIANT_ID, RATIO_PREFIX, Ablation
 from kg_format_benchmark.pipeline.merge import union_rows
 from kg_format_benchmark.pipeline.run_dir import RunDirectory
@@ -26,9 +27,22 @@ NUMERIC_COLUMNS = (
 )
 
 
+class MixedTripleOrderError(ValueError):
+    """Run folders whose prompts show the triples in different orders, so their predictions cannot be pooled."""
+
+
 def load_predictions(run_dirs: Sequence[RunDirectory]) -> pd.DataFrame:
-    """The successful predictions of every run folder, one per work-unit key (see `prediction_frame`)."""
-    return prediction_frame(row for run_dir in run_dirs for row in run_dir.read_predictions())
+    """The successful predictions of every run folder, one per work-unit key (see `prediction_frame`).
+
+    The key does not contain the triple order, so rows of the same unit in two orders would silently replace each
+    other: raises `MixedTripleOrderError`, listing each folder's order, unless every row has the same one.
+    """
+    rows_by_run = [(run_dir, run_dir.read_predictions()) for run_dir in run_dirs]
+    orders_by_run = [(run_dir, sorted({_triple_order(row) for row in rows})) for run_dir, rows in rows_by_run]
+    if len({order for _, orders in orders_by_run for order in orders}) > 1:
+        listing = "; ".join(f"{run_dir.path}: {', '.join(orders)}" for run_dir, orders in orders_by_run if orders)
+        raise MixedTripleOrderError(f"runs with different triple_order cannot be analysed together ({listing})")
+    return prediction_frame(row for _, rows in rows_by_run for row in rows)
 
 
 def prediction_frame(rows: Iterable[dict[str, Any]]) -> pd.DataFrame:
@@ -91,6 +105,11 @@ def ordered(table: pd.DataFrame) -> pd.DataFrame:
     )
     order = sort_frame.sort_values(present, kind="stable").index
     return table.loc[order].reset_index(drop=True)
+
+
+def _triple_order(row: dict[str, Any]) -> str:
+    """The triple order of a prediction row; rows from before the setting existed show the order as built."""
+    return row.get("triple_order") or TripleOrder.AS_BUILT.value
 
 
 def _filled(frame: pd.DataFrame, column: str, default: str) -> pd.Series:

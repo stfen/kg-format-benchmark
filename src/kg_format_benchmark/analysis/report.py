@@ -76,7 +76,7 @@ def analysis_tables(frame: pd.DataFrame, questions: QuestionIndex, reference: st
 def write_analysis(run_dirs: Sequence[RunDirectory], out: Path, slices_dir: Path, reference: str) -> Path:
     """Write one CSV per analysis table and `analysis.md` into `out`; return the report's path.
 
-    Raises `ValueError` if the run folders hold no successful prediction.
+    Raises `ValueError` if the run folders hold no successful prediction or differ in triple order.
     """
     frame = load_predictions(run_dirs)
     if frame.empty:
