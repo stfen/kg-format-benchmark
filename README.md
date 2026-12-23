@@ -284,7 +284,7 @@ Each run writes one folder, named from its timestamp and parameters, e.g.
 | File | Content |
 | --- | --- |
 | `config.yaml` | the exact config, defaults and `--limit` included |
-| `manifest.json` | config hash, slice and alias-file checksums and question ids, decoding settings (loop guard included), triple order, subgraph variants, pinned chat-template date |
+| `manifest.json` | config hash, slice, alias and template file checksums and question ids, decoding settings (loop guard included), triple order, subgraph variants, pinned chat-template date |
 | `sessions/<station>-<session>.json` | one per session: station, pid, options (`--models`, `--shard`, deadline), status (`finished`, `paused`, `locked`, `failed`, `interrupted`) and why, start and stop, units done and reused, git commit and uncommitted changes, package versions, platform, GPU, VRAM, driver, CUDA; per model: Hub revision, device, thinking, token budget, precision, offload, release date, load time, canary result |
 | `prompts.jsonl` | the exact prompt of every question × variant × condition |
 | `predictions/<station>-<session>.jsonl` | one row per question × variant × model × condition (older runs: one `predictions.jsonl`): reply, thinking (`reasoning`, `reasoning_tokens` kept, `reasoning_tokens_generated`, `thinking_stop`, `loop_period`, `loop_start_token`), what the scorer parsed, gold and accepted aliases, Hits@1 and F1 strict and with aliases, prompt tokens, completion tokens, whether `max_new_tokens` was hit, seconds, device, model revision, question metadata, error; the variant (`variant`, `subgraph_seed`, `noise`, `ablation`), its size (`subgraph_triples`, `evidence_triples`, `distractor_triples`), a checksum of its triples (`subgraph_sha256`) and whether a gold answer or alias is among them (`answer_in_context`); the `station` and `session` that wrote it, and `reused_from` (the unit whose identical prompt it copies the reply of) |
@@ -311,8 +311,9 @@ predictions.groupby(["model", "condition"])[["hits_at_1", "hits_at_1_alias"]].me
 
 `kgfb analyze` recomputes every statistic from the predictions of one or more run folders and the slice files; no
 model is loaded. The folders are combined into one row per work unit (failed units left out), so the runs of a grid
-can be analysed together. Runs with different `triple_order` are refused: the order is not part of a work unit's
-key, so their rows would replace each other.
+can be analysed together. Runs that differ in `triple_order`, decoding settings (backend, batch size, precision,
+token budgets, loop guard) or in the slice, alias or template files are refused: these are not part of a work unit's
+key, so their rows would replace each other. Units generated twice with different replies are reported.
 
 ```bash
 uv run kgfb analyze runs/<run-a> runs/<run-b> --out reports/<name> --reference edge_list

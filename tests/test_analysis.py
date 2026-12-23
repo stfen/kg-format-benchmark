@@ -2,15 +2,17 @@ import json
 import math
 import warnings
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from statsmodels.genmod.bayes_mixed_glm import BinomialBayesMixedGLM
 from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
 from kg_format_benchmark.analysis.curves import equal_token_budget, noise_curves, with_capping
-from kg_format_benchmark.analysis.frame import load_predictions, prediction_frame
+from kg_format_benchmark.analysis.frame import IncompatibleRunsError, load_predictions, prediction_frame
 from kg_format_benchmark.analysis.metrics import cell_metrics, cluster_bootstrap_ci
 from kg_format_benchmark.analysis.paired import cochran_q, cochran_table, holm, mcnemar_exact, mcnemar_table
 from kg_format_benchmark.analysis.ranks import FORMATS_AXIS, SEEDS_AXIS, kendall_tau, rank_stability
@@ -96,6 +98,15 @@ def test_bootstrap_interval_contains_the_mean_and_is_degenerate_for_constant_val
     low, high = cluster_bootstrap_ci(values)
     assert low[0] < 0.5 < high[0]
     assert low[1] == high[1] == 0.5
+
+
+def test_the_interval_of_an_incomplete_run_is_for_the_reported_seed_balanced_mean():
+    rows = [record("q0", "json", 0, seed=0), record("q1", "json", 1, seed=0)]
+    rows += [record(f"q{number}", "json", 1, seed=1) for number in range(100)]
+    table = cell_metrics(prediction_frame(rows))
+    hits = table[table["metric"] == "hits_at_1"].iloc[0]
+    assert hits["mean"] == pytest.approx(0.75)  # seed 0: 1 of 2, seed 1: 100 of 100
+    assert (hits["ci_low"], hits["ci_high"]) == (0.5, 1.0)  # a mean per question would give about 0.99-1.0
 
 
 def test_cell_metrics_average_over_seeds_and_report_their_spread():
@@ -448,6 +459,54 @@ def test_runs_with_the_same_triple_order_are_pooled(tmp_path):
     without_field = run_with_order(tmp_path / "first", None)
     as_built = run_with_order(tmp_path / "second", "as_built")
     assert len(load_predictions([RunDirectory(without_field), RunDirectory(as_built)])) == 1
+
+
+def run_with_settings(path, *, limit=None, slice_sha256="same", condition="json", **generation):
+    """A run folder with one prediction, a saved config with these generation settings, and a manifest."""
+    run_with_order(path, "as_built")
+    model = {"name": "Qwen/Qwen3.5-2B", "thinking": True}
+    benchmarks = {"BioStrat-QA": {"limit": limit}}
+    config = {"name": "t", "benchmarks": benchmarks, "models": [model], "conditions": [condition], "generation": generation}
+    (path / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+    manifest = {"slices": {"BioStrat-QA": {"sha256": slice_sha256, "aliases": None}}}
+    (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return RunDirectory(path)
+
+
+@pytest.mark.parametrize(
+    ("changed", "named"),
+    [
+        ({"thinking_max_new_tokens": 512}, "thinking_max_new_tokens"),
+        ({"max_new_tokens": 96}, "max_new_tokens of Qwen/Qwen3.5-2B[+]thinking"),
+        ({"loop_guard": {"enabled": False}}, "loop_guard"),
+        ({"backend": "hf_batched", "batch_size": 4}, "backend"),
+        ({"slice_sha256": "other"}, "BioStrat-QA slice"),
+    ],
+)
+def test_runs_with_other_settings_or_inputs_are_not_pooled(tmp_path, changed, named):
+    settings: dict[str, Any] = {"loop_guard": {"enabled": True}}
+    first = run_with_settings(tmp_path / "first", **settings)
+    second = run_with_settings(tmp_path / "second", **(settings | changed))
+    with pytest.raises(IncompatibleRunsError, match=named):
+        load_predictions([first, second])
+
+
+def test_runs_that_differ_only_in_what_they_ask_are_pooled(tmp_path):
+    first = run_with_settings(tmp_path / "first", limit=1, condition="json")
+    second = run_with_settings(tmp_path / "second", limit=5, condition="turtle")
+    assert len(load_predictions([first, second])) == 1
+
+
+def test_analyze_reports_duplicates_with_different_replies(tmp_path, capsys):
+    paths = [tmp_path / "first", tmp_path / "second"]
+    for path, reply in zip(paths, ("Drama", "Comedy"), strict=True):
+        path.mkdir()
+        (path / "predictions.jsonl").write_text(
+            json.dumps(record("q1", "json", 1, reply=reply, gold=["Drama_Film"])) + "\n", encoding="utf-8"
+        )
+    write_slice(tmp_path / "slices" / "BioStrat-QA.jsonl", [QUESTION])
+    main(["analyze", *map(str, paths), "--out", str(tmp_path / "report"), "--slices-dir", str(tmp_path / "slices")])
+    assert "1 duplicate generations, 1 with different replies" in capsys.readouterr().err
 
 
 def test_format_value_for_markdown():

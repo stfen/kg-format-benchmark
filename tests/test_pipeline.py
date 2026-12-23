@@ -950,6 +950,48 @@ def test_a_resume_refuses_alias_files_that_changed(config, tmp_path):
         run(run_dir, llm_factory=FakeLLM, options=session())
 
 
+TEMPLATES = {
+    "written by": {"template": "{head} was written by {tail}."},
+    "has genre": {"template": "{head} has the genre {tail}."},
+}
+
+
+def change_templates(config):
+    """Reword one template of BioStrat-QA; the file stays valid."""
+    changed = TEMPLATES | {"has genre": {"template": "The genre of {head} is {tail}."}}
+    (config.verbalization_dir / "BioStrat-QA.yaml").write_text(yaml.safe_dump(changed), encoding="utf-8")
+
+
+def test_a_resume_refuses_templates_that_changed(config, tmp_path):
+    templated = with_templates(config, tmp_path, TEMPLATES)
+    run_dir = open_run(templated, tmp_path / "run")
+    run(run_dir, llm_factory=FakeLLM, options=session())
+    prompts = run_dir.file(RunDirectory.PROMPTS).read_text()
+    change_templates(templated)
+    with pytest.raises(SliceMismatchError, match="BioStrat-QA"):
+        run(run_dir, llm_factory=FakeLLM, options=session())
+    assert run_dir.file(RunDirectory.PROMPTS).read_text() == prompts
+
+
+def test_templates_do_not_matter_to_a_run_without_natural_language(config, tmp_path):
+    templated = with_templates(config, tmp_path, TEMPLATES).model_copy(update={"conditions": (Condition.JSON,)})
+    run_dir = open_run(templated, tmp_path / "run")
+    run(run_dir, llm_factory=FakeLLM, options=session())
+    change_templates(templated)
+    assert run(run_dir, llm_factory=FakeLLM, options=session()) == "finished"
+
+
+def test_merge_refuses_run_folders_made_with_other_templates(config, tmp_path):
+    templated = with_templates(config, tmp_path, TEMPLATES)
+    here = open_run(templated, tmp_path / "here")
+    run(here, llm_factory=FakeLLM, options=session())
+    change_templates(templated)
+    there = open_run(templated, tmp_path / "there")
+    run(there, llm_factory=FakeLLM, options=session(station="station-b"))
+    with pytest.raises(MergeError, match="template"):
+        merge_runs(tmp_path / "merged", [here.path, there.path])
+
+
 def test_status_counts_units_per_model_and_benchmark(config, tmp_path):
     run_dir = open_run(config, tmp_path / "run")
     clock = FakeClock()

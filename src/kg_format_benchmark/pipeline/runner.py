@@ -57,7 +57,7 @@ WINDOW_BATCHES = 4  # batches per window of units a batching backend gets, so it
 
 
 class SliceMismatchError(ValueError):
-    """The slice files changed since the run folder was created, so a resume would ask other questions."""
+    """The slice, alias or template files changed since the run folder was created, so a resume would not match its rows."""
 
 
 @dataclass(frozen=True)
@@ -227,7 +227,7 @@ def _prepare(session: Session) -> list[Task]:
 
 
 def _check_slices(run_dir: RunDirectory, config: RunConfig, questions: dict[BenchmarkName, list[Question]]) -> None:
-    """Write the run-level manifest if the folder has none; else refuse slice or alias files changed since it was written."""
+    """Write the run-level manifest if the folder has none; else refuse input files changed since it was written."""
     current = slice_checksums(config, questions)
     saved = run_dir.read_run_manifest()
     if not saved:
@@ -239,12 +239,12 @@ def _check_slices(run_dir: RunDirectory, config: RunConfig, questions: dict[Benc
         if name in current and _scoring_inputs(inputs) != _scoring_inputs(current[name])
     ]
     if changed:
-        raise SliceMismatchError(f"slice or alias files changed since {run_dir.path} was created: {changed}")
+        raise SliceMismatchError(f"slice, alias or template files changed since {run_dir.path} was created: {changed}")
 
 
 def _scoring_inputs(inputs: dict[str, Any]) -> tuple[Any, ...]:
-    """What a benchmark's saved results depend on: slice checksum, question ids and alias-file checksum."""
-    return inputs["sha256"], inputs["questions"], (inputs.get("aliases") or {}).get("sha256")
+    """What a benchmark's saved results depend on: question ids and the checksums of the slice, alias and template files."""
+    return inputs["sha256"], inputs["questions"], *((inputs.get(name) or {}).get("sha256") for name in ("aliases", "templates"))
 
 
 def plan_tasks(questions: dict[BenchmarkName, list[Question]], config: RunConfig) -> list[Task]:

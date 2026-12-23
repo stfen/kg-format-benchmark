@@ -111,7 +111,11 @@ O1 Linux → D11 · O2 shared file system → D12 · O3 undecided → D13 · O4 
   `natural_language`. Only matters if old runs are pooled with new ones (README notes it).
   → Old runs are not pooled with phase-3 runs.
 - **Found and fixed 2026-12-23:** `triple_order` is not in the work-unit key, so `kgfb analyze` on an `as_built` and a
-  `grouped_by_subject` run silently kept the first row of each shared unit. `analyze` now refuses such run folders.
+  `grouped_by_subject` run silently kept the first row of each shared unit. `analyze` now refuses such run folders,
+  and those that differ in decoding settings or input files (PR #15 review).
+- **For T09/T11 (measured 2026-12-23):** ChronoQG prompts at `r8` reach 11.9k tokens (JSON, Qwen tokenizer; 54 of 100
+  questions above 4k, 20 above 8k; at most 2.3k at `fill_to_40`). The vLLM context is sized for that; peak VRAM of
+  `hf_batched` at `r8` is not covered by the 700-token benchmark of T05b, so the pilot should include such a prompt.
 
 ## Parked (not planned; the user may come back to it)
 

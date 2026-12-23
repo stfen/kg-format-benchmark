@@ -27,21 +27,18 @@ NUMERIC_COLUMNS = (
 )
 
 
-class MixedTripleOrderError(ValueError):
-    """Run folders whose prompts show the triples in different orders, so their predictions cannot be pooled."""
+class IncompatibleRunsError(ValueError):
+    """Run folders made with different inputs or settings, so their predictions cannot be pooled."""
 
 
 def load_predictions(run_dirs: Sequence[RunDirectory]) -> pd.DataFrame:
     """The successful predictions of every run folder, one per work-unit key (see `prediction_frame`).
 
-    The key does not contain the triple order, so rows of the same unit in two orders would silently replace each
-    other: raises `MixedTripleOrderError`, listing each folder's order, unless every row has the same one.
+    The key does not contain the triple order, decoding settings or input files, so rows of the same unit made with
+    different ones would silently replace each other: raises `IncompatibleRunsError` listing every difference.
     """
     rows_by_run = [(run_dir, run_dir.read_predictions()) for run_dir in run_dirs]
-    orders_by_run = [(run_dir, sorted({_triple_order(row) for row in rows})) for run_dir, rows in rows_by_run]
-    if len({order for _, orders in orders_by_run for order in orders}) > 1:
-        listing = "; ".join(f"{run_dir.path}: {', '.join(orders)}" for run_dir, orders in orders_by_run if orders)
-        raise MixedTripleOrderError(f"runs with different triple_order cannot be analysed together ({listing})")
+    _check_poolable({str(run_dir.path): _run_inputs(run_dir, rows) for run_dir, rows in rows_by_run})
     return prediction_frame(row for _, rows in rows_by_run for row in rows)
 
 
@@ -107,9 +104,41 @@ def ordered(table: pd.DataFrame) -> pd.DataFrame:
     return table.loc[order].reset_index(drop=True)
 
 
-def _triple_order(row: dict[str, Any]) -> str:
-    """The triple order of a prediction row; rows from before the setting existed show the order as built."""
-    return row.get("triple_order") or TripleOrder.AS_BUILT.value
+def _check_poolable(inputs_by_run: dict[str, dict[str, Any]]) -> None:
+    """Raise `IncompatibleRunsError` if an input that several runs have (see `_run_inputs`) differs between them."""
+    problems: list[str] = []
+    for name in dict.fromkeys(name for inputs in inputs_by_run.values() for name in inputs):
+        values = {run: inputs[name] for run, inputs in inputs_by_run.items() if name in inputs}
+        if len(set(values.values())) > 1:
+            problems.append(f"{name} ({'; '.join(f'{run}: {value}' for run, value in values.items())})")
+    if problems:
+        raise IncompatibleRunsError("these runs cannot be analysed together, they differ in " + ", ".join(problems))
+
+
+def _run_inputs(run_dir: RunDirectory, rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """What a run's replies and scores depend on besides the work-unit key, by name; only what the run used.
+
+    The triple order comes from the rows (rows from before the setting show the order as built), decoding settings
+    from the saved config and file checksums from the manifest. Thinking settings count only for runs that think.
+    """
+    inputs: dict[str, Any] = {}
+    orders = sorted({row.get("triple_order") or TripleOrder.AS_BUILT.value for row in rows})
+    if orders:
+        inputs["triple_order"] = ", ".join(orders)
+    if run_dir.file(RunDirectory.CONFIG).exists():
+        config = run_dir.read_config()
+        generation = config.generation
+        inputs |= {name: getattr(generation, name) for name in ("backend", "batch_size", "dtype")}
+        inputs |= {f"max_new_tokens of {model.key}": config.max_new_tokens_for(model) for model in config.models}
+        if any(model.thinking for model in config.models):
+            inputs["thinking_max_new_tokens"] = generation.thinking_max_new_tokens
+            inputs["loop_guard"] = str(generation.loop_guard.guard())
+    for benchmark, files in run_dir.read_run_manifest().get("slices", {}).items():
+        inputs[f"{benchmark} slice"] = files["sha256"]
+        inputs[f"{benchmark} aliases"] = (files.get("aliases") or {}).get("sha256")
+        if files.get("templates"):
+            inputs[f"{benchmark} templates"] = files["templates"]["sha256"]
+    return inputs
 
 
 def _filled(frame: pd.DataFrame, column: str, default: str) -> pd.Series:

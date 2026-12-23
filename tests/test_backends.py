@@ -11,7 +11,7 @@ from kg_format_benchmark.llm.batched import BatchedHuggingFaceLLM, left_pad, len
 from kg_format_benchmark.llm.budget_forcing import Completion, StopReason, think_then_answer_batch
 from kg_format_benchmark.llm.huggingface import HuggingFaceLLM
 from kg_format_benchmark.llm.loops import LoopCriteria, LoopGuard, first_detection
-from kg_format_benchmark.llm.vllm_backend import VllmLLM, guarded_decode, output_ids
+from kg_format_benchmark.llm.vllm_backend import VllmLLM, answer_room, guarded_decode, output_ids
 from kg_format_benchmark.pipeline.config import RunConfig
 from kg_format_benchmark.pipeline.manifest import generation_settings
 from kg_format_benchmark.prompts import Prompt
@@ -304,9 +304,26 @@ def test_the_vllm_backend_answers_like_the_batched_backend_with_the_same_tokens(
 
     llm = scripted(VllmLLM, True, batch_size=4)
     llm._end_ids = {END_OF_TURN}
+    llm._answer_room = answer_room(llm._tokenizer, llm.max_new_tokens)
+    llm._context_length = 4096
     monkeypatch.setattr(llm, "_decode", decode, raising=False)
     expected = scripted(BatchedHuggingFaceLLM, True, batch_size=4).generate_batch(PROMPTS)
     assert without_time(llm.generate_batch(PROMPTS)) == without_time(expected)
+
+
+@pytest.mark.parametrize("thinking", [False, True])
+def test_the_vllm_backend_refuses_a_prompt_whose_reply_would_not_fit_its_context(monkeypatch, thinking):
+    llm = scripted(VllmLLM, thinking)
+    llm._end_ids = {END_OF_TURN}
+    llm._answer_room = answer_room(llm._tokenizer, llm.max_new_tokens)
+    prompt = len(characters(llm.render(PROMPTS[0])))
+    needed = prompt + (llm.thinking_budget + llm._answer_room if thinking else llm.max_new_tokens)
+    monkeypatch.setattr(llm, "_decode", lambda prompts, max_tokens, stop_ids: [[END_OF_TURN]] * len(prompts), raising=False)
+    llm._context_length = needed
+    llm.generate_batch(PROMPTS[:1])
+    llm._context_length = needed - 1
+    with pytest.raises(ValueError, match="vLLM context"):
+        llm.generate_batch(PROMPTS[:1])
 
 
 # --- config and backends --------------------------------------------------------------------------

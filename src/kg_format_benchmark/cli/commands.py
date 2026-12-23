@@ -178,15 +178,17 @@ def analyze_command(args: argparse.Namespace) -> None:
     missing = [str(path) for path in args.run_dirs if not path.is_dir()]
     if missing:
         sys.exit(f"kgfb analyze: error: not a run folder: {', '.join(missing)}")
+    run_dirs = [RunDirectory(path) for path in args.run_dirs]
     try:
-        report = write_analysis([RunDirectory(path) for path in args.run_dirs], args.out, args.slices_dir, args.reference)
+        report = write_analysis(run_dirs, args.out, args.slices_dir, args.reference)
     except ValueError as error:
         sys.exit(f"kgfb analyze: error: {error}")
+    _print_conflicts(*run_dirs)
     print(f"analysis written to {report}")
 
 
-def _print_conflicts(run_dir: RunDirectory) -> None:
-    """Print to stderr the duplicate generations of the run, if any (e.g. the same unit on two stations)."""
-    lines = conflict_lines(union_rows(run_dir.read_predictions()))
+def _print_conflicts(*run_dirs: RunDirectory) -> None:
+    """Print to stderr the duplicate generations of the runs, if any (e.g. the same unit on two stations)."""
+    lines = conflict_lines(union_rows(row for run_dir in run_dirs for row in run_dir.read_predictions()))
     if lines:
         print("\n".join(lines), file=sys.stderr)

@@ -16,11 +16,13 @@ from collections.abc import Callable, Collection, Sequence
 from types import ModuleType
 from typing import Any
 
-from transformers import AutoTokenizer, GenerationConfig
+from transformers import AutoTokenizer, GenerationConfig, PreTrainedTokenizerBase
 
 from kg_format_benchmark.llm.batched import BatchedHuggingFaceLLM
 from kg_format_benchmark.llm.budget_forcing import (
+    ANSWER_GAP,
     DEFAULT_THINKING_BUDGET,
+    FORCED_END_NOTE,
     Completion,
     thinking_stop_ids,
     to_completion,
@@ -28,9 +30,10 @@ from kg_format_benchmark.llm.budget_forcing import (
 from kg_format_benchmark.llm.device import Offload, effective_dtype, empty_cache
 from kg_format_benchmark.llm.huggingface import DEFAULT_MAX_NEW_TOKENS, end_of_turn_ids, hub_revision, tokenize_text
 from kg_format_benchmark.llm.loops import DEFAULT_LOOP_GUARD, Loop, LoopGuard, first_detection
+from kg_format_benchmark.llm.reasoning_split import THINKING_DELIMITERS
 
 LOOP_CHECK_CHUNK = 256  # tokens generated between two replays of the loop guard
-MAX_MODEL_LENGTH = 8192  # prompt (~700) + thinking budget (4096) + forced end + answer, with room to spare
+MAX_PROMPT_TOKENS = 16384  # room for the prompt; the longest one is ~12k tokens (ChronoQG in JSON at noise r8)
 GPU_MEMORY_UTILIZATION = 0.9  # vLLM's default share of the GPU for weights and KV cache
 INSTALL_HINT = "the vllm backend needs vLLM in this environment (Linux + CUDA only); see scripts/bench_throughput.py"
 
@@ -52,6 +55,12 @@ def output_ids(token_ids: Sequence[int], finish_reason: str | None, stop_reason:
     if finish_reason == "stop" and isinstance(stop_reason, int) and (not ids or ids[-1] != stop_reason):
         ids.append(stop_reason)
     return ids
+
+
+def answer_room(tokenizer: PreTrainedTokenizerBase, max_new_tokens: int) -> int:
+    """Tokens the answer phase may add after the thinking budget: the longest forced end of the thinking, then the answer."""
+    ends = [FORCED_END_NOTE + delimiters.closing + ANSWER_GAP for delimiters in THINKING_DELIMITERS]
+    return max(len(tokenizer.encode(end, add_special_tokens=False)) for end in ends) + max_new_tokens
 
 
 def guarded_decode(
@@ -88,7 +97,8 @@ class VllmLLM(BatchedHuggingFaceLLM):
     """A Hugging Face Hub model served by an in-process vLLM engine with prefix caching (greedy, seed 0).
 
     Rendering, budget forcing, length grouping and `Generation` fields are those of `BatchedHuggingFaceLLM`;
-    `batch_size` is how many prompts go to the engine at once. `offload` is not supported.
+    `batch_size` is how many prompts go to the engine at once. `offload` is not supported. The engine's context holds
+    a prompt of `MAX_PROMPT_TOKENS` plus both budgets; a longer prompt is an error, never a shortened reply.
     """
 
     def __init__(
@@ -117,13 +127,15 @@ class VllmLLM(BatchedHuggingFaceLLM):
         self.dtype = effective_dtype(dtype, self.device)
         self._tokenizer = AutoTokenizer.from_pretrained(name)
         self._end_ids = end_of_turn_ids(self._tokenizer, GenerationConfig.from_pretrained(name).eos_token_id)
+        self._answer_room = answer_room(self._tokenizer, max_new_tokens)
+        self._context_length = MAX_PROMPT_TOKENS + thinking_budget + self._answer_room
         self._vllm = vllm
         self._engine: Any = vllm.LLM(
             model=name,
             dtype=str(self.dtype).removeprefix("torch."),
             seed=0,
             enable_prefix_caching=True,
-            max_model_len=MAX_MODEL_LENGTH,
+            max_model_len=self._context_length,
             gpu_memory_utilization=GPU_MEMORY_UTILIZATION,
         )
         self.revision = hub_revision(name)
@@ -145,6 +157,9 @@ class VllmLLM(BatchedHuggingFaceLLM):
         end_ids = self._stop_ids()
         thinking_ids = thinking_stop_ids(self._tokenizer) if thinking_phase else set()
         prompts = [tokenize_text(self._tokenizer, text)[0].tolist() for text in texts]
+        needed = max(map(len, prompts), default=0) + budget + (self._answer_room if thinking_phase else 0)
+        if needed > self._context_length:  # vLLM would shorten the reply without an error
+            raise ValueError(f"a prompt and its budgets need {needed} tokens, the vLLM context has {self._context_length}")
         guard = self.loop_guard if thinking_phase else None
         decoded = guarded_decode(prompts, budget, end_ids | thinking_ids, guard, self._decode)
         return [to_completion(self._tokenizer, ids, end_ids, thinking_ids, budget, loop) for ids, loop in decoded]

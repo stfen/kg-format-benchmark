@@ -52,6 +52,7 @@ from kg_format_benchmark.models.conditions import Condition
 from kg_format_benchmark.models.ordering import TripleOrder
 from kg_format_benchmark.models.questions import Question
 from kg_format_benchmark.models.variants import FILL_TO_40, Ablation, Variant, materialize
+from kg_format_benchmark.pipeline.canary import prompt_sha256
 from kg_format_benchmark.prompts import Prompt, build_prompt
 from kg_format_benchmark.scoring import score
 
@@ -196,6 +197,7 @@ def reply_records(
             "index": index,
             "question_id": slice_prompt.question.id,
             "condition": slice_prompt.condition.value,
+            "prompt_sha256": prompt_sha256(slice_prompt.prompt),
             "text": generation.text,
             "reasoning": generation.reasoning,
             "thinking_stop": generation.thinking_stop,
@@ -216,7 +218,7 @@ def read_reference(path: Path, model: str, prompts: Sequence[SlicePrompt], think
         if record.get("kind") == "reply" and record["backend"] == "hf" and record["model"] == model
     }
     wanted = [(False, index) for index in range(len(prompts))] + [(True, index) for index in range(thinking_count)]
-    if any(key not in found or found[key]["question_id"] != prompts[key[1]].question.id for key in wanted):
+    if any(key not in found or found[key].get("prompt_sha256") != prompt_sha256(prompts[key[1]].prompt) for key in wanted):
         raise ValueError(f"{path} has no hf replies of {model} to these prompts (same slices and counts?)")
     return [found[key] for key in wanted]
 
