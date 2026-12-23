@@ -61,15 +61,17 @@ def place_modules(model: nn.Module, device_map: DeviceMap) -> nn.Module:
     """Move the model to `device_map[""]` and every listed module to its own device.
 
     A listed module runs on its own device: its inputs are moved there and its output back to the main
-    device, so only the looked-up rows cross devices, never its weights.
+    device, so only the looked-up rows cross devices, never its weights. The listed modules become the last ones of
+    their parents: `transformers` takes the device of a model's first parameter for the model's device, and in
+    Gemma 4 the image encoder comes first.
     """
     main_device = device_map[""]
     offloaded = {name: model.get_submodule(name) for name in device_map if name}
     for name in offloaded:
-        _set_submodule(model, name, None)
+        delattr(*_slot(model, name))
     model.to(main_device)
     for name, module in offloaded.items():
-        _set_submodule(model, name, module.to(device_map[name]))
+        setattr(*_slot(model, name), module.to(device_map[name]))
         _run_on(module, device_map[name], main_device)
     return model
 
@@ -82,10 +84,10 @@ def empty_cache(device: str) -> None:
         torch.mps.empty_cache()
 
 
-def _set_submodule(model: nn.Module, name: str, module: nn.Module | None) -> None:
-    """Replace the submodule called `name` (a dotted path); None leaves its slot empty."""
+def _slot(model: nn.Module, name: str) -> tuple[nn.Module, str]:
+    """Where the submodule called `name` (a dotted path) is attached: its parent module and its attribute name there."""
     parent, _, child = name.rpartition(".")
-    setattr(model.get_submodule(parent), child, module)
+    return model.get_submodule(parent), child
 
 
 def _run_on(module: nn.Module, device: str, output_device: str) -> None:

@@ -238,6 +238,41 @@ def test_offloaded_per_layer_embeddings_give_the_same_greedy_tokens():
     assert torch.equal(produced, expected)
 
 
+def tiny_multimodal_gemma4():
+    """The tiny Gemma 4 with an image encoder, which `transformers` registers before the language model."""
+    from transformers import Gemma4Config, Gemma4ForConditionalGeneration, Gemma4VisionConfig
+
+    vision = Gemma4VisionConfig(
+        hidden_size=16, intermediate_size=32, num_hidden_layers=1, num_attention_heads=2, num_key_value_heads=2, head_dim=8
+    )
+    torch.manual_seed(0)
+    config = Gemma4Config(text_config=tiny_gemma4().config, vision_config=vision, audio_config=None)
+    return Gemma4ForConditionalGeneration(config).eval()
+
+
+@pytest.mark.parametrize("offload", [None, "per_layer_embeddings"])
+def test_a_model_with_an_image_encoder_on_the_cpu_generates_on_the_main_device(offload):
+    device = device_module.pick_device()
+    model = tiny_multimodal_gemma4()
+    prompt = torch.tensor([[1, 5, 7, 9, 11]])
+    with torch.no_grad():
+        expected = model.generate(prompt, max_new_tokens=8, do_sample=False)  # pyright: ignore[reportAttributeAccessIssue]
+    names = [name for name, _module in model.named_modules()]
+    placed = device_module.place_modules(model, device_module.offload_device_map(names, device, offload))
+    with torch.no_grad():
+        produced = placed.generate(prompt.to(device), max_new_tokens=8, do_sample=False)  # pyright: ignore[reportCallIssue]
+    assert torch.equal(produced.cpu(), expected)
+
+
+def test_the_model_device_is_the_main_device_although_the_image_encoder_comes_first():
+    model = tiny_multimodal_gemma4()
+    assert next(name for name, _parameter in model.named_parameters()).startswith("model.vision_tower")
+    names = [name for name, _module in model.named_modules()]
+    placed = device_module.place_modules(model, device_module.offload_device_map(names, "meta", "per_layer_embeddings"))
+    assert next(placed.parameters()).device.type == "meta"  # what `transformers` takes for the model's device
+    assert next(placed.get_submodule("model.vision_tower").parameters()).device.type == "cpu"
+
+
 def test_catalog_has_the_phase_3_models_and_the_qat_fallback_older_than_every_benchmark():
     from kg_format_benchmark.benchmarks import BENCHMARKS, DEFAULT_BENCHMARKS
 
